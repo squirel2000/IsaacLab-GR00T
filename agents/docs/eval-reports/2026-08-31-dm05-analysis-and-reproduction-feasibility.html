@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM0.5 深度解析與本地重現可行性評估</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},
+options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']},
+svg:{fontCache:'global'}};
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<style>
+:root{
+  --paper:#F4F6F8; --bg2:#EDF1F5; --panel:#FFFFFF; --panel2:#F1F4F7;
+  --ink:#0A0F18; --ink-soft:#44566D; --ink-faint:#5A6B80;
+  --line:#C9D2DC; --line-soft:#E1E7ED;
+  --signal:#0B6E75;   /* 乾淨訊號 / 資料分布 */
+  --noise:#6D4FA3;    /* 雜訊 / 高斯 */
+  --flow:#9C2B5E;     /* 速度場 / flow matching */
+  --amber:#8A6100;    /* 注意 */
+  --red:#A32B2B;
+  --shadow:0 1px 0 rgba(21,36,58,.05), 0 10px 28px -20px rgba(21,36,58,.4);
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Noto Serif TC",Georgia,"Songti TC",serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:2rem}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);font-size:17px;line-height:1.95}
+::selection{background:#0B6E7526}
+mjx-container[display]{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+
+.wrap{max-width:1220px;margin:0 auto;padding:0 24px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:52px}
+nav.toc{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding:34px 0 60px;font-family:var(--sans);font-size:12.5px;line-height:1.6}
+nav.toc::-webkit-scrollbar{width:6px}nav.toc::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+nav.toc .toc-head{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin:16px 0 10px}
+nav.toc .toc-head:first-child{margin-top:0}
+nav.toc a{display:block;color:var(--ink-soft);text-decoration:none;padding:3.5px 0 3.5px 12px;border-left:2px solid var(--line-soft)}
+nav.toc a:hover{color:var(--signal);border-left-color:var(--signal)}
+nav.toc a.lv2{padding-left:24px;font-size:11.5px;color:var(--ink-faint)}
+nav.toc a.active{color:var(--signal);border-left-color:var(--signal);font-weight:700}
+main{padding:0 0 160px;min-width:0}
+@media (max-width:920px){
+  .wrap{grid-template-columns:1fr;gap:0;padding:0 16px}
+  nav.toc{position:static;height:auto;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:16px}
+  nav.toc a{display:inline-block;border-left:0;border-bottom:2px solid var(--line-soft);margin:0 8px 6px 0;padding:2px 0}
+  nav.toc a.lv2{display:none}
+  body{font-size:16px}
+}
+#bar{position:fixed;top:0;left:0;height:2px;background:var(--signal);width:0;z-index:99}
+
+header.hero{padding:60px 0 36px;border-bottom:1px solid var(--line)}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--flow);margin-bottom:18px}
+h1{font-family:var(--sans);font-weight:900;font-size:clamp(28px,4.4vw,46px);line-height:1.24;letter-spacing:-.02em;margin:0 0 18px}
+h1 .thin{font-weight:500;color:var(--ink-soft)}
+.lede{font-size:17.5px;color:var(--ink-soft);max-width:64ch;margin:0}
+.meta{margin-top:26px;font-family:var(--mono);font-size:11px;color:var(--ink-faint);display:flex;flex-wrap:wrap;gap:6px 22px}
+
+h2{font-family:var(--sans);font-weight:900;font-size:26px;letter-spacing:-.01em;margin:80px 0 8px;padding-top:22px;border-top:2px solid var(--ink);line-height:1.4}
+h2.apx{border-top-color:var(--line)}
+h2 .num{display:block;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--flow);margin-bottom:10px}
+h2.apx .num{color:var(--ink-faint)}
+h3{font-family:var(--sans);font-weight:700;font-size:19.5px;margin:46px 0 6px;line-height:1.5}
+h4{font-family:var(--sans);font-weight:700;font-size:15.5px;margin:28px 0 4px;color:var(--signal)}
+p{margin:14px 0}
+a{color:var(--signal)}
+strong{font-weight:700;color:#000}
+ul,ol{padding-left:1.3em;margin:14px 0}
+li{margin:7px 0}
+li::marker{color:var(--ink-faint)}
+code{font-family:var(--mono);font-size:.86em;background:#0A0F180D;border:1px solid var(--line-soft);padding:1px 5px;border-radius:3px;color:#0A2F44}
+
+.callout{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--signal);border-radius:3px;padding:16px 20px;margin:24px 0;font-size:16px;box-shadow:var(--shadow)}
+.callout .t{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--signal);margin-bottom:6px;font-weight:700}
+.callout.warn{border-left-color:var(--amber)}.callout.warn .t{color:var(--amber)}
+.callout.phys{border-left-color:var(--noise)}.callout.phys .t{color:var(--noise)}
+.callout.fix{border-left-color:var(--flow)}.callout.fix .t{color:var(--flow)}
+.callout p:first-of-type{margin-top:2px}.callout p:last-child{margin-bottom:2px}
+
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.08em;padding:1px 6px;border-radius:2px;vertical-align:1.5px}
+.tag.inf{background:#6D4FA31A;color:var(--noise)}
+.tag.asm{background:#8A61001A;color:var(--amber)}
+.tag.rec{background:#0B6E751A;color:var(--signal)}
+.ref{font-family:var(--mono);font-size:10.5px;color:var(--flow);vertical-align:2px;text-decoration:none;border-bottom:1px dotted #9C2B5E55}
+
+pre{background:#0F1B2D;color:#DCE6F2;font-family:var(--mono);font-size:12.7px;line-height:1.72;padding:18px 20px;border-radius:4px;overflow-x:auto;margin:20px 0;box-shadow:var(--shadow)}
+pre .c{color:#6E86A6}pre .k{color:#F0A6C8}pre .s{color:#9BD9A0}pre .n{color:#F2C98A}
+.codecap{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin:22px 0 -12px}
+.algo{background:var(--panel);border:1px solid var(--line);border-radius:4px;margin:22px 0;overflow:hidden;box-shadow:var(--shadow)}
+.algo .ah{background:var(--panel2);padding:9px 16px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--signal);border-bottom:1px solid var(--line)}
+.algo .ab{padding:14px 20px;font-family:var(--mono);font-size:13px;line-height:2.0}
+.algo .ab .ln{color:var(--ink-faint);display:inline-block;width:22px}
+.algo .ab .cm{color:var(--ink-faint)}
+
+table{width:100%;border-collapse:collapse;margin:22px 0;font-family:var(--sans);font-size:13.5px;background:var(--panel);box-shadow:var(--shadow)}
+th,td{border:1px solid var(--line-soft);padding:9px 12px;text-align:left;vertical-align:top;line-height:1.65}
+th{background:#0A0F18;color:#fff;font-weight:700;font-size:12px;letter-spacing:.03em}
+tbody tr:nth-child(even){background:#0A0F1806}
+td code{font-size:11.5px}
+.tw{overflow-x:auto}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;margin:30px 0;overflow:hidden;box-shadow:var(--shadow)}
+.panel .head{display:flex;align-items:baseline;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line-soft);background:linear-gradient(#fff,#F5F8FA);flex-wrap:wrap}
+.panel .head .id{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.16em;color:#fff;background:var(--ink);padding:2px 7px;border-radius:2px}
+.panel .head .ttl{font-family:var(--sans);font-weight:700;font-size:14px}
+.panel .head .sub{font-family:var(--sans);font-size:11.5px;color:var(--ink-faint);margin-left:auto}
+.panel .body{padding:16px}
+.panel canvas{display:block;width:100%;height:auto;background:#FBFCFD;border:1px solid var(--line-soft);border-radius:3px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px}
+.ctl button{font-family:var(--sans);font-weight:700;font-size:12.5px;padding:6px 13px;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:2px;cursor:pointer}
+.ctl button:hover{background:#000}
+.ctl button.ghost{background:#fff;color:var(--ink)}
+.ctl button.ghost:hover{background:#0A0F180D}
+.ctl button:focus-visible,.ctl select:focus-visible,.ctl input:focus-visible{outline:2px solid var(--flow);outline-offset:2px}
+.ctl label{font-family:var(--sans);font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:7px}
+.ctl select{font-family:var(--sans);font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:2px;background:#fff;color:var(--ink)}
+.ctl input[type=range]{accent-color:var(--signal);width:118px}
+.ctl input[type=checkbox]{accent-color:var(--signal)}
+.readout{margin-top:12px;display:flex;flex-wrap:wrap;border:1px solid var(--line-soft);border-radius:3px;overflow:hidden;background:#F5F8FA}
+.readout div{flex:1 1 100px;padding:7px 10px;border-right:1px solid var(--line-soft)}
+.readout div:last-child{border-right:0}
+.readout .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--ink-faint);display:block}
+.readout .v{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--ink);line-height:1.4}
+.readout .v.bad{color:var(--red)}.readout .v.good{color:var(--signal)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-family:var(--sans);font-size:11.5px;color:var(--ink-soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.note{font-family:var(--sans);font-size:12.5px;color:var(--ink-faint);margin-top:10px;line-height:1.75}
+.note strong{color:var(--ink-soft)}
+.role{font-family:var(--sans);font-size:13.5px;line-height:1.75;color:var(--ink-soft);
+  background:var(--panel2);border-left:2px solid var(--signal);padding:9px 15px;margin:14px 0}
+.role b{color:var(--signal);font-weight:700}
+
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:4px;margin:26px 0;padding:18px 16px 12px;box-shadow:var(--shadow)}
+.fig > svg{display:block;width:100%;height:auto}
+.figcap{font-family:var(--sans);font-size:12.5px;color:var(--ink-faint);margin-top:12px;line-height:1.75;border-top:1px solid var(--line-soft);padding-top:10px}
+.figcap b{color:var(--ink-soft)}
+.figcap mjx-container, .note mjx-container, .legend mjx-container{width:auto!important;display:inline-block!important}
+
+.tl{position:relative;height:214px;background:#FBFCFD;border:1px solid var(--line-soft);border-radius:3px;overflow:hidden}
+.tl .row{position:absolute;height:26px;border-radius:2px;font-family:var(--mono);font-size:10px;color:#fff;display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden;font-weight:700}
+.tl .axis{position:absolute;bottom:0;left:0;right:0;height:22px;border-top:1px solid var(--line);font-family:var(--mono);font-size:9.5px;color:var(--ink-faint)}
+.tl .tick{position:absolute;top:2px;transform:translateX(-50%)}
+
+.refs{font-family:var(--sans);font-size:13.5px;line-height:1.75}
+.refs li{margin:9px 0}
+.refs .yr{font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+.refs .rid{font-family:var(--mono);font-size:10.5px;color:var(--flow);margin-right:6px}
+.dagger{color:var(--amber);font-weight:700}
+hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+.small{font-size:14px;color:var(--ink-soft)}
+</style>
+
+<!-- ===== 深色變體：把下面這段規則貼在 </style> 之前即可切換 =====
+:root{
+  --paper:#0D151F; --bg2:#111C28; --panel:#16222F; --panel2:#1B2A39;
+  --ink:#DDE7F1; --ink-soft:#9AAEC4; --ink-faint:#6B8099;
+  --line:#233445; --line-soft:#1C2A38;
+  --signal:#3FD2C7; --noise:#A98BFF; --flow:#FF6E9C; --amber:#F0B65B; --red:#FF6B6B;
+  --shadow:none;
+}
+th{background:var(--panel2);color:#EAF2FA}
+tbody tr:nth-child(even){background:#1A2836}
+code{background:#0A121B;color:#8FE3DC}
+.panel .head{background:var(--panel2)}
+.panel .head .id{color:#0D151F;background:var(--signal)}
+.panel canvas,.tl,.readout{background:#0A121B}
+.ctl button{border-color:var(--signal);background:var(--signal);color:#0D151F}
+.ctl button.ghost{background:transparent;color:var(--signal)}
+.ctl select{background:var(--panel2);color:var(--ink)}
+.tl .row{color:#0D151F}
+JS 端同時要換 C{} 常數與 canvas 背景色（見 reference/interactive.md）。
+==================================================================== -->
+
+</head>
+<body>
+<div id="bar"></div>
+<div class="wrap">
+
+<nav class="toc" id="toc">
+  <div class="toc-head">正文</div>
+  <a href="#s0">0 · 三個結論</a>
+  <a href="#s1">1 · DM0.5 的架構</a>
+  <a href="#s1-1" class="lv2">1.1 上下文抽象層</a>
+  <a href="#s1-2" class="lv2">1.2 具身推理任務</a>
+  <a href="#s1-3" class="lv2">1.3 軌跡對齊層</a>
+  <a href="#s1-4" class="lv2">1.4 訓練與推論</a>
+  <a href="#s2">2 · 觀測規格與相機</a>
+  <a href="#s3">3 · Benchmark 解讀</a>
+  <a href="#s3-1" class="lv2">3.1 五個基準的層級</a>
+  <a href="#s3-2" class="lv2">3.2 RoboDojo 為何這麼低</a>
+  <a href="#s3-3" class="lv2">3.3 數字可不可信</a>
+  <a href="#s4">4 · 重現可行性矩陣</a>
+  <a href="#s5">5 · 與 OpenArm O6 的對接</a>
+  <a href="#s5-3" class="lv2">5.3 維度 vs 語義</a>
+  <a href="#s5-5" class="lv2">5.5 任務飽和問題</a>
+  <a href="#s6">6 · 限制清單</a>
+  <a href="#s7">7 · 建議路線</a>
+  <a href="#s7-1" class="lv2">7.1 流程與決策關卡</a>
+  <div class="toc-head">附錄</div>
+  <a href="#a1">A · 環境盤點</a>
+  <a href="#a2">B · 縮寫全表</a>
+  <a href="#a3">C · 參考文獻</a>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div class="eyebrow">具身智慧 · 視覺語言動作模型 · 技術評估報告</div>
+  <h1>DM0.5 深度解析<br><span class="thin">與本地 IsaacLab / GR00T 重現可行性評估</span></h1>
+  <p class="lede">拆解 Dexmal（原力灵机）DM0.5 的四項架構設計與其開源程度，逐條核對本機環境能重現到什麼程度，並針對「該不該建 LIBERO / RoboTwin 環境」給出帶成本數字的建議。所有版本相依的數字都來自官方 repo 與 model card，非二手報導。</p>
+  <div class="meta"><span>互動實驗 · 3</span><span>自繪示意圖 · 4</span><span>本機實測數據 · 5 組</span><span>2026-08</span></div>
+</header>
+
+<h2 id="s0"><span class="num">Section 00</span>三個結論</h2>
+
+<p class="role"><b>這節的角色：</b>把整份報告的行動建議壓縮成三句話。後面每一節都是這三句的支撐證據，可以按需跳讀。</p>
+
+<div class="callout">
+<div class="t">結論一 · 相機數量</div>
+<p><strong>DM0.5 是 3 路影像，不是 6 路。</strong>基礎預訓練模型固定吃 <code>Head</code> / <code>Left wrist</code> / <code>Right wrist</code> 三張圖，搭配 14 維 state/action <span class="ref">[R3]</span>。「6」這個數字最可能來自部落格的相機魯棒性實驗——那裡是 1 個腕部相機加 2 個可移動第三視角相機，第三視角在左右各取 3 個擺位（合計 6 個<em>位置</em>）組成 9 組測試 <span class="ref">[R1]</span>。是 6 個擺位，不是 6 路同時輸入。</p>
+</div>
+
+<div class="callout">
+<div class="t">結論二 · RoboDojo 的低分是設計出來的</div>
+<p><strong>人類專家在 RoboDojo-Sim 上只有 80.42 分 / 76.03% 成功率</strong> <span class="ref">[R4]</span>。這條天花板就解釋了為什麼所有 VLA 都在個位數到二十幾。它的 42 個模擬任務裡有 8 個屬於 <em>Open</em> 維度，而 <strong>Open 完全不在官方提供的訓練集內</strong>——那是純零樣本遷移測試，所有模型在該維度幾乎掛零。這不是模型壞掉，是基準刻意壓低天花板換取區分度。</p>
+</div>
+
+<div class="callout fix">
+<div class="t">結論三 · 你該走哪條路</div>
+<p><span class="tag rec">建議</span> <strong>不要建 LIBERO 或 RoboTwin2.0。</strong>走 OpenArm O6，但<strong>先換任務再談對接</strong>：你的 <code>Isaac-Can-Sorting</code> 上 GR00T N1.7 已經跑出 100/100，飽和的任務不可能產生有意義的比較（見 <a href="#s5-5">5.5 節</a>）。改用 PourWater，它同時解決飽和與相機數量兩個問題。另外要先接受一個前提：<strong>DM0.5 的預訓練裡沒有任何靈巧手資料</strong>，LinkerHand O6 的 12 個手指維度拿不到預訓練紅利——但維度本身不是障礙，模型內部動作空間是 32 維（見 <a href="#s5-3">5.3 節</a>）。</p>
+</div>
+
+<div class="callout warn">
+<div class="t">先講清楚這份報告的證據邊界</div>
+<p>DM0.5 <strong>沒有公開技術論文</strong>。可查證的一手來源只有官方部落格 <span class="ref">[R1]</span>、GitHub 上的 OpenDM repo 與其 <code>docs/</code> <span class="ref">[R3]</span>、以及 Hugging Face 上的 71 個模型檔 <span class="ref">[R2]</span>。參數量、資料規模這類數字部分只出現在媒體報導 <span class="ref">[R6]</span>，本文會逐一標注來源等級。凡是本文寫「推論」的地方，就是官方沒說、由已知資訊加明確假設推出來的。</p>
+</div>
+
+<h2 id="s1"><span class="num">Section 01</span>DM0.5 的架構</h2>
+
+<p class="role"><b>這節的角色：</b>先建立 DM0.5 到底做了什麼改動的正確圖像，因為後面判斷「能不能重現」完全取決於這些改動有沒有隨程式碼釋出。</p>
+
+<p><strong>視覺語言動作模型</strong>（Vision-Language-Action model，VLA）在過去兩年的主流做法是：一個多模態骨幹讀當前影像與指令，一個動作頭輸出連續控制訊號。DM0.5 沿用這個骨架，用 <strong>4B 參數的視覺語言模型</strong>（Vision-Language Model，VLM）當主幹，外掛 <strong>680M 參數的 Action Expert</strong> 生成連續動作 <span class="ref">[R1]</span>。</p>
+
+<div class="callout warn">
+<div class="t">參數量的來源衝突</div>
+<p>官方部落格寫「4B VLM + 680M Action Expert」，加總約 4.7B <span class="ref">[R1]</span>。但 Hugging Face 上 <code>Dexmal/DM05</code> 的模型卡標示 <strong>6B</strong> <span class="ref">[R2]</span>，<code>DM05-Lerobot</code> 標 5B。差額推測來自視覺編碼器、詞嵌入與動作專家的重複計數方式不同。<span class="tag inf">推論</span> 引用時建議寫「約 5–6B，官方部落格拆分為 4B + 680M」，並註明版本。有二手報導稱骨幹為 Gemma3 <span class="ref">[R7]</span>，但官方部落格與 repo 都未明載骨幹型號，本文不採信該說法。</p>
+</div>
+
+<p>真正的改動不在規模，而在四個地方。官方把它們描述為讓模型「從當前幀驅動的操作策略，升級為能理解任務進程的機器人基礎模型」<span class="ref">[R1]</span>。下面這張圖是本文依部落格描述重繪的資料流，方便對照後面各小節。</p>
+
+<div class="fig">
+<svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans TC, sans-serif">
+  <defs>
+    <marker id="ar1" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="6"
+      refX="6.5" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#5A6B80"/></marker>
+    <marker id="ar2" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="6"
+      refX="6.5" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#9C2B5E"/></marker>
+  </defs>
+
+  <text x="20" y="26" fill="#5A6B80" font-size="10.5" font-family="JetBrains Mono, monospace">觀測輸入</text>
+  <rect x="20" y="40" width="150" height="34" rx="3" fill="#F1F4F7" stroke="#C9D2DC"/>
+  <text x="95" y="61" fill="#0A0F18" font-size="11.5" text-anchor="middle">當前 3 路影像</text>
+  <rect x="20" y="84" width="150" height="34" rx="3" fill="#F1F4F7" stroke="#C9D2DC"/>
+  <text x="95" y="105" fill="#0A0F18" font-size="11.5" text-anchor="middle">14 維 state</text>
+  <rect x="20" y="128" width="150" height="34" rx="3" fill="#F1F4F7" stroke="#C9D2DC"/>
+  <text x="95" y="149" fill="#0A0F18" font-size="11.5" text-anchor="middle">語言指令</text>
+  <rect x="20" y="180" width="150" height="46" rx="3" fill="#FFFFFF" stroke="#6D4FA3" stroke-width="1.6"/>
+  <text x="95" y="200" fill="#6D4FA3" font-size="11.5" text-anchor="middle" font-weight="700">歷史關鍵幀</text>
+  <text x="95" y="216" fill="#5A6B80" font-size="10" text-anchor="middle">最長 60 秒</text>
+
+  <path d="M 172 57 H 196 Q 204 57 204 65 V 96" fill="none" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar1)"/>
+  <line x1="172" y1="101" x2="240" y2="101" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar1)"/>
+  <path d="M 172 145 H 196 Q 204 145 204 137 V 108" fill="none" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar1)"/>
+
+  <rect x="204" y="180" width="140" height="46" rx="3" fill="#FFFFFF" stroke="#6D4FA3" stroke-width="1.6"/>
+  <text x="274" y="199" fill="#6D4FA3" font-size="11.5" text-anchor="middle" font-weight="700">上下文抽象層</text>
+  <text x="274" y="215" fill="#5A6B80" font-size="10" text-anchor="middle">時空取樣 → 定量 token</text>
+  <line x1="172" y1="203" x2="200" y2="203" stroke="#6D4FA3" stroke-width="1.4" marker-end="url(#ar1)"/>
+  <path d="M 274 176 V 130 Q 274 122 282 122 H 340" fill="none" stroke="#6D4FA3" stroke-width="1.4" marker-end="url(#ar1)"/>
+
+  <rect x="244" y="78" width="176" height="46" rx="3" fill="#FFFFFF" stroke="#0B6E75" stroke-width="1.8"/>
+  <text x="332" y="98" fill="#0B6E75" font-size="13" text-anchor="middle" font-weight="700">4B 視覺語言主幹</text>
+  <text x="332" y="114" fill="#5A6B80" font-size="10" text-anchor="middle">小學習率 · 抗遺忘</text>
+
+  <line x1="422" y1="101" x2="470" y2="101" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar1)"/>
+
+  <rect x="474" y="40" width="180" height="52" rx="3" fill="#FFFFFF" stroke="#8A6100" stroke-width="1.6"/>
+  <text x="564" y="61" fill="#8A6100" font-size="12" text-anchor="middle" font-weight="700">具身推理任務</text>
+  <text x="564" y="78" fill="#5A6B80" font-size="10" text-anchor="middle">11 種自迴歸任務 · 僅訓練期</text>
+
+  <rect x="474" y="110" width="180" height="52" rx="3" fill="#FFFFFF" stroke="#0B6E75" stroke-width="1.8"/>
+  <text x="564" y="131" fill="#0B6E75" font-size="12.5" text-anchor="middle" font-weight="700">680M Action Expert</text>
+  <text x="564" y="148" fill="#5A6B80" font-size="10" text-anchor="middle">Flow Matching · 大學習率</text>
+
+  <path d="M 470 101 H 470 Q 470 66 474 66" fill="none" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar1)"/>
+  <line x1="470" y1="136" x2="470" y2="136" stroke="#5A6B80" stroke-width="1.4"/>
+  <path d="M 470 101 V 128 Q 470 136 478 136" fill="none" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar1)"/>
+
+  <line x1="656" y1="136" x2="700" y2="136" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar1)"/>
+  <rect x="704" y="110" width="156" height="52" rx="3" fill="#F1F4F7" stroke="#C9D2DC"/>
+  <text x="782" y="131" fill="#0A0F18" font-size="12" text-anchor="middle" font-weight="700">50 步動作 chunk</text>
+  <text x="782" y="148" fill="#5A6B80" font-size="10" text-anchor="middle">10 個 flow 步生成</text>
+
+  <rect x="474" y="248" width="386" height="52" rx="3" fill="#FFFFFF" stroke="#9C2B5E" stroke-width="1.6"/>
+  <text x="667" y="269" fill="#9C2B5E" font-size="12" text-anchor="middle" font-weight="700">軌跡對齊層 · 單調動態規劃匹配</text>
+  <text x="667" y="286" fill="#5A6B80" font-size="10" text-anchor="middle">把監督從「固定時間點對齊」改為「軌跡進展對齊」·  僅訓練期</text>
+  <path d="M 782 166 V 220 Q 782 228 774 228 H 700 Q 692 228 692 236 V 244" fill="none" stroke="#9C2B5E" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+
+  <text x="20" y="272" fill="#5A6B80" font-size="10.5" font-family="JetBrains Mono, monospace">訓練期專用</text>
+  <rect x="20" y="248" width="0" height="0"/>
+  <line x1="128" y1="268" x2="466" y2="268" stroke="#C9D2DC" stroke-width="1" stroke-dasharray="3 3"/>
+</svg>
+<div class="figcap"><b>圖 1 · DM0.5 資料流（依官方部落格描述自繪）。</b>實線是推論期會走的路徑，虛線與右下角方塊只在訓練期存在。注意左側紫色支路：歷史幀不是直接餵進主幹，而是先經過上下文抽象層壓成固定數量的 token，這是它能塞進 60 秒歷史又不炸掉上下文長度的關鍵。橘色的具身推理任務同樣只在訓練期提供額外監督訊號，推論時不產生語言輸出。</div>
+</div>
+
+<h3 id="s1-1">1.1 上下文抽象層：把 60 秒塞進固定預算</h3>
+
+<p class="role"><b>這節的角色：</b>解釋 DM0.5 宣傳最力的「長記憶」到底怎麼實作。這一項也是它在 RoboDojo 記憶維度大幅領先的直接原因，理解它才能判斷第 3 節那張表的可信度。</p>
+
+<p>傳統 VLA 每個控制步只輸入當前影像與狀態，這對短時、近似<strong>馬可夫</strong>（Markov，即「下一步只取決於當前狀態」）的操作任務夠用。但很多具身任務的關鍵條件根本不在當前畫面裡：杯子被拿起來後，「杯子原本放哪」這個資訊就從視野中消失了 <span class="ref">[R1]</span>。</p>
+
+<p>DM0.5 的做法是在資料管線上從當前時刻往前取樣多個歷史 slot，每個 slot 經過<strong>時間取樣</strong>與<strong>空間抽樣</strong>後合併成固定數量的視覺 token <span class="ref">[R1]</span>。關鍵在「固定數量」——這讓上下文成本與歷史長度解耦。若設每個 slot 產出 $m$ 個 token、共取 $S$ 個 slot，則歷史部分的 token 預算為</p>
+
+$$\text{tokens}_{\text{hist}} = S \cdot m \quad\text{（與涵蓋的秒數無關）}\tag{1.1}$$
+
+<p>白話說：涵蓋 60 秒和涵蓋 5 秒花的 token 一樣多，差別只在取樣得多稀疏。代價是時間解析度——60 秒攤在同樣的 $S$ 個 slot 上，每個 slot 之間的間隔就拉大了。</p>
+
+<div class="callout phys">
+<div class="t">物理直覺</div>
+<p>把它想成監視器的縮時錄影：硬碟空間固定，你可以錄 1 小時的高幀率，也可以錄 24 小時的低幀率。DM0.5 選擇在訓練時<strong>隨機切換歷史長度</strong>，讓模型同時見過長歷史、短歷史和無有效歷史三種輸入 <span class="ref">[R1]</span>。這帶來一個實務上很重要的性質：<strong>歷史缺失時模型會退化成當前觀測策略，而不是崩潰</strong>。</p>
+</div>
+
+<p><span class="tag inf">推論</span> 這個「可退化」性質對你的評估計畫有直接影響：如果你在 IsaacLab 裡只餵當前幀、不建歷史緩衝，DM0.5 仍然會運作，但你等於關掉了它最主要的差異化能力。用單幀去比較 DM0.5 與 GR00T N1.7，測到的是兩個模型的<em>基礎操作能力</em>，不是 DM0.5 的賣點。這一點在 <a href="#s5">第 5 節</a> 會展開。</p>
+
+<h3 id="s1-2">1.2 具身推理任務：用語言當額外監督</h3>
+
+<p class="role"><b>這節的角色：</b>1.1 說的是模型看得到什麼，這節說的是模型被要求學會回答什麼。兩者共同構成 DM0.5 對「任務進程」的建模，也是它與純動作監督模型的分水嶺。</p>
+
+<p>DM0.5 在機器人資料上額外掛了 <strong>11 種自迴歸任務</strong>，分三類 <span class="ref">[R1]</span>：<strong>任務規劃</strong>（現在做到哪一步、接下來該做什麼）、<strong>事件與環境預測</strong>（任務邊界、狀態變化、未來關鍵事件）、<strong>動作生成</strong>（未來動作或動作語義摘要）。模型要根據當前影像、機器人狀態、任務指令與歷史資訊回答受約束的問題。</p>
+
+<p>總損失因此是動作損失與語言損失的加權和：</p>
+
+$$\mathcal{L} = \mathcal{L}_{\text{action}} + \lambda \sum_{i=1}^{11} w_i\,\mathcal{L}^{(i)}_{\text{CoT}}\tag{1.2}$$
+
+<p>意思是：除了「這一幀該輸出什麼動作」，模型還要同時解釋「為什麼是這個動作、接下來世界會變成什麼樣」。官方的說法是這把機器人資料從單一動作監督擴展成「指令理解、時序推理和動作生成」的聯合監督 <span class="ref">[R1]</span>。</p>
+
+<div class="callout warn">
+<div class="t">重現上的硬缺口</div>
+<p><span class="tag inf">推論</span> 這 11 種任務的<strong>具體定義、提示詞模板與權重都沒有公開</strong>。OpenDM repo 的資料格式文件 <span class="ref">[R3]</span> 明講：Dexdata 風格的對話欄位 <code>answer</code> 與 <code>conversations</code> 「不是必要的」，而現行 DM05 訓練路徑也不用 <code>is_robot</code> 標記來建構目標。<strong>換句話說，釋出的訓練程式碼只走動作監督那條路</strong>——你可以微調 DM0.5，但你重現不了它的具身推理預訓練。這是後面可行性判斷的關鍵事實之一。</p>
+</div>
+
+<h3 id="s1-3">1.3 軌跡對齊層：這份報告唯一能完整驗證的創新</h3>
+
+<p class="role"><b>這節的角色：</b>前兩節的設計都無法從公開資料驗證，但這一節的機制描述得夠具體，可以完整重建並實測。下面的實驗算的是真正的動態規劃，不是示意動畫。</p>
+
+<p>問題是這樣的：同一個任務由不同遙操作員採集多次，執行節奏必然不同。如果把模型預測的動作與真實軌跡的<strong>固定時間位置</strong>強行綁定，模型學到的會是「採集節奏」而不是任務本身的動作規律 <span class="ref">[R1]</span>。</p>
+
+<p>DM0.5 的解法是把監督從「固定時間點對齊」改成「軌跡進展對齊」。模型輸出固定長度 $K$ 的動作片段 $\hat{a}_{1..K}$，資料側保留更細粒度的真實軌跡 $a_{1..T}$（通常 $T > K$）。訓練時為每個預測動作在真實軌跡中挑一個<strong>錨點</strong> $j(k)$，並要求匹配嚴格單調遞增：</p>
+
+$$\min_{j(1)\le j(2)\le\cdots\le j(K)} \; \sum_{k=1}^{K}\big\lVert \hat{a}_k - a_{j(k)} \big\rVert^2\tag{1.3}$$
+
+<p>白話翻譯：<em>讓每個預測動作去真實軌跡上找一個最像自己的位置，但不准回頭</em>。越靠後的預測動作只能匹配到越靠後的真實位置，避免時間反轉。這個約束最小化問題有精確解，用動態規劃在 $O(KT)$ 內算完。</p>
+
+<div class="algo">
+<div class="ah">ALGORITHM 1 — 單調錨點匹配（對應 DM0.5 的軌跡對齊層）</div>
+<div class="ab">
+<span class="ln">1</span>c[k][j] ← ‖â_k − a_j‖²&nbsp;&nbsp;<span class="cm"># 所有配對成本</span><br>
+<span class="ln">2</span>D[0][j] ← c[0][j]&nbsp;&nbsp;for all j<br>
+<span class="ln">3</span>for k = 1 … K−1:<br>
+<span class="ln">4</span>&nbsp;&nbsp;best ← ∞<br>
+<span class="ln">5</span>&nbsp;&nbsp;for j = 0 … T−1:&nbsp;&nbsp;<span class="cm"># 由左而右掃，前綴最小值天然強制單調</span><br>
+<span class="ln">6</span>&nbsp;&nbsp;&nbsp;&nbsp;best ← min(best, D[k−1][j])<br>
+<span class="ln">7</span>&nbsp;&nbsp;&nbsp;&nbsp;D[k][j] ← c[k][j] + best<br>
+<span class="ln">8</span>return min_j D[K−1][j] / K&nbsp;&nbsp;<span class="cm"># 回溯即得錨點序列</span>
+</div>
+</div>
+
+<p>第 5–7 行的前綴最小值掃描是整個演算法的關鍵：因為 <code>best</code> 只累積 $j' \le j$ 的結果，單調性是<em>結構上</em>被保證的，不需要額外檢查。下面的實驗實作了這段程式碼，你可以拖動節奏差異看兩種監督方式的損失差距。</p>
+
+<div class="panel">
+  <div class="head"><span class="id">EXP A</span><span class="ttl">固定時間對齊 vs 單調動態規劃對齊</span><span class="sub">節奏失配下的監督品質</span></div>
+  <div class="body">
+    <canvas id="cvA" width="880" height="360"></canvas>
+    <div class="ctl">
+      <label>示範節奏 <input type="range" id="aT" min="50" max="150" value="70"><span id="aTv" style="font-family:var(--mono);font-size:12px">0.70</span></label>
+      <label>chunk 長度 K <input type="range" id="aK" min="10" max="50" value="30"><span id="aKv" style="font-family:var(--mono);font-size:12px">30</span></label>
+      <label><input type="checkbox" id="aShow" checked> 顯示錨點連線</label>
+      <button id="aReset" class="ghost">重置</button>
+    </div>
+    <div class="readout">
+      <div><span class="k">固定時間 MSE</span><span class="v bad" id="aM1">—</span></div>
+      <div><span class="k">DP 對齊 MSE</span><span class="v good" id="aM2">—</span></div>
+      <div><span class="k">損失下降</span><span class="v" id="aM3">—</span></div>
+      <div><span class="k">錨點單調</span><span class="v" id="aM4">—</span></div>
+      <div><span class="k">終點飽和</span><span class="v" id="aM5">—</span></div>
+    </div>
+    <div class="legend"><span><i style="background:#0B6E75"></i>模型預測 chunk</span><span><i style="background:#6D4FA3"></i>真實示範軌跡</span><span><i style="background:#9C2B5E"></i>DP 選出的錨點配對</span></div>
+    <div class="note"><strong>建議實驗順序：</strong>① 節奏設 1.00，兩種損失都趨近 0——節奏一致時 DP 沒有優勢，這是健全性檢查。② 拉到 0.70，看固定時間對齊的 MSE 暴增（0.188）而 DP 只有一半（0.094）。③ 繼續往左拉到 0.60，注意「終點飽和」變紅：示範走得比預測短時，後段預測無處可匹配，只能全部釘在示範的最後一點。K=30 時飽和數從節奏 0.90 的 4 個一路升到節奏 0.60 的 12 個。④ 反向拉到 1.20 以上，飽和歸零、損失下降衝到 100%——此時預測是示範的子序列，DP 完美匹配。這個退化模式是本文實測發現的，論文未明載。</div>
+  </div>
+</div>
+
+<p>本文在沙盒中跑過的完整結果如下（$K=50$，真實軌跡 120 點，二維到達－抓取－提起路徑）：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:18%">示範節奏</th><th style="width:27%">固定時間對齊 MSE</th><th style="width:27%">DP 對齊 MSE</th><th>損失下降</th></tr></thead>
+<tbody>
+<tr><td>1.00（一致）</td><td>0.00000</td><td>0.00004</td><td>—</td></tr>
+<tr><td>0.90</td><td>0.02666</td><td>0.00535</td><td><strong>79.9%</strong></td></tr>
+<tr><td>0.80</td><td>0.09544</td><td>0.03395</td><td><strong>64.4%</strong></td></tr>
+<tr><td>0.70</td><td>0.18775</td><td>0.09361</td><td><strong>50.1%</strong></td></tr>
+<tr><td>0.60</td><td>0.28712</td><td>0.17498</td><td><strong>39.1%</strong></td></tr>
+<tr><td>1.20（示範較快）</td><td>0.07314</td><td>0.00003</td><td>≈100%</td></tr>
+<tr><td>1.40（示範較快）</td><td>0.20443</td><td>0.00008</td><td>≈100%</td></tr>
+</tbody>
+</table></div>
+
+<div class="callout warn">
+<div class="t">實測與直覺相衝突的地方</div>
+<p>兩件事值得注意。<strong>其一</strong>，節奏「較快」的兩列（1.20、1.40）損失下降接近 100%，好得不真實——原因是示範此時走完全程還在終點停留，預測軌跡成為它的一個<strong>子序列</strong>，DP 可以完美挑出對應點。這個數字不代表監督品質提升了 100%，只代表這個玩具問題在該設定下退化了。</p>
+<p><strong>其二，也是更重要的：當示範比預測「短」時，DP 會塌陷。</strong>本文實測（K=50，真實軌跡 120 點）顯示，節奏 0.90 時有 6 個錨點壓在軌跡終點，0.80 時 11 個，0.70 時 16 個，0.60 時 20 個——<strong>四成的預測動作全部匹配到同一個點</strong>。物理意義是：示範根本沒走到預測想去的地方，後段預測無處可匹配，只好全部釘在示範的最後一幀。在真實資料裡，這對應的是<em>被截斷或未完成的示範</em>，而那類片段在遙操作資料中並不罕見。</p>
+<p><span class="tag rec">建議</span> 單純最小化式 (1.3) 會讓模型從這些塌陷片段學到「衝到終點就不動」。論文提到的相鄰錨點連續性項不是可選的裝飾，是防止這個塌陷的必要條件 <span class="ref">[R1]</span>。若你要把這個損失搬到 GR00T 的訓練上，這一項務必實作。</p>
+</div>
+
+<h3 id="s1-4">1.4 訓練與推論：為什麼是 10 步</h3>
+
+<p class="role"><b>這節的角色：</b>把架構討論收在可量化的工程參數上，這些數字直接決定你的 4090 跑不跑得動、以及閉環評估要花多久。</p>
+
+<p>動作生成建立在 <strong>Flow Matching</strong> 之上。訓練時學一個速度場 $u_t(x)$，把高斯雜訊沿著一條路徑推到資料分布；推論時解常微分方程</p>
+
+$$x_{t+\Delta t} = x_t + u_t(x_t)\,\Delta t,\qquad \Delta t = 1/N\tag{1.4}$$
+
+<p>DM0.5 預設 <strong>$N = 10$ 個 flow 步生成一個 50 步的動作 chunk</strong>，在單張 4090 上做到 10 Hz，在單張 H100 上 20 Hz <span class="ref">[R1]</span>。$N$ 是純推論期參數，可以在不重訓的情況下調整——所以值得知道 10 這個選擇犧牲了多少精度。</p>
+
+<p>本文用一個有封閉解的玩具問題量了這件事：目標是三成分一維高斯混合，用條件最佳傳輸路徑，邊際速度場有解析形式，因此 Euler 積分的離散化誤差可以精確測量（對真實混合分布的 1-Wasserstein 距離，4000 個樣本）：</p>
+
+<div class="panel">
+  <div class="head"><span class="id">EXP B</span><span class="ttl">Flow Matching 步數與離散化誤差</span><span class="sub">解析速度場 · Euler 積分</span></div>
+  <div class="body">
+    <canvas id="cvB" width="880" height="330"></canvas>
+    <div class="ctl">
+      <label>步數 N <input type="range" id="bN" min="1" max="40" value="10"><span id="bNv" style="font-family:var(--mono);font-size:12px">10</span></label>
+      <button id="bRun">重新取樣</button>
+      <button id="bReset" class="ghost">回到 N=10</button>
+    </div>
+    <div class="readout">
+      <div><span class="k">步數</span><span class="v" id="bM1">10</span></div>
+      <div><span class="k">W1 誤差</span><span class="v" id="bM2">—</span></div>
+      <div><span class="k">相對 N=100</span><span class="v" id="bM3">—</span></div>
+      <div><span class="k">推論延遲比</span><span class="v" id="bM4">—</span></div>
+    </div>
+    <div class="legend"><span><i style="background:#6D4FA3"></i>目標混合分布</span><span><i style="background:#0B6E75"></i>Euler 積分得到的樣本直方圖</span></div>
+    <div class="note"><strong>怎麼讀：</strong>紫線是解析目標，青色直方圖是 N 步 Euler 推出來的樣本。N=1 時分布明顯糊成一團；N=10 已經抓到三個峰但峰形略寬；N&gt;20 之後改善變得很慢。誤差大致按 1/N 收斂，而延遲按 N 線性成長——<strong>10 步是這條曲線膝點附近的合理選擇</strong>。函式名稱見 <code>vel()</code> 與 <code>euler()</code>。</div>
+  </div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th style="width:20%">步數 N</th><th style="width:26%">W1 誤差（實測）</th><th style="width:27%">相對 N=100 的倍數</th><th>相對延遲</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.31494</td><td>71×</td><td>0.1×</td></tr>
+<tr><td>3</td><td>0.42104</td><td>23×</td><td>0.3×</td></tr>
+<tr><td>5</td><td>0.25253</td><td>13.7×</td><td>0.5×</td></tr>
+<tr><td><strong>10（DM0.5 預設）</strong></td><td><strong>0.12875</strong></td><td><strong>7.0×</strong></td><td><strong>1.0×</strong></td></tr>
+<tr><td>20</td><td>0.06668</td><td>3.6×</td><td>2.0×</td></tr>
+<tr><td>40</td><td>0.03499</td><td>1.9×</td><td>4.0×</td></tr>
+<tr><td>100</td><td>0.01846</td><td>1.0×</td><td>10.0×</td></tr>
+</tbody>
+</table></div>
+
+<p><span class="tag rec">建議</span> 你現有的 starVLA 評估設定用的是 <code>denoising_steps: 20</code>。若要跟 DM0.5 做公平的延遲比較，記得兩邊的步數要對齊或至少明確記錄——這個參數對成功率的影響通常小於它對吞吐量的影響，但拿 20 步的 A 去比 10 步的 B 講「B 比較快」是不成立的。</p>
+
+<h2 id="s2"><span class="num">Section 02</span>觀測規格與相機：直接回答「是 6 個嗎」</h2>
+
+<p class="role"><b>這節的角色：</b>把 DM0.5 每個發佈版本的輸入輸出維度攤開列清楚。這張表是後面判斷「能不能接到 OpenArm O6」的依據，也澄清相機數量的誤解。</p>
+
+<p>OpenDM 的推論文件給了一張明確的進入點對照表 <span class="ref">[R3]</span>，本文照抄並補上來源欄位：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:22%">用途</th><th style="width:24%">checkpoint</th><th style="width:12%">chunk</th><th style="width:12%">影像路數</th><th style="width:14%">動作維度</th><th>影像提示詞</th></tr></thead>
+<tbody>
+<tr><td><strong>基礎預訓練模型</strong></td><td><code>Dexmal/DM05</code></td><td>50</td><td><strong>3</strong></td><td>14</td><td>Head / Left wrist / Right wrist</td></tr>
+<tr><td>LIBERO 微調</td><td><code>Dexmal/DM05-libero</code></td><td>10</td><td><strong>2</strong></td><td>7</td><td>依訓練設定</td></tr>
+<tr><td>RoboTwin 2.0 微調</td><td><code>Dexmal/DM05-robotwin2</code></td><td>50</td><td><strong>3</strong></td><td>14</td><td>依訓練設定</td></tr>
+<tr><td>LIBERO LoRA</td><td>LIBERO LoRA 步驟檔</td><td>10</td><td><strong>2</strong></td><td>7</td><td>依訓練設定</td></tr>
+<tr><td>自訂 SFT</td><td>你自己的 checkpoint</td><td>訓練值</td><td>訓練值</td><td>訓練值</td><td>訓練值</td></tr>
+</tbody>
+</table></div>
+
+<div class="callout">
+<div class="t">所以「6 個相機」從哪來</div>
+<p>公開資料裡沒有任何 DM0.5 設定同時吃 6 路影像。最接近 6 的兩個數字是：</p>
+<p><strong>（一）相機魯棒性實驗的 6 個擺位。</strong>官方在 Franka 平台上部署 1 個腕部相機加 <strong>2 個可獨立移動的第三視角相機</strong>，第三視角在左右各設 3 個拍攝位姿，共 9 組測試配置 <span class="ref">[R1]</span>。左三加右三等於 6 個<em>位置</em>，但任一時刻仍只有 3 路輸入。九組配置的成功率介於 80% 到 100%，證明它對視角變化確實不敏感。</p>
+<p><strong>（二）RoboDojo 的 4 個相機槽位。</strong>RoboDojo 的環境設定定義 <code>cam_head</code>、<code>cam_left_wrist</code>、<code>cam_right_wrist</code>、<code>cam_third_view</code>，每個都同時採 RGB 與深度 <span class="ref">[R5]</span>。若把 RGB 與深度分開數，某些子集合會湊出 6 條串流。但那是 RoboDojo 這個基準的規格，不是 DM0.5 模型的輸入規格。</p>
+</div>
+
+<p>資料格式端也印證了 3 路這個數字。OpenDM 的 JSONL 每一幀範例明確列出三個影像鍵，分別指向 <code>cam_high</code>、<code>cam_left_wrist</code>、<code>cam_right_wrist</code> <span class="ref">[R3]</span>：</p>
+
+<div class="codecap">OpenDM · 單幀資料格式（節錄自官方 data.md）</div>
+<pre class="py">{"images_1": {"type": "image", "url": "./images/episode0/cam_high/0.jpg"},
+ "images_2": {"type": "image", "url": "./images/episode0/cam_left_wrist/0.jpg"},
+ "images_3": {"type": "image", "url": "./images/episode0/cam_right_wrist/0.jpg"},
+ "state":  [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+ "prompt": "Pick up the object",
+ "is_robot": true}</pre>
+
+<p>注意那個 14 維 state 的結構：<strong>6 個關節加 1 個夾爪，左右各一</strong>。官方文件說明它對應 <code>RobotType.ALOHA_ROBOTWIN2</code> 的 <code>state_desc</code>——六個左臂關節、左夾爪、六個右臂關節、右夾爪 <span class="ref">[R3]</span>。維度語義用 <code>RobotStateDesc</code> 的標籤描述，目前公開的只有 <code>JOINT</code> 與 <code>GRIPPER</code> 兩類。<strong>這件事在第 5 節會變成關鍵障礙。</strong></p>
+
+<div class="fig">
+<svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans TC, sans-serif">
+  <text x="20" y="24" fill="#5A6B80" font-size="11" font-family="JetBrains Mono, monospace">DM0.5 基礎模型 · 14 維</text>
+  <g>
+    <rect x="20" y="36" width="264" height="34" rx="3" fill="#E8F1F1" stroke="#0B6E75"/>
+    <text x="152" y="58" fill="#0B6E75" font-size="12" text-anchor="middle" font-weight="700">左臂 JOINT × 6</text>
+    <rect x="288" y="36" width="88" height="34" rx="3" fill="#F3ECF7" stroke="#6D4FA3"/>
+    <text x="332" y="58" fill="#6D4FA3" font-size="12" text-anchor="middle" font-weight="700">夾爪 × 1</text>
+    <rect x="380" y="36" width="264" height="34" rx="3" fill="#E8F1F1" stroke="#0B6E75"/>
+    <text x="512" y="58" fill="#0B6E75" font-size="12" text-anchor="middle" font-weight="700">右臂 JOINT × 6</text>
+    <rect x="648" y="36" width="88" height="34" rx="3" fill="#F3ECF7" stroke="#6D4FA3"/>
+    <text x="692" y="58" fill="#6D4FA3" font-size="12" text-anchor="middle" font-weight="700">夾爪 × 1</text>
+  </g>
+
+  <text x="20" y="112" fill="#5A6B80" font-size="11" font-family="JetBrains Mono, monospace">你的 OpenArm O6 · 26 維</text>
+  <g>
+    <rect x="20" y="124" width="196" height="34" rx="3" fill="#E8F1F1" stroke="#0B6E75"/>
+    <text x="118" y="146" fill="#0B6E75" font-size="12" text-anchor="middle" font-weight="700">左臂 × 7</text>
+    <rect x="220" y="124" width="196" height="34" rx="3" fill="#E8F1F1" stroke="#0B6E75"/>
+    <text x="318" y="146" fill="#0B6E75" font-size="12" text-anchor="middle" font-weight="700">右臂 × 7</text>
+    <rect x="420" y="124" width="168" height="34" rx="3" fill="#FCE9E9" stroke="#A32B2B"/>
+    <text x="504" y="146" fill="#A32B2B" font-size="12" text-anchor="middle" font-weight="700">左手 LinkerHand × 6</text>
+    <rect x="592" y="124" width="168" height="34" rx="3" fill="#FCE9E9" stroke="#A32B2B"/>
+    <text x="676" y="146" fill="#A32B2B" font-size="12" text-anchor="middle" font-weight="700">右手 LinkerHand × 6</text>
+  </g>
+  <text x="770" y="146" fill="#A32B2B" font-size="11" font-weight="700">← 無對應</text>
+  <text x="20" y="186" fill="#5A6B80" font-size="11.5">紅色區段在 DM0.5 的預訓練資料裡沒有任何對應：它的機器人資料全部是平行夾爪。</text>
+</svg>
+<div class="figcap"><b>圖 2 · 狀態向量結構對照（自繪）。</b>上排是 DM0.5 基礎模型固定的 14 維佈局，下排是你 <code>datasets/*/meta/modality.json</code> 裡實際登記的 26 維佈局。臂的自由度差異（6 vs 7）可以靠重新微調吸收，但下排紅色的 12 個靈巧手維度是質性差異——它們在 DM0.5 的預訓練分布之外。</div>
+</div>
+
+<h2 id="s3"><span class="num">Section 03</span>Benchmark 解讀</h2>
+
+<p class="role"><b>這節的角色：</b>回答「為什麼 RoboDojo 的成功率這麼低」，並且判斷那張表上的每個數字能不能拿來下結論。這是決定要不要投入重現的前提。</p>
+
+<h3 id="s3-1">3.1 五個基準不在同一個層級</h3>
+
+<p>把 LIBERO 和 RoboDojo 放在同一張表裡並列，很容易誤導。它們測的東西、難度設計、甚至是不是同一種評估型態都不同。先用一張表把層級講清楚：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:15%">基準</th><th style="width:10%">型態</th><th style="width:15%">模擬器</th><th style="width:14%">規模</th><th style="width:22%">測什麼</th><th>難度設計</th></tr></thead>
+<tbody>
+<tr><td><strong>LIBERO</strong></td><td>模擬</td><td>MuJoCo</td><td>4 套件</td><td>單臂桌面操作的微調適應力</td><td>已飽和：前段班全在 97–99%，區分度幾乎用盡</td></tr>
+<tr><td><strong>RoboTwin 2.0</strong></td><td>模擬</td><td>SAPIEN</td><td>雙臂多任務</td><td>雙臂協同 + 隨機化魯棒性</td><td>Clean / Randomized 兩檔，仍有區分度</td></tr>
+<tr><td><strong>VLA-Arena</strong></td><td>模擬</td><td>—</td><td>L0/L1/L2</td><td>分層泛化</td><td>L2 最難，最佳僅 44.1%</td></tr>
+<tr><td><strong>RoboDojo-Sim</strong></td><td>模擬</td><td><strong>Isaac Sim 5.1<br>+ Isaac Lab 2.3</strong></td><td>42 任務<br>2100 episodes</td><td>五維度：泛化 / 記憶 / 精度 / 長程 / 開放</td><td><strong>刻意壓低天花板；人類專家僅 76.03%</strong></td></tr>
+<tr><td><strong>RoboChallenge<br>Table30 V2</strong></td><td><strong>真機遠端</strong></td><td>不適用</td><td>30 任務<br>4 種本體</td><td>真實桌面操作泛化</td><td>Generalist 賽道：每個本體訓一個統一模型</td></tr>
+</tbody>
+</table></div>
+
+<p>值得注意的是最後一列不是模擬——RoboChallenge 是<strong>真機遠端評估平台</strong>，你把推論客戶端連上去、平台餵觀測、你回傳動作 <span class="ref">[R3]</span><span class="ref">[R8]</span>。它沒辦法在本地重現，這一點後面會再提。另外 Dexmal 本身就是 RoboChallenge 的營運方 <span class="ref">[R8]</span>，這個利益關係在解讀 Table30 V2 那一列時值得放在心上。</p>
+
+<h3 id="s3-2">3.2 為什麼 RoboDojo-Sim 的成功率這麼低</h3>
+
+<p>這是本報告最需要正面回答的問題。低分來自三個獨立疊加的原因。</p>
+
+<h4>原因一：人類天花板就只有 76%</h4>
+
+<p>RoboDojo 論文報告的人類專家基準是 <strong>80.42 分 / 76.03% 成功率</strong> <span class="ref">[R4]</span>。任何把 19.34% 讀成「模型很爛」的直覺，都應該先除以這個天花板。DM0.5 的 19.34% 相對人類是 25.4%，π0.5 的 6.91% 相對人類是 9.1%。基準設計者顯然刻意把任務難度推到人類都會失手的程度，來換取模型之間的區分度——這跟 LIBERO 前段班擠在 97–99% 的困境正好相反。</p>
+
+<h4>原因二：八分之一的任務根本不在訓練集裡</h4>
+
+<p>官方為模擬策略訓練提供 <strong>35 個任務目錄、3,500 條軌跡、共 1,859,602 幀</strong> <span class="ref">[R4]</span>。但評估涵蓋 42 個任務——差額正好是 <em>Open</em> 維度的 8 個。<strong>Open 維度被刻意排除在訓練之外，是純零樣本遷移測試</strong> <span class="ref">[R4]</span>。這一項的分數慘不忍睹：π0 在 Open 上只有 0.25 分 / 0.25% 成功率。</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:16%">維度</th><th style="width:8%">任務數</th><th style="width:34%">代表任務</th><th style="width:14%">π0.5 分數/SR</th><th>GR00T N1.7 分數/SR</th></tr></thead>
+<tbody>
+<tr><td><strong>泛化</strong></td><td>12</td><td>Stack Bowls、Fold Clothes、Pour Liquid Into Cup</td><td>13.37 / 8.17%</td><td>2.16 / 1.22%</td></tr>
+<tr><td><strong>記憶</strong></td><td>6</td><td>Cover Blocks、Swap Blocks、Imitate Sorting Sequence</td><td>5.78 / 4.56%</td><td>1.06 / 0.89%</td></tr>
+<tr><td><strong>精度</strong></td><td>8</td><td>Fasten Screws、Plug In Charger、Insert Key</td><td>12.40 / 5.50%</td><td>2.54 / 0.67%</td></tr>
+<tr><td><strong>長程</strong></td><td>8</td><td>Play Tic-Tac-Toe、Fill Egg Holder、Organize Table</td><td>23.54 / 14.67%</td><td>8.30 / 3.58%</td></tr>
+<tr><td><strong>開放</strong>（零樣本）</td><td>8</td><td>Solve Equation、Pour By Language、Pick From Conveyor By Image</td><td><strong>1.98 / 1.67%</strong></td><td><strong>0.18 / 0.17%</strong></td></tr>
+<tr><td colspan="3" style="text-align:right"><strong>平均</strong></td><td><strong>11.41 / 6.91%</strong></td><td><strong>2.85 / 1.31%</strong></td></tr>
+</tbody>
+</table></div>
+
+<h4>原因三：任務本身的性質不同</h4>
+
+<p>看一下任務清單就明白了 <span class="ref">[R5]</span>：<em>Fasten Screws</em>（鎖螺絲）、<em>Plug In Charger</em>（插充電器）、<em>Insert Key</em>（插鑰匙）、<em>Play Xylophone</em>（敲木琴）、<em>Play Tic-Tac-Toe</em>（下圈叉）、<em>Imitate Sorting Sequence</em>（模仿分類順序）。這跟 LIBERO 的「把碗放到盤子上」不是同一個等級的東西。</p>
+
+<div class="callout phys">
+<div class="t">論文自己的歸因</div>
+<p>RoboDojo 作者把低分歸給幾個互相關聯的因素 <span class="ref">[R4]</span>：場景隨機化造成<strong>相對性能崩塌 92.9%</strong>；策略缺乏接觸感知控制與離軌修正能力；策略執行「未經驗證當前狀態是否滿足前置條件的開環動作序列」；以及開放語義操作「基本上仍未解決」，表現趨近於零。缺的是可靠的技能組合、階段層級決策與錯誤恢復。</p>
+</div>
+
+<p><span class="tag inf">推論</span> 那 DM0.5 為什麼能拿到 24.90 / 19.34%，是別人的 2–15 倍？合理的解釋是 1.1 節的長歷史機制直接命中記憶維度——媒體報導提到 DM0.5 在記憶維度拿到 47.74 分 <span class="ref">[R6]</span>，遠高於 π0.5 的 5.78。而且 Hugging Face 上那個 checkpoint 的名字本身就是 <code>DM05-MEM-Robodojo-Sim</code> <span class="ref">[R2]</span>，<code>MEM</code> 前綴強烈暗示這是針對記憶能力特化的版本。<span class="tag asm">假設</span> 若其他四個維度的提升幅度不如記憶維度，則整體平均的領先有一部分來自單一維度的極大優勢，而非全面碾壓。官方沒有公開 DM0.5 的分維度數字，這點無法驗證。</p>
+
+<h3 id="s3-3">3.3 這些數字可不可信：一個你用得上的計算器</h3>
+
+<p class="role"><b>這節的角色：</b>從解讀別人的表格，轉到規劃你自己的實驗。同一套統計工具兩用。</p>
+
+<p>成功率是二項比例，所以每個數字都該帶信賴區間。用 <strong>Wilson 區間</strong>（小樣本與極端比例下比常態近似可靠）：</p>
+
+$$\text{CI}_{95\%} = \frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}},\quad z = 1.96\tag{3.1}$$
+
+<p>白話說：樣本數越少，區間越寬，兩個模型的差距就越可能只是運氣。把它套到 RoboDojo 的 2100 個 episodes 上：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:22%">模型</th><th style="width:16%">成功率</th><th style="width:30%">95% Wilson 區間</th><th>區間寬度</th></tr></thead>
+<tbody>
+<tr><td><strong>DM0.5</strong></td><td>19.34%</td><td>[17.71%, 21.08%]</td><td>3.38 pp</td></tr>
+<tr><td>π0.5</td><td>6.91%</td><td>[5.90%, 8.08%]</td><td>2.17 pp</td></tr>
+<tr><td>π0</td><td>1.53%</td><td>[1.09%, 2.15%]</td><td>1.06 pp</td></tr>
+<tr><td>GR00T N1.7</td><td>1.31%</td><td>[0.90%, 1.89%]</td><td>0.99 pp</td></tr>
+</tbody>
+</table></div>
+
+<p>結論很乾脆：<strong>DM0.5、π0.5 這兩者與其他模型的區間完全不重疊，這個排序是穩固的</strong>。但 π0（1.53%）與 GR00T N1.7（1.31%）的區間重疊得很厲害——[1.09, 2.15] 對 [0.90, 1.89]。<span class="tag inf">推論</span> 說「π0 優於 GR00T N1.7」在這個資料上站不住腳，兩者實質上並列墊底。</p>
+
+<p>同樣的工具反過來用，就能回答「我該跑幾個 episode」。下面的計算器實作了雙比例檢定與樣本數公式（$\alpha = 0.05$，檢定力 $0.80$）：</p>
+
+$$n_{\text{per arm}} = \frac{\left(z_{\alpha/2}\sqrt{2\bar{p}(1-\bar{p})} + z_{\beta}\sqrt{p_1(1-p_1)+p_2(1-p_2)}\right)^2}{(p_1-p_2)^2}\tag{3.2}$$
+
+<div class="panel">
+  <div class="head"><span class="id">EXP C</span><span class="ttl">評估樣本數計算器</span><span class="sub">直接套用到你的 evalbot 設定</span></div>
+  <div class="body">
+    <canvas id="cvC" width="880" height="320"></canvas>
+    <div class="ctl">
+      <label>模型 A 成功率 <input type="range" id="cA" min="2" max="99" value="70"><span id="cAv" style="font-family:var(--mono);font-size:12px">70%</span></label>
+      <label>模型 B 成功率 <input type="range" id="cB" min="1" max="98" value="55"><span id="cBv" style="font-family:var(--mono);font-size:12px">55%</span></label>
+      <label>每組 episodes <input type="range" id="cN" min="10" max="600" value="100" step="10"><span id="cNv" style="font-family:var(--mono);font-size:12px">100</span></label>
+      <button id="cReset" class="ghost">回到 evalbot 預設</button>
+    </div>
+    <div class="readout">
+      <div><span class="k">A 的 95% 區間</span><span class="v" id="cM1">—</span></div>
+      <div><span class="k">B 的 95% 區間</span><span class="v" id="cM2">—</span></div>
+      <div><span class="k">雙尾 p 值</span><span class="v" id="cM3">—</span></div>
+      <div><span class="k">判定</span><span class="v" id="cM4">—</span></div>
+      <div><span class="k">達 80% 檢定力所需</span><span class="v" id="cM5">—</span></div>
+    </div>
+    <div class="legend"><span><i style="background:#0B6E75"></i>模型 A 的 Wilson 區間</span><span><i style="background:#9C2B5E"></i>模型 B 的 Wilson 區間</span><span><i style="background:#C9D2DC"></i>區間重疊處</span></div>
+    <div class="note"><strong>建議實驗順序：</strong>① 保持預設（70% vs 55%，每組 100 次）——注意 p 值就在顯著邊緣。② 把差距縮到 70% vs 62%，看所需樣本數如何暴增到數百。③ 把 episodes 拉到 600，看兩條區間如何分離。計算函式為 <code>wilson()</code> 與 <code>twoPropZ()</code>。</div>
+  </div>
+</div>
+
+<div class="callout fix">
+<div class="t">對你 evalbot 設定的直接結論</div>
+<p>你的 <code>eval_config.yaml</code> 目前是 <code>target: 100</code>。本文用式 (3.2) 實際算過，這個樣本數能可靠偵測到的最小差距是：</p>
+<p>基線 90% → 需要至少 <strong>15.0 pp</strong> 的差距；基線 80% → 需要 <strong>17.9 pp</strong>；基線 70% → 需要 <strong>19.3 pp</strong>；基線 50% → 需要 <strong>19.4 pp</strong>。</p>
+<p><span class="tag rec">建議</span> 換句話說，<strong>100 個 episodes 只能分辨「差很多」的兩個模型</strong>。如果 DM0.5 與 GR00T N1.7 在你的 CanSorting 任務上差距在 10 pp 以內，跑 100 次會得到一個看起來有差、但統計上說不清的結果。要偵測 10 pp（90% vs 80%）需要每組約 <strong>199 次</strong>；要偵測 5 pp（95% vs 90%）需要約 <strong>435 次</strong>。這在規劃 GPU 時間時必須先算清楚，否則跑完才發現結論不成立。</p>
+</div>
+
+<p>順帶一提，這也解釋了 LIBERO 表上那個 99.0% 對 97.0% 的意義。LIBERO 標準協定是每個套件 500 次試驗。本文計算：在 $n=500$ 時 $z=2.26$、$p=0.024$，剛好過關；但要穩定偵測 2 pp 的差距其實需要每組 <strong>769 次</strong>。<span class="tag inf">推論</span> LIBERO 前段班之間的排名對隨機種子相當敏感，不宜過度解讀。這也是為什麼本文不建議把 LIBERO 當作你比較 DM0.5 與 GR00T 的主戰場。</p>
+
+<h2 id="s4"><span class="num">Section 04</span>重現可行性矩陣</h2>
+
+<p class="role"><b>這節的角色：</b>把「能不能重現」拆成五條互相獨立的路線逐條評分。前三節建立的事實在這裡變成判斷依據。</p>
+
+<p>先講一個決定性的觀察。OpenDM 的 <code>docs/en/</code> 目錄下有這些文件 <span class="ref">[R3]</span>：<code>dm05_libero.md</code>、<code>dm05_robotwin2.md</code>、<code>dm05_vla_arena.md</code>、<code>dm05_so101_lora_training.md</code>、<code>dm05_robochallenge.md</code>、<code>dm05_finetuning.md</code>、<code>dm05_inference.md</code>、<code>data.md</code>、<code>robot_platforms.md</code>。</p>
+
+<p><strong>沒有 <code>dm05_robodojo.md</code>。</strong>README 的 benchmark 表格裡，RoboDojo-Sim 那一列連出去的不是本地文件，而是 <a href="https://github.com/XPolicyLab/XPolicyLab/pull/101">XPolicyLab 的一個外部 Pull Request</a> <span class="ref">[R3]</span>。這代表 RoboDojo 的整合程式碼不在 OpenDM 裡，重現路徑要跨到第三方 repo 的一個 PR。</p>
+
+<div class="fig">
+<svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans TC, sans-serif">
+  <defs><marker id="ar3" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="6"
+      refX="6.5" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#5A6B80"/></marker></defs>
+
+  <text x="20" y="24" fill="#5A6B80" font-size="10.5" font-family="JetBrains Mono, monospace">釋出程度由高到低</text>
+
+  <rect x="20" y="40" width="840" height="38" rx="3" fill="#E8F1F1" stroke="#0B6E75" stroke-width="1.6"/>
+  <text x="36" y="64" fill="#0B6E75" font-size="12.5" font-weight="700">LIBERO · RoboTwin 2.0 · VLA-Arena</text>
+  <text x="500" y="64" fill="#44566D" font-size="11.5">checkpoint + 官方復現文件 + 資料集全在 Hugging Face</text>
+
+  <rect x="20" y="88" width="840" height="38" rx="3" fill="#FDF6E8" stroke="#8A6100" stroke-width="1.6"/>
+  <text x="36" y="112" fill="#8A6100" font-size="12.5" font-weight="700">RoboChallenge Table30 V2</text>
+  <text x="500" y="112" fill="#44566D" font-size="11.5">有 checkpoint 與客戶端，但評估在遠端真機，無法本地重現</text>
+
+  <rect x="20" y="136" width="840" height="38" rx="3" fill="#FDF0F5" stroke="#9C2B5E" stroke-width="1.6"/>
+  <text x="36" y="160" fill="#9C2B5E" font-size="12.5" font-weight="700">RoboDojo-Sim</text>
+  <text x="500" y="160" fill="#44566D" font-size="11.5">有 checkpoint，但整合程式碼在第三方 repo 的 PR，無官方文件</text>
+
+  <rect x="20" y="184" width="840" height="38" rx="3" fill="#FCE9E9" stroke="#A32B2B" stroke-width="1.6"/>
+  <text x="36" y="208" fill="#A32B2B" font-size="12.5" font-weight="700">預訓練本身（具身推理 · 資料清洗管線 · 訓練資料）</text>
+  <text x="500" y="208" fill="#44566D" font-size="11.5">完全未釋出，任何規模的算力都無法重現</text>
+</svg>
+<div class="figcap"><b>圖 3 · OpenDM 的釋出分層（依 repo 實際內容自繪）。</b>越往下越接近「有數字但沒有路徑」。判斷任何重現計畫時，先確認你的目標落在哪一層——落在最下面兩層的，投入產出比通常不成立。</div>
+</div>
+
+<p>把五條路線放進同一張表評分。工時是本文根據 repo 內容與你本機環境估的 <span class="tag asm">假設</span>，假設由一位熟悉 IsaacLab 與 VLA 微調的工程師執行：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:15%">路線</th><th style="width:9%">可行性</th><th style="width:11%">磁碟</th><th style="width:12%">算力</th><th style="width:10%">工時估計</th><th>主要障礙</th></tr></thead>
+<tbody>
+<tr>
+<td><strong>① LIBERO 復現</strong></td>
+<td style="color:#0B6E75;font-weight:700">高</td>
+<td>~30 GB</td>
+<td>4090 推論即可<br>微調需 H100</td>
+<td>2–4 天</td>
+<td>基準已飽和（97–99%），區分度低。要偵測 2 pp 差距需每組 769 次，成本高而資訊量低。</td>
+</tr>
+<tr>
+<td><strong>② RoboTwin 2.0 復現</strong></td>
+<td style="color:#0B6E75;font-weight:700">高</td>
+<td>~100 GB+</td>
+<td>4090 推論<br>微調需 H100</td>
+<td>4–7 天</td>
+<td>需另裝 SAPIEN 模擬堆疊，與你現有 IsaacLab 環境無交集。<strong>GR00T N1.7 在官方表上該列是空白</strong>，你得自己補跑基線。</td>
+</tr>
+<tr>
+<td><strong>③ VLA-Arena 復現</strong></td>
+<td style="color:#8A6100;font-weight:700">中</td>
+<td>未知</td>
+<td>同上</td>
+<td>4–7 天</td>
+<td>有官方文件，但 GR00T N1.7 同樣沒有公開基線數字，比較對象要自己建。</td>
+</tr>
+<tr>
+<td><strong>④a RoboDojo-Sim<br>只評測已釋出的 checkpoint</strong></td>
+<td style="color:#8A6100;font-weight:700">中</td>
+<td>Isaac Sim 資產<br>+300 GB Docker<br><strong>不需要 523 GB</strong></td>
+<td>≥16 GB VRAM<br>32 GB RAM</td>
+<td>1–2 週</td>
+<td>官方明載評測不需要訓練資料，只要模擬資產加 checkpoint <span class="ref">[R5]</span>。整合程式碼在外部 PR。非商業研究授權。<strong>但它跑的是 ARX X5 / Piper，與你的 OpenArm O6 無關。</strong></td>
+</tr>
+<tr>
+<td><strong>④b RoboDojo-Sim<br>訓練自己的 policy</strong></td>
+<td style="color:#9C2B5E;font-weight:700">低</td>
+<td><strong>523 GB</strong>（模擬 HDF5）<br>或 120 GB（LeRobot v3）<br>含深度則 4.5 TB</td>
+<td>訓練需多卡</td>
+<td>3–5 週</td>
+<td>只有這條路才需要那 523 GB。若只想重現排行榜數字，走 ④a 即可。</td>
+</tr>
+<tr>
+<td><strong>⑤ RoboChallenge<br>Table30 V2</strong></td>
+<td style="color:#A32B2B;font-weight:700">不可行</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>本質上不可本地重現</strong>：評估在 Dexmal 營運的遠端真機上，需要帳號、submission id 與排隊。</td>
+</tr>
+</tbody>
+</table></div>
+
+<div class="callout warn">
+<div class="t">路線 ④ 的磁碟數字要特別小心</div>
+<p>RoboDojo 官方安裝文件列出的下載量 <span class="ref">[R5]</span>：LeRobot v3.0 格式 <strong>120 GB</strong>、模擬 HDF5 <strong>523 GB</strong>、含深度的模擬 HDF5 <strong>約 4.5 TB</strong>、真實世界 HDF5 <strong>273 GB</strong>，另外「Docker 映像與建置快取請保留至少 300 GB」。你的 <code>/dev/nvme0n1p2</code> 是 1.9 TB、已用 1.5 TB、<strong>剩 324 GB（82%）</strong>。即使只抓最小的 LeRobot 格式加 Docker 快取，也已經逼近上限。<span class="tag rec">建議</span> 這條路線在買硬碟之前不用再評估了。</p>
+</div>
+
+<h2 id="s5"><span class="num">Section 05</span>與你的 OpenArm O6 對接</h2>
+
+<p class="role"><b>這節的角色：</b>回答你真正想問的那句——「還是我應該直接跟 GR00T N1.7 在 OpenArm O6 上比？」這節把對接工作拆到可以估工時的顆粒度，並指出一個必須先接受的前提。</p>
+
+<h3>5.1 你現在的規格</h3>
+
+<p>本文讀了你 workspace 裡的實際設定檔，規格如下：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:24%">項目</th><th style="width:38%">你的 OpenArm O6</th><th>DM0.5 基礎模型</th></tr></thead>
+<tbody>
+<tr><td>狀態／動作維度</td><td><strong>26</strong>（左臂 7 + 右臂 7 + 左手 6 + 右手 6）<br><code>meta/modality.json</code></td><td><strong>14</strong>（6 關節 + 1 夾爪，左右各一）</td></tr>
+<tr><td>starVLA 評估實際使用</td><td>13（<code>right_arm</code> 7 + <code>right_hand</code> 6）<br><code>starvla_openarm_o6.json</code></td><td>—</td></tr>
+<tr><td>末端執行器</td><td><strong>LinkerHand O6 靈巧手，6 自由度</strong></td><td>平行夾爪，1 自由度</td></tr>
+<tr><td>相機</td><td>資料集有 head / wrist_L / wrist_R；<br>但 <code>pov_list: [head]</code>，<strong>評估時只用 1 路</strong></td><td>3 路（Head / Left wrist / Right wrist）</td></tr>
+<tr><td>模擬器</td><td>Isaac Sim 5.1.0.0 + IsaacLab 2.3.2</td><td>不適用（DM0.5 不綁模擬器）</td></tr>
+<tr><td>任務</td><td><code>Isaac-Can-Sorting-OpenArm-DexHand-v0</code></td><td>—</td></tr>
+<tr><td>推論後端</td><td>HTTP policy server + IsaacSim client</td><td>HTTP 服務，<code>dm05_launcher.sh</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="callout fix">
+<div class="t">好消息：架構上是相容的</div>
+<p>你的 evalbot 已經是「policy server 常駐 + IsaacSim client 重啟累積 episodes」的架構，而 OpenDM 的推論正好也是<strong>啟動一個 HTTP 服務、由外部客戶端送觀測拿動作</strong> <span class="ref">[R3]</span>。這跟你已經接過的 GR00T N1.5/1.6/1.7 與 starVLA 是同一種形狀。<span class="tag inf">推論</span> 加一個 <code>dm05_openarm_o6.json</code> 後端設定的工作量，跟你當初加 starVLA 後端是同一個量級。</p>
+</div>
+
+<h3>5.2 必須先接受的前提：靈巧手沒有預訓練紅利</h3>
+
+<p>DM0.5 的機器人操作預訓練資料涵蓋松靈 ALOHA、Galaxea R1 Lite、AgiBot G1、Franka Emika Panda、UR5、ARX5，以及 Dexmal 自研雙臂移動操作機器人 <span class="ref">[R1]</span>。<strong>這些平台的末端執行器全部是平行夾爪。</strong></p>
+
+<p>而 <code>opendm/constants/robot.py</code> 定義的 <code>RobotStateDesc</code> 只有三個語義標籤：<code>JOINT</code>、<code>EEF</code>、<code>GRIPPER</code> <span class="ref">[R3]</span>。同一個檔案登記的七種機器人裡，<strong>每一種的末端執行器都是單一個 <code>GRIPPER</code> 維度</strong>——DOS W1、ALOHA、ALOHA RoboTwin2 各兩個，SO101、ARX5、UR5 各一個。沒有任何一種是多自由度的手。</p>
+
+<p>你要接 LinkerHand O6，只能把 6 個手指自由度編碼成 6 個 <code>JOINT</code>——語法上完全可行，但語義上錯位：模型會把它們當成手臂關節看待。</p>
+
+<div class="callout warn">
+<div class="t">這對「比較」意味著什麼</div>
+<p>用 DM0.5 打 OpenArm O6 的靈巧手任務，等於在測「一個從未見過靈巧手的基礎模型，微調後能學多快」。<strong>這是一個合理的科學問題，但它不是「DM0.5 vs GR00T N1.7 誰比較強」的公平比較。</strong>GR00T 系列有 <code>new_embodiment</code> 的明確擴充機制，你也已經用它訓過 N1.5/1.6/1.7 的 checkpoint。<span class="tag rec">建議</span> 如果你做這個比較，結論要寫成「在跨本體遷移到 6 自由度靈巧手的情境下，X 優於 Y」，而不是泛化的強弱排序。這個限定條件必須寫進任何對外的結果。</p>
+</div>
+
+<h3 id="s5-3">5.3 好消息：維度不是障礙，語義才是</h3>
+
+<p>讀 OpenDM 原始碼會發現一件關鍵的事：<strong>每個訓練進入點都以 <code>PadAction(32)</code> 收尾</strong>——LIBERO（7 維）、RoboTwin 2.0（14 維）、VLA-Arena（7 維）、基礎實驗（14 維）全部一樣 <span class="ref">[R3]</span>。動作在模型內部一律補零到 <strong>32 維的固定空間</strong>，<code>output_action_dim</code> 只是一個遮罩／切片參數：</p>
+
+<div class="codecap">實作 · opendm/exp/dm05_exp.py（節錄）</div>
+<pre class="py">action_dim = dm05_model.model.config.action_dim      # 內部固定 32
+action_mask[..., : self.output_action_dim] = 1.0     # 只有前 N 維有效</pre>
+
+<p>推論時還會驗證 <code>output_action_dim</code> 必須與正規化統計的維度一致，不一致就報錯。</p>
+
+<div class="callout fix">
+<div class="t">這對你的意義</div>
+<p><strong>OpenArm O6 的 26 維完全裝得進那 32 維，不需要動任何架構。</strong>你只要註冊一個 26 維的 <code>state_desc</code>、設 <code>output_action_dim=26</code>，訓練管線就會運作。若沿用你 starVLA 設定的右臂單邊 13 維（<code>right_arm</code> 7 + <code>right_hand</code> 6）更是綽綽有餘。</p>
+<p>而且已有先例：<code>Dexmal/DM05-SO101-Pick-Cube</code> 就是從 14 維的基礎模型 LoRA 微調到 <strong>6 維</strong>（5 個 JOINT + 1 個 GRIPPER）的 SO101 上 <span class="ref">[R2]</span><span class="ref">[R3]</span>。維度變更是這個框架設計裡本來就支援的操作。</p>
+</div>
+
+<h4>那到底損失了什麼</h4>
+
+<p>把 DM0.5 的預訓練價值拆成三塊，逐塊判斷能不能遷移到你的靈巧手上 <span class="tag inf">推論</span>：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:22%">預訓練學到的東西</th><th style="width:14%">在哪</th><th style="width:16%">遷移到 OpenArm O6</th><th>理由</th></tr></thead>
+<tbody>
+<tr><td>視覺基礎與語言理解、物體辨識、空間推理</td><td>4B VLM 主幹<br>（約 85% 參數）</td><td style="color:#0B6E75;font-weight:700">完全遷移</td><td>與本體無關。看得懂「把可樂罐放進左邊箱子」這件事，跟你用什麼手無關。<strong>這是預訓練的主要價值所在。</strong></td></tr>
+<tr><td>任務進程建模、長歷史記憶</td><td>上下文抽象層</td><td style="color:#0B6E75;font-weight:700">完全遷移</td><td>同樣與本體無關，但<strong>前提是你真的餵歷史幀</strong>。單幀評估等於關掉它。</td></tr>
+<tr><td>手臂關節的運動先驗</td><td>680M 動作專家<br>維度 0–13</td><td style="color:#8A6100;font-weight:700">部分遷移</td><td>預訓練涵蓋 Franka（7 自由度）、UR5、ARX5、ALOHA。你的 7 自由度手臂在分布內，但關節座標定義與連桿尺寸不同，仍需重新校準。</td></tr>
+<tr><td>末端執行器的運動先驗</td><td>680M 動作專家<br>你的維度 14–25</td><td style="color:#A32B2B;font-weight:700">零遷移</td><td>預訓練只見過一維的夾爪開合。六指協調姿態在分布外。更麻煩的是：<strong>這些維度位置在預訓練時永遠是補零的</strong>，模型對它們沒有先驗，只有「一向是零」這個經驗。</td></tr>
+</tbody>
+</table></div>
+
+<p>用參數比例粗估：<strong>約 85% 的模型參數（VLM 主幹）完整遷移，動作專家裡約一半的輸出維度（14/26）有部分先驗，另一半（12/26）從零開始學。</strong><span class="tag asm">假設</span> 這個拆解假設動作專家的容量大致均勻分配到各輸出維度，實際上不同維度的耦合程度未知。</p>
+
+<h4>有一組公開數字可以直接參考</h4>
+
+<p>DM0.5 本身沒有靈巧手的評測數字，也<strong>沒有任何論文評測過 DM0.5 在靈巧手上的表現</strong>。目前最接近的間接證據來自 <strong>Dexora</strong> <span class="ref">[R9]</span>——這篇論文的主題其實不是遷移，而是<strong>從頭打造一個原生支援雙臂雙手高自由度的 VLA 並開源</strong>。本文引用它，是因為它的<em>基線對照</em>裡恰好包含一個與 DM0.5 結構性質相同的模型：π0 也是純夾爪預訓練。</p>
+
+<div class="callout warn">
+<div class="t">先講清楚這張表能證明什麼、不能證明什麼</div>
+<p>下表<strong>不是</strong>「三個模型公平競賽」。π0 與 GR00T N1 兩列之間是對等的——論文明載「每個任務收集 100 條示範，訓練／微調基線 50K 步」，兩者條件相同。<strong>但 Dexora 自己那一列不對等</strong>：它用了 10 萬條模擬軌跡（650 萬幀）加 1 萬條真實 episode（292 萬幀）的本體匹配資料。把它當成能力天花板的參考點，不要當成同軸比較。</p>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th style="width:26%">模型</th><th style="width:22%">預訓練本體</th><th style="width:20%">靈巧手微調資料</th><th style="width:16%">平均成功率</th><th>可比性</th></tr></thead>
+<tbody>
+<tr><td><strong>π0</strong>（+ 2 層 MLP 投影器）</td><td>平行夾爪</td><td>100 條/任務<br>50K 步</td><td style="color:#A32B2B;font-weight:700">26.7%</td><td style="color:#0B6E75">✓ 與下列對等</td></tr>
+<tr><td><strong>GR00T N1</strong></td><td>含靈巧手／人形資料</td><td>100 條/任務<br>50K 步</td><td style="color:#8A6100;font-weight:700">51.7%</td><td style="color:#0B6E75">✓ 與上列對等</td></tr>
+<tr><td>Dexora（論文自己的模型）</td><td>原生 12 自由度雙手</td><td><strong>10 萬模擬 + 1 萬真實</strong></td><td>66.7%</td><td style="color:#A32B2B">✗ 資料量差兩個量級</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>對你有意義的只有前兩列的對比：在完全相同的微調條件下（每任務 100 條示範、50K 步、同一批任務），夾爪預訓練的 π0 只拿到有靈巧手先驗的 GR00T N1 的一半。</strong>而且 π0 還額外獲得了一個 2 層 MLP 投影器的協助，GR00T N1 沒有被描述需要這個。</p>
+
+<p>論文的結論寫得很直接：π0「在把以夾爪為中心的動作空間映射到高自由度手之後退化最嚴重，證實了缺乏本體匹配資料時，低自由度到高自由度的映射是<strong>不適定問題</strong>」<span class="ref">[R9]</span>。具體失效模式是需要拇指與食指協同、以及側向手指擺動才能產生穩定扭轉力矩的技能——例如轉瓶蓋、用筆。</p>
+
+<div class="callout warn">
+<div class="t">把這組數字外推到你的情況要小心</div>
+<p><span class="tag inf">推論</span> 這不是 DM0.5 的數字，是 π0 的，而且 <strong>Dexora 從未評測過 DM0.5</strong>。把它套到 DM0.5 上完全是類比推理，成立與否取決於一個假設：<span class="tag asm">假設</span> 「純夾爪預訓練」這個結構性質，比「哪一家的視覺語言主幹比較強」更能決定靈巧手上的表現。</p>
+<p>這個假設有支持也有反對。支持面：π0 拿到了與 GR00T N1 完全相同的微調資料與步數，還多了一個 MLP 投影器，仍然只有一半——說明差距來自預訓練本體而非調參。反對面：DM0.5 的主幹與資料規模都遠勝 π0，而 VLM 主幹佔了約 85% 的參數，這部分完全可遷移。<strong>兩股力量哪個大，沒有資料可以判斷。</strong></p>
+<p>另一個必須注意的差異：Dexora 用的是 12 自由度手、任務含轉瓶蓋等手內操作（in-hand manipulation）。<strong>你的 LinkerHand O6 是 6 自由度，而倒水與分類罐子基本上不需要手內操作</strong>——多半是「抓穩、搬移、放下」，接近夾爪的使用模式。<span class="tag inf">推論</span> 這對 DM0.5 有利：你的任務可能只用到靈巧手的一小部分能力，落差會比 Dexora 的數字小。</p>
+</div>
+
+<div class="callout fix">
+<div class="t">一個可以照抄的工程手法</div>
+<p>Dexora 處理這個映射的做法值得借用：<strong>一個 2 層 MLP 投影器，把模型原生的動作輸出映射到目標關節命令，並依物理群組分解（左臂／右臂／左手／右手），讓它學習從低自由度末端輸出擴展到高自由度手的「協同」（synergy）</strong> <span class="ref">[R9]</span>。</p>
+<p><span class="tag rec">建議</span> 如果階段 2 的 LoRA 結果不理想，這是下一個該試的東西，而不是直接放棄——它比重新預訓練便宜得多。</p>
+
+<div class="callout warn">
+<div class="t">「多給資料就能解決」這件事，這篇論文並沒有證明</div>
+<p>Dexora 確實有一組資料量消融，數字是 0→35→65 與 10→60→85。但要看清楚它做在哪個模型上：<strong>那是 Dexora 自己的模型</strong>，比較的是「純模擬」「模擬 + 50% 真實」「模擬 + 全部真實」三種後訓練配方 <span class="ref">[R9]</span>。<strong>它衡量的是原生靈巧手模型從真實資料獲益多少，不是夾爪模型遷移過去的擴展曲線。</strong></p>
+<p>換句話說，<strong>「夾爪預訓練模型再多給資料能不能追上」這個問題，公開文獻裡沒有人量過</strong>。我們只知道一個下界：<span class="tag inf">推論</span> 每任務 100 條示範加 50K 步，不足以讓 π0 追上 GR00T N1——差距仍有將近兩倍。500 條或 1000 條會怎樣，沒有資料。</p>
+</div>
+</div>
+
+<div class="callout">
+<div class="t">但你手上有比外推更好的東西</div>
+<p>你已經在同一份資料、同一個任務上訓練並評測過 GR00T N1.5、N1.6、N1.7——這是一條天然對照線，而上表的 GR00T N1 正好也是靈巧手情境下的中間值。</p>
+<p><span class="tag rec">建議</span> 真正能回答這個問題的實驗只有一個，而且很便宜：<strong>用同一份 OpenArm 資料，分別訓練「僅手臂」與「完整 26 維」兩個 DM0.5 版本</strong>，手臂版把手固定成腳本式開合。兩者的成功率差距，扣掉任務因固定手爪而變簡單的部分，就是靈巧手維度的實際代價。這比任何外推都可靠。</p>
+</div>
+
+<h3>5.4 對接工作清單</h3>
+
+<p>若決定執行，需要做的事情如下。這是本文依 OpenDM 文件與你 harness 結構推出的清單 <span class="tag inf">推論</span>：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:6%">#</th><th style="width:26%">工作</th><th style="width:12%">估時</th><th>說明</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>資料轉檔：LeRobot → OpenDM JSONL</td><td>1–2 天</td><td>你的資料是 LeRobot v2 佈局，OpenDM 吃每個 episode 一個 <code>.jsonl</code>、每行一幀。影像可用 <code>{"type":"video","url":...,"frame_idx":N}</code> 直接指向既有 mp4，不必解幀。</td></tr>
+<tr><td>2</td><td>登記 <code>state_desc</code>（26 維）</td><td>0.5 天</td><td>7×JOINT + 6×JOINT 各兩組。注意相對動作模式下只有 <code>GRIPPER</code> 維度保持絕對值，靈巧手若標成 JOINT 會走相對路徑。</td></tr>
+<tr><td>3</td><td>把 <code>pov_list</code> 從 <code>[head]</code> 擴到三路</td><td>0.5 天</td><td>DM0.5 基礎模型預期 3 路。你的 PourWater 資料集已有 head/wrist_L/wrist_R，但 CanSorting 0403/0408 只有單一 <code>camera</code> 鍵——<strong>這是一個資料面的實際限制</strong>。</td></tr>
+<tr><td>4</td><td>LoRA 微調（H100）</td><td>2–4 天</td><td>repo 有 <code>dm05_so101_lora_training.md</code> 與 <code>dm05_libero_lora_training.md</code> 可當範本。官方建議 8 GPU 做全參數訓練；LoRA 在單張 H100 上應可行 <span class="tag asm">假設</span>。</td></tr>
+<tr><td>5</td><td>寫 <code>dm05_openarm_o6.json</code> 後端 + client adapter</td><td>1–2 天</td><td>照 <code>starvla_openarm_o6.json</code> 的形狀，加上 <code>image_prompts</code>、<code>output-action-dim</code>、<code>chunk_size</code>、<code>norm_stats</code> 路徑。</td></tr>
+<tr><td>6</td><td>閉環評估（4090）</td><td>依樣本數</td><td>見 3.3 節：<strong>要偵測 10 pp 差距需每組約 199 episodes，不是 100</strong>。</td></tr>
+</tbody>
+</table></div>
+
+<p>合計約 <strong>5–9 個工作天</strong>加上評估時間，需要 H100 做微調、4090 做閉環評估。這正好落在你「4090 + 遠端 H100」的配置上。</p>
+
+<h3 id="s5-5">5.5 真正的瓶頸不是對接，是任務已經飽和</h3>
+
+<p class="role"><b>這節的角色：</b>前面幾節都在談「能不能接上」。但本文讀了你 <code>agents/evalbot/var/eval/logs/</code> 底下的實際評測紀錄後，發現一個比對接更早需要處理的問題。</p>
+
+<p>下表是你既有 11 次閉環評測的實際結果，直接從 <code>*_combined_episodes.log</code> 統計，牆鐘時間由 server 與 client log 的時間戳推得：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:34%">run</th><th style="width:10%">n</th><th style="width:12%">成功率</th><th style="width:24%">95% Wilson 區間</th><th>牆鐘</th></tr></thead>
+<tbody>
+<tr><td><code>n17_lr5e5_300k</code></td><td>100</td><td style="color:#A32B2B;font-weight:700">100%</td><td>[96.3%, 100.0%]</td><td>57 分</td></tr>
+<tr><td><code>n17_lr5e5_150k_0614</code></td><td>100</td><td>98%</td><td>[93.0%, 99.4%]</td><td>42 分</td></tr>
+<tr><td><code>n16_lr1e4_150k</code></td><td>100</td><td>94%</td><td>[87.5%, 97.2%]</td><td>66 分</td></tr>
+<tr><td><code>n17_lr1e4_150k_0614</code></td><td>100</td><td>89%</td><td>[81.4%, 93.7%]</td><td>44 分</td></tr>
+<tr><td><code>n17_lr1e4_300k</code></td><td>100</td><td>88%</td><td>—</td><td>59 分</td></tr>
+<tr><td><code>n17_lr1e4_150k</code></td><td>100</td><td>77%</td><td>—</td><td>66 分</td></tr>
+<tr><td><code>n17_lr1e4_150k_0615</code>（absolute）</td><td>100</td><td>76%</td><td>—</td><td>51 分</td></tr>
+<tr><td><code>n17_300k</code></td><td>100</td><td>53%</td><td>—</td><td>68 分</td></tr>
+<tr><td><code>n16</code></td><td>100</td><td>51%</td><td>—</td><td>68 分</td></tr>
+<tr><td><code>n17</code></td><td>100</td><td>18%</td><td>—</td><td>74 分</td></tr>
+</tbody>
+</table></div>
+
+<div class="callout warn">
+<div class="t">GR00T N1.7 在這個任務上已經是滿分</div>
+<p><code>n17_lr5e5_300k</code> 的紀錄是 <strong>100 次成功 100 次，0 次失敗，0 次逾時截斷</strong>。<code>Isaac-Can-Sorting-OpenArm-DexHand-v0</code> 對調校得當的 GR00T N1.7 而言<strong>已經飽和</strong>。</p>
+<p>這代表把 DM0.5 接上去比較，在統計上不可能產生有意義的結果。若 GR00T 是 100/100（區間 [96.3, 100]），那麼在 n=100 之下：DM0.5 拿 97% 分不出來、95% 分不出來、93% 還是分不出來——<strong>要低到 90% 以下才會被判定為顯著較差</strong>。而「DM0.5 比 GR00T 差 10 個百分點以上」是唯一你能得到的結論型態，這個實驗沒有能力顯示 DM0.5 更好。</p>
+</div>
+
+<p>這跟第 3.1 節說 LIBERO「已飽和、區分度用盡」是完全同一個問題，只是換到你自己的任務上。<strong>不先解決這件事，第 5.4 節那 5–9 天的對接工作做完也拿不到可用的結論。</strong></p>
+
+<h4>三個可用的解法</h4>
+
+<ol>
+<li><strong>換到更難的任務。</strong>你已經有 <code>OpenArm_O6_PourWater_Sim_Dataset_0519</code>——倒水是接觸豐富、容錯窄的任務，而且它的 <code>modality.json</code> 已經登記三路相機（<code>camera_head</code> / <code>camera_wrist_L</code> / <code>camera_wrist_R</code>），正好對上 DM0.5 期望的 3 路輸入。<span class="tag rec">建議</span> <strong>這是最好的選項</strong>：同時解決飽和與相機不足兩個問題。</li>
+<li><strong>加隨機化，做 Clean / Randomized 雙檔。</strong>照 RoboTwin 2.0 的做法，加入物體位置、光照、干擾物的隨機化。你的 <code>eval_config.yaml</code> 已有 <code>multitask</code> 與強制目標物的機制可以延伸。飽和的任務加上隨機化通常立刻掉到 60–80%，區分度就回來了。</li>
+<li><strong>改用資料效率當指標，而不是最終成功率。</strong>既然兩個模型最終都會逼近 100%，那就比<strong>達到 90% 所需的訓練步數或示範數量</strong>。這正好直接測量「預訓練帶來多少紅利」，也就是你真正想知道的事。而且這個指標對飽和免疫。</li>
+</ol>
+
+<div class="callout fix">
+<div class="t">牆鐘成本（用你自己的實測推算）</div>
+<p>你的 11 次評測平均每 100 episodes 約 <strong>60 分鐘</strong>（範圍 42–74 分），約 36 秒一個 episode。據此：</p>
+<p>每組 200 episodes ≈ <strong>2 小時</strong>；兩個模型對比 ≈ <strong>4 小時</strong>；若要 Clean / Randomized 雙檔各兩模型 ≈ <strong>8 小時</strong>。以 4090 單卡、<code>jobs: 1</code> 計。這個成本很低——<strong>真正的成本在微調（H100）與資料轉檔，不在評測。</strong></p>
+</div>
+
+<h2 id="s6"><span class="num">Section 06</span>限制清單</h2>
+
+<p class="role"><b>這節的角色：</b>把散在前面各節的限制集中列出，方便你逐條檢查有沒有 deal-breaker。依嚴重程度排序。</p>
+
+<h4>阻斷級（無法用資源解決）</h4>
+
+<ol>
+<li><strong>沒有技術論文。</strong>DM0.5 只有部落格與 repo，沒有 arXiv 論文。架構細節、超參數、消融實驗全部缺席。任何「重現論文數據」的說法都要先接受這個前提：<em>沒有論文可以重現</em>，只有 benchmark 數字可以核對。</li>
+<li><strong>預訓練不可重現。</strong>具身推理的 11 種任務定義、資料清洗管線、以及全部訓練資料都未釋出 <span class="ref">[R1]</span><span class="ref">[R3]</span>。Hugging Face 上的 9 個資料集是 LIBERO、RoboTwin、MankSkill2、Calvin 等<strong>下游微調資料</strong>，不是預訓練語料 <span class="ref">[R2]</span>。</li>
+<li><strong>RoboChallenge Table30 V2 無法本地執行。</strong>它是遠端真機平台，需要 <code>user_id</code> 與 <code>submission_id</code> <span class="ref">[R3]</span>。</li>
+<li><strong>訓練程式碼只走動作監督。</strong>官方資料格式文件明確說 <code>answer</code> 與 <code>conversations</code> 欄位非必要、現行訓練路徑不使用 <span class="ref">[R3]</span>。你能微調，但重現不了它的核心訓練配方。</li>
+</ol>
+
+<h4>資源級（可以用錢或時間解決）</h4>
+
+<ol start="5">
+<li><strong>磁碟限制只擋訓練，不擋評測。</strong>剩 324 GB。RoboDojo 的 523 GB 模擬 HDF5 是<strong>訓練</strong>資料；官方明載評測只需要模擬資產加 checkpoint <span class="ref">[R5]</span>。若只想重現排行榜數字，磁碟不是阻斷因素（Docker 快取仍建議留 300 GB）；若想在 RoboDojo 上訓練自己的 policy，就要先補硬碟。</li>
+<li><strong>單張 4090 無法做全參數微調。</strong>官方建議 8 GPU 訓練 <span class="ref">[R3]</span>。你的遠端 H100 可以承接，但 24 GB 的 4090 只適合推論與閉環評估——這與你 <code>eval_config.yaml</code> 裡「keep <code>jobs: 1</code>，每個 run 約 12–17 GB」的註解一致。</li>
+<li><strong>快速推論後端門檻不低。</strong><code>fast</code> 後端強制需要 TensorRT、Triton 與 PyTorch FlexAttention，且首次啟動要匯出 ONNX 並建 TensorRT engine <span class="ref">[R3]</span>。<span class="tag rec">建議</span> 先用預設 PyTorch 後端，它在 CUDA 上已有 CUDA Graph replay 加速。</li>
+</ol>
+
+<h4>方法級（會影響結論效力）</h4>
+
+<ol start="8">
+<li><strong>你的評估任務已經飽和，這是最優先要處理的問題。</strong>GR00T N1.7 在 <code>Isaac-Can-Sorting-OpenArm-DexHand-v0</code> 上跑出 100/100、零截斷。在飽和任務上做的任何模型比較都不會有結論（見 5.5 節）。</li>
+<li><strong>你的樣本數不足以支撐細緻結論。</strong><code>target: 100</code> 只能偵測 15–20 pp 的差距（見 3.3 節）。</li>
+<li><strong>單相機評估會關掉 DM0.5 的賣點。</strong><code>pov_list: [head]</code> 只給一路影像；DM0.5 基礎模型預期三路，而且它的長歷史機制需要時間序列上下文才有意義。</li>
+<li><strong>靈巧手在 DM0.5 的預訓練分布之外</strong>（見 5.2 節）。</li>
+<li><strong>GR00T N1.7 在多個基準上沒有官方數字。</strong>官方表格裡 RoboTwin2.0 與 VLA-Arena 的 GR00T 欄位都是空白。你若走路線 ②③，基線要自己跑，工作量加倍。</li>
+<li><strong>RoboDojo 是非商業研究授權</strong> <span class="ref">[R5]</span>。若你的工作有商業成分需要事先取得書面許可。</li>
+<li><strong>評估方利益關係。</strong>Dexmal 同時是 RoboChallenge 的營運方 <span class="ref">[R8]</span>，而 Table30 V2 那一列只有 DM0.5 與 π0.5 兩個數字。</li>
+</ol>
+
+<h2 id="s7"><span class="num">Section 07</span>建議路線</h2>
+
+<p class="role"><b>這節的角色：</b>把前六節收斂成一個可以直接執行或直接否決的決定。你的問題是「LIBERO/RoboTwin 值不值得建，還是直接在 OpenArm O6 上比」——這節正面回答。</p>
+
+<div class="callout fix">
+<div class="t">主建議</div>
+<p><strong>走 OpenArm O6，但把「換一個沒飽和的任務」排在對接之前。</strong></p>
+<p>不建 LIBERO（已飽和，分辨 2 pp 要每組 769 次）、不建 RoboTwin 2.0 / VLA-Arena（GR00T N1.7 沒有官方基線，你得跑兩份，且 RoboTwin 需要 SAPIEN，與你的 IsaacLab 堆疊零交集）。RoboDojo 若只是評測已釋出的 checkpoint 其實可行（不需要那 523 GB），但它跑 ARX X5 / Piper，<strong>對你的 OpenArm O6 沒有任何資訊價值</strong>——它重現的是已經公開的排行榜數字。</p>
+<p>OpenArm O6 這條路線邊際成本最低：harness、IsaacLab 任務、資料集、H100 微調流程都已在運作，加 DM0.5 只是多一個 policy server 後端，而且 26 維裝得進它 32 維的內部動作空間。</p>
+</div>
+
+<h3 id="s7-1">7.1 完整流程與決策關卡</h3>
+
+<p>下面是端到端的流程，切成四個階段，<strong>每個階段結尾都是一個可以喊停的關卡</strong>。這樣設計是為了讓你在投入 H100 時數之前就能否決整件事。</p>
+
+<div class="fig">
+<svg viewBox="0 0 880 306" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans TC, sans-serif">
+  <defs><marker id="ar4" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="6"
+      refX="6.5" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#5A6B80"/></marker>
+    <marker id="ar5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="6"
+      refX="6.5" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#A32B2B"/></marker></defs>
+
+  <rect x="20" y="26" width="180" height="70" rx="3" fill="#FFFFFF" stroke="#0B6E75" stroke-width="1.6"/>
+  <text x="110" y="50" fill="#0B6E75" font-size="12.5" text-anchor="middle" font-weight="700">階段 0 · 換任務</text>
+  <text x="110" y="70" fill="#5A6B80" font-size="10.5" text-anchor="middle">PourWater 基線</text>
+  <text x="110" y="88" fill="#5A6B80" font-size="10.5" text-anchor="middle">GR00T N1.7 · 1 天</text>
+
+  <line x1="202" y1="61" x2="238" y2="61" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar4)"/>
+
+  <rect x="242" y="26" width="180" height="70" rx="3" fill="#FFFFFF" stroke="#0B6E75" stroke-width="1.6"/>
+  <text x="332" y="50" fill="#0B6E75" font-size="12.5" text-anchor="middle" font-weight="700">階段 1 · 資料與冒煙</text>
+  <text x="332" y="70" fill="#5A6B80" font-size="10.5" text-anchor="middle">LeRobot → JSONL · 10 步訓練</text>
+  <text x="332" y="88" fill="#5A6B80" font-size="10.5" text-anchor="middle">2–3 天 · 4090 即可</text>
+
+  <line x1="424" y1="61" x2="460" y2="61" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar4)"/>
+
+  <rect x="464" y="26" width="180" height="70" rx="3" fill="#FFFFFF" stroke="#8A6100" stroke-width="1.6"/>
+  <text x="554" y="50" fill="#8A6100" font-size="12.5" text-anchor="middle" font-weight="700">階段 2 · 小規模微調</text>
+  <text x="554" y="70" fill="#5A6B80" font-size="10.5" text-anchor="middle">LoRA · 10k 步</text>
+  <text x="554" y="88" fill="#5A6B80" font-size="10.5" text-anchor="middle">1–2 天 · H100</text>
+
+  <line x1="646" y1="61" x2="682" y2="61" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar4)"/>
+
+  <rect x="686" y="26" width="174" height="70" rx="3" fill="#FFFFFF" stroke="#9C2B5E" stroke-width="1.6"/>
+  <text x="773" y="50" fill="#9C2B5E" font-size="12.5" text-anchor="middle" font-weight="700">階段 3 · 正式比較</text>
+  <text x="773" y="70" fill="#5A6B80" font-size="10.5" text-anchor="middle">全量微調 + 200 ep 評測</text>
+  <text x="773" y="88" fill="#5A6B80" font-size="10.5" text-anchor="middle">4–6 天</text>
+
+  <path d="M 110 100 V 122 Q 110 130 118 130 H 190" fill="none" stroke="#A32B2B" stroke-width="1.4" marker-end="url(#ar5)"/>
+  <path d="M 332 100 V 122 Q 332 130 340 130 H 412" fill="none" stroke="#A32B2B" stroke-width="1.4" marker-end="url(#ar5)"/>
+  <path d="M 554 100 V 122 Q 554 130 562 130 H 634" fill="none" stroke="#A32B2B" stroke-width="1.4" marker-end="url(#ar5)"/>
+
+  <rect x="194" y="106" width="0" height="0"/>
+  <text x="196" y="134" fill="#A32B2B" font-size="10.5">關卡 0：N1.7 若仍 &gt;95%，換更難的任務</text>
+  <text x="418" y="134" fill="#A32B2B" font-size="10.5">關卡 1：管線不通就停</text>
+  <text x="640" y="134" fill="#A32B2B" font-size="10.5">關卡 2：學習曲線明顯輸就停</text>
+
+  <rect x="20" y="170" width="840" height="52" rx="3" fill="#F1F4F7" stroke="#C9D2DC"/>
+  <text x="36" y="192" fill="#0A0F18" font-size="12" font-weight="700">累計成本</text>
+  <text x="140" y="192" fill="#44566D" font-size="11.5">階段 0–1：3–4 天，只用 4090　　階段 2：+1–2 天，H100 約 10–20 卡時　　階段 3：+4–6 天</text>
+  <text x="36" y="211" fill="#5A6B80" font-size="11">最壞情況（關卡 1 就停）只損失 3–4 天且無需 H100；最好情況得到一組可發表的跨本體遷移比較。</text>
+
+  <rect x="20" y="238" width="840" height="50" rx="3" fill="#FDF0F5" stroke="#9C2B5E"/>
+  <text x="36" y="258" fill="#9C2B5E" font-size="12" font-weight="700">關鍵指標</text>
+  <text x="140" y="258" fill="#44566D" font-size="11.5">不要只看最終成功率——同時記錄「達到 90% 所需的訓練步數」。</text>
+  <text x="140" y="277" fill="#5A6B80" font-size="11">那才是直接測量預訓練紅利的指標，而且對任務飽和免疫。</text>
+</svg>
+<div class="figcap"><b>圖 4 · 四階段流程與決策關卡（自繪）。</b>紅色箭頭是喊停條件。這個切法的用意是把不可逆的投入（H100 時數、全量微調）盡量往後推，讓前面每一關都能用 4090 或既有資產完成。</div>
+</div>
+
+<h4>階段 0 · 建立一個沒飽和的基線（1 天，4090）</h4>
+<p>用 <code>OpenArm_O6_PourWater_Sim_Dataset_0519</code> 訓一個 GR00T N1.7 基線並評測 200 episodes。<strong>關卡 0：若 N1.7 又跑出 &gt;95%，這個任務同樣不能用</strong>，要先加隨機化。這一階段完全複用你既有流程，沒有新技術風險。</p>
+
+<h4>階段 1 · 資料轉檔與冒煙測試（2–3 天，4090）</h4>
+<p>把 PourWater 的 LeRobot 資料轉成 OpenDM 的 JSONL；影像可用 <code>{"type":"video","url":...,"frame_idx":N}</code> 直接指向既有 mp4，不必解幀。註冊 26 維 <code>state_desc</code>，然後跑官方的冒煙指令（<code>--trainer-config.num-train-steps 10</code>，單卡）確認管線通。<strong>關卡 1：正規化統計算得出來、loss 會下降、能存 checkpoint，就過關。</strong></p>
+
+<h4>階段 2 · 小規模 LoRA（1–2 天，H100）</h4>
+<p>照 <code>dm05_so101_lora_training.md</code> 的配方（batch 8/卡、10,000 步、lr 1e-4）跑一次 LoRA，同時用相同資料量訓一個 GR00T N1.7 對照。<strong>關卡 2：比較兩者的訓練損失曲線與少量 rollout。</strong>若 DM0.5 的動作明顯不成形、或損失卡住不降，那 5.3 節說的靈巧手落差就是致命的，在這裡止損，只損失約 4–6 天。</p>
+
+<h4>階段 3 · 正式比較（4–6 天）</h4>
+<p>全量或較長的 LoRA 微調，兩個模型各評測 <strong>至少 200 episodes</strong>（見 3.3 節；牆鐘各約 2 小時）。同時輸出兩組指標：最終成功率，以及達到 90% 所需的訓練步數。</p>
+
+<div class="callout warn">
+<div class="t">先前版本裡的「零樣本推論探底」不成立，這裡說明原因</div>
+<p>直覺上會想先拿 <code>Dexmal/DM05</code> 基礎 checkpoint 直接在模擬環境裡跑跑看。<strong>但這條路走不通</strong>：基礎 checkpoint 的動作頭綁定 14 維 ALOHA 佈局與 <code>DOS W1</code> / <code>Aloha</code> 的正規化統計，而 OpenDM 在推論時會<strong>強制驗證</strong> <code>output_action_dim</code> 與正規化維度一致，不一致直接報錯 <span class="ref">[R3]</span>。你的 26 維狀態沒辦法餵進去，14 維的輸出也驅動不了 7 自由度手臂加 6 自由度靈巧手。</p>
+<p>唯一還算有意義的零成本檢查，是拿你的 PourWater 影像餵給 stock 3 路／14 維設定，確認服務在 4090 上起得來、延遲多少、輸出的動作片段是否平滑而非退化。<span class="tag inf">推論</span> 那只驗證基礎設施，<strong>不驗證任何能力</strong>。真正的 go/no-go 訊號在階段 2 的學習曲線，不在零樣本。</p>
+</div>
+
+<h3>7.2 什麼情況下才該回頭考慮建模擬環境</h3>
+
+<p>三個條件，滿足任一個才值得重新評估：</p>
+
+<ul>
+<li><strong>你需要對外發表可比對的數字。</strong>OpenArm O6 是自訂本體，別人無法對照。若目標是論文或對外報告，那 LIBERO/RoboTwin 的公共可比性就有了獨立價值——但那時投入的理由是「可比性」，不是「重現 DM0.5」。</li>
+<li><strong>你補了硬碟且對記憶能力有具體需求。</strong>RoboDojo 的記憶維度是目前唯一系統性測長程情境記憶的公開基準。若你的路線圖上有「讓機器人記住 30 秒前發生什麼」這種需求，它是對的工具——但先確認磁碟。</li>
+<li><strong>你想驗證的是軌跡對齊層本身。</strong>這是 DM0.5 唯一描述得夠具體、可以獨立重建的創新（見 1.3 節與附錄 A）。它不依賴任何基準環境，用你現有的 OpenArm 資料就能做消融，成本極低。<span class="tag inf">推論</span> 若你的遙操作資料存在採集節奏不一致的問題，這個損失函數可能對 GR00T 的訓練也有幫助——這是一個有獨立價值的實驗。</li>
+</ul>
+
+<div class="callout warn">
+<div class="t">最後提醒一句怎麼引用這份表格</div>
+<p>你原始問題裡那張 benchmark 表混合了不同層級、不同評估型態的數字。若要拿它跟同事討論，最不會被打臉的說法是：<strong>「DM0.5 在 RoboDojo 這個把人類天花板壓到 76% 的困難基準上，成功率是 π0.5 的 2.8 倍、GR00T N1.7 的 14.8 倍，而且信賴區間完全不重疊；但這個優勢有多少來自它特化的記憶能力，官方沒有公開分維度數字，無法判斷。」</strong>這比單說「DM0.5 最強」準確得多。</p>
+</div>
+
+<h2 id="a1" class="apx"><span class="num">Appendix A</span>環境盤點與實作片段</h2>
+
+<h3>A.1 本機實測環境</h3>
+
+<p>以下為本文於 2026-08-31 在本機實際查得的數值，非估計值：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:26%">項目</th><th style="width:34%">實測值</th><th>對重現的影響</th></tr></thead>
+<tbody>
+<tr><td>GPU</td><td>NVIDIA GeForce RTX 4090，24564 MiB</td><td>推論足夠；全參數微調不可行</td></tr>
+<tr><td>NVIDIA 驅動</td><td>580.178.04</td><td><strong>符合</strong> RoboDojo 要求（570 或 580）</td></tr>
+<tr><td>Isaac Sim</td><td><strong>5.1.0.0</strong></td><td><strong>正好符合</strong> RoboDojo 的 5.1 要求</td></tr>
+<tr><td>IsaacLab</td><td><strong>2.3.2</strong>（<code>engines/sim/IsaacLab</code>）</td><td><strong>正好符合</strong> RoboDojo 的 2.3 要求</td></tr>
+<tr><td>Python</td><td>3.11（<code>env_isaaclab</code>）</td><td><strong>符合</strong> RoboDojo 要求</td></tr>
+<tr><td>磁碟</td><td><code>/dev/nvme0n1p2</code> 1.9 T，已用 1.5 T，<strong>剩 324 G（82%）</strong></td><td><strong>唯一的硬阻斷</strong>：RoboDojo 模擬 HDF5 就要 523 GB</td></tr>
+<tr><td>作業系統</td><td>Linux 6.8.0-136-generic</td><td>符合</td></tr>
+</tbody>
+</table></div>
+
+<div class="callout">
+<div class="t">值得記下的巧合</div>
+<p>你的軟體堆疊在版本上<strong>完全命中</strong> RoboDojo 的需求——Isaac Sim 5.1、Isaac Lab 2.3、Python 3.11、驅動 580 全部對齊。這不是巧合，是因為 RoboDojo 就建在 Isaac Sim 生態上，而你的 workspace 也是。<strong>換句話說，擋住路線 ④ 的不是技術相容性，純粹是磁碟空間。</strong>若哪天補了硬碟，這條路線的難度會從「低可行性」跳到「中」。</p>
+</div>
+
+<h3>A.2 軌跡對齊層的可執行實作</h3>
+
+<p>這是 EXP A 背後的完整程式碼，可直接跑。它實作式 (1.3) 的精確解：</p>
+
+<div class="codecap">實作 · 單調錨點匹配（O(K·T) 動態規劃）</div>
+<pre class="py">def dp_align(pred, gt):
+    """pred: 模型輸出的 K 步動作 chunk;  gt: T 步真實軌跡 (T &gt; K)。
+    回傳 (平均損失, 錨點索引序列)，錨點保證非遞減。"""
+    K, T = len(pred), len(gt)
+    INF = float("inf")
+    cost = [[(pred[k][0] - gt[j][0]) ** 2 + (pred[k][1] - gt[j][1]) ** 2
+             for j in range(T)] for k in range(K)]
+
+    D = [[INF] * T for _ in range(K)]
+    P = [[-1] * T for _ in range(K)]
+    for j in range(T):
+        D[0][j] = cost[0][j]
+
+    for k in range(1, K):
+        best, arg = INF, -1
+        for j in range(T):
+            if D[k - 1][j] &lt; best:          # 前綴最小值：單調性由結構保證
+                best, arg = D[k - 1][j], j
+            D[k][j] = cost[k][j] + best
+            P[k][j] = arg
+
+    end = min(range(T), key=lambda j: D[K - 1][j])
+    path = [0] * K
+    path[K - 1] = end
+    for k in range(K - 1, 0, -1):
+        path[k - 1] = P[k][path[k]]
+    return D[K - 1][end] / K, path</pre>
+
+<p><strong>缺什麼：</strong>論文提到的相鄰錨點連續性項不在這段程式碼裡。加上它需要在第 7 行的遞迴中額外懲罰 <code>j - path[k-1]</code> 偏離期望步進的程度。本文的實測顯示，<strong>沒有這一項時最後數個錨點會塌陷到軌跡終點</strong>（見 1.3 節），所以實作時不能省略。</p>
+
+<h3>A.3 評估樣本數速查</h3>
+
+<p>直接可用的規劃表（$\alpha = 0.05$，檢定力 $0.80$，每組所需 episodes）：</p>
+
+<div class="tw"><table>
+<thead><tr><th style="width:20%">模型 A</th><th style="width:20%">模型 B</th><th style="width:20%">差距</th><th>每組所需 episodes</th></tr></thead>
+<tbody>
+<tr><td>99%</td><td>97%</td><td>2 pp</td><td><strong>769</strong></td></tr>
+<tr><td>95%</td><td>90%</td><td>5 pp</td><td><strong>435</strong></td></tr>
+<tr><td>90%</td><td>80%</td><td>10 pp</td><td><strong>199</strong></td></tr>
+<tr><td>80%</td><td>60%</td><td>20 pp</td><td>82</td></tr>
+<tr><td>70%</td><td>50%</td><td>20 pp</td><td>93</td></tr>
+<tr><td>30%</td><td>10%</td><td>20 pp</td><td>62</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="a2" class="apx"><span class="num">Appendix B</span>縮寫全表與名詞（Glossary）</h2>
+
+<div class="tw"><table>
+<thead><tr><th style="width:20%">縮寫／名詞</th><th style="width:26%">全稱</th><th>說明</th></tr></thead>
+<tbody>
+<tr><td><strong>VLA</strong></td><td>Vision-Language-Action model</td><td>視覺語言動作模型。讀影像與語言指令、輸出機器人動作的模型類別。</td></tr>
+<tr><td><strong>VLM</strong></td><td>Vision-Language Model</td><td>視覺語言模型。VLA 的多模態骨幹。</td></tr>
+<tr><td><strong>SR</strong></td><td>Success Rate</td><td>成功率。二元的任務完成判定。</td></tr>
+<tr><td><strong>Score</strong></td><td>—</td><td>RoboDojo 與 RoboChallenge 使用的分數，計入中間子步驟的部分完成度，比 SR 細緻。官方未公開精確公式。</td></tr>
+<tr><td><strong>SFT</strong></td><td>Supervised Fine-Tuning</td><td>監督式微調。</td></tr>
+<tr><td><strong>LoRA</strong></td><td>Low-Rank Adaptation</td><td>低秩適配。只訓練少量新增參數的微調法，是單卡微調大模型的主要手段。</td></tr>
+<tr><td><strong>CoT</strong></td><td>Chain-of-Thought</td><td>思維鏈。此處指 DM0.5 的具身推理任務。</td></tr>
+<tr><td><strong>Flow Matching</strong></td><td>—</td><td>學習一個把雜訊推向資料分布的速度場，推論時解常微分方程取樣。DM0.5 的動作生成基礎。</td></tr>
+<tr><td><strong>Action Chunk</strong></td><td>—</td><td>動作片段。模型一次輸出未來 K 步動作而非單步。DM0.5 基礎模型為 50 步。</td></tr>
+<tr><td><strong>Action Expert</strong></td><td>—</td><td>動作專家。掛在 VLM 骨幹外、專責生成連續動作的子網路。DM0.5 為 680M 參數。</td></tr>
+<tr><td><strong>Wilson 區間</strong></td><td>Wilson score interval</td><td>二項比例的信賴區間估計法，在小樣本與極端比例下比常態近似可靠。</td></tr>
+<tr><td><strong>pp</strong></td><td>percentage point</td><td>百分點。70% 與 55% 相差 15 pp。</td></tr>
+<tr><td><strong>DP</strong></td><td>Dynamic Programming</td><td>動態規劃。</td></tr>
+<tr><td><strong>MSE</strong></td><td>Mean Squared Error</td><td>均方誤差。</td></tr>
+<tr><td><strong>W1</strong></td><td>1-Wasserstein distance</td><td>一階 Wasserstein 距離。衡量兩個機率分布差異的指標。</td></tr>
+<tr><td><strong>ODE</strong></td><td>Ordinary Differential Equation</td><td>常微分方程。</td></tr>
+<tr><td><strong>HDF5</strong></td><td>Hierarchical Data Format 5</td><td>階層式資料格式，機器人資料集常用容器。</td></tr>
+<tr><td><strong>JSONL</strong></td><td>JSON Lines</td><td>每行一個 JSON 物件的檔案格式。OpenDM 的訓練資料格式。</td></tr>
+<tr><td><strong>TensorRT</strong></td><td>—</td><td>NVIDIA 的推論最佳化執行期。OpenDM 的 <code>fast</code> 後端必要相依。</td></tr>
+<tr><td><strong>Triton</strong></td><td>—</td><td>此處指 GPU kernel 編譯器，非 Triton Inference Server。<code>fast</code> 後端必要相依。</td></tr>
+<tr><td><strong>本體</strong></td><td>Embodiment</td><td>機器人的物理形態與自由度配置。「多本體」指同一模型支援多種機器人。</td></tr>
+<tr><td><strong>零樣本</strong></td><td>Zero-Shot</td><td>未在該任務上訓練過就直接執行。</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="a3" class="apx"><span class="num">Appendix C</span>參考文獻</h2>
+
+<p class="small">來源等級標示：<strong>一手</strong> = 官方部落格／repo／model card；<strong>二手</strong> = 媒體報導，僅在一手來源缺漏時引用並標注。</p>
+
+<ul class="refs">
+<li><span class="rid">[R1]</span><span class="yr">2026</span> Dexmal 原力灵机. <em>DM0.5: 面向开放世界的通用具身智能基础模型</em>. 官方部落格 — <a href="https://www.dexmal.com/blog/dm0.5">dexmal.com/blog/dm0.5</a>. <strong>一手。</strong>本報告架構、資料構成、相機實驗、推論速度的主要來源。</li>
+<li><span class="rid">[R2]</span><span class="yr">2026</span> Dexmal. <em>Hugging Face 組織頁</em> — <a href="https://huggingface.co/Dexmal">huggingface.co/Dexmal</a>. <strong>一手。</strong>71 個模型、9 個資料集。含 <code>DM05</code>(6B)、<code>DM05-libero</code>、<code>DM05-robotwin2</code>、<code>DM05-Vla-Arena</code>、<code>DM05-MEM-Robodojo-Sim</code>、<code>DM05-Table30v2</code> 系列。</li>
+<li><span class="rid">[R3]</span><span class="yr">2026</span> Dexmal. <em>OpenDM</em> — <a href="https://github.com/dexmal/opendm">github.com/dexmal/opendm</a>. Apache-2.0. <strong>一手。</strong>本報告的觀測規格、資料格式、硬體需求、可行性判斷主要來源。特別參考 <code>docs/en/dm05_inference.md</code>、<code>data.md</code>、<code>robot_platforms.md</code>、<code>dm05_robochallenge.md</code>。</li>
+<li><span class="rid">[R4]</span><span class="yr">2026</span> RoboDojo 團隊. <em>RoboDojo: A Unified Sim-and-Real Benchmark for Comprehensive Evaluation of Generalist Robot Manipulation Policies</em>. <a href="https://arxiv.org/abs/2607.04434">arXiv:2607.04434</a>. <strong>一手。</strong>42 模擬 / 18 真實任務、五維度、人類基準 80.42 / 76.03%、35 任務 3,500 軌跡訓練集、Open 維度排除於訓練外、基線排行榜。</li>
+<li><span class="rid">[R5]</span><span class="yr">2026</span> RoboDojo. <em>官方文件與 repo</em> — <a href="https://robodojo-benchmark.com/doc/">robodojo-benchmark.com/doc</a>、<a href="https://github.com/robodojo-benchmark/RoboDojo">github.com/robodojo-benchmark/RoboDojo</a>. <strong>一手。</strong>安裝需求（Isaac Sim 5.1 / Isaac Lab 2.3 / Python 3.11 / 16 GB VRAM / 32 GB RAM / CUDA 12.8）、資料下載量、相機設定、42 任務清單、非商業研究授權、XPolicyLab 整合方式。</li>
+<li><span class="rid">[R6]</span><span class="yr">2026</span> 量子位. <em>DM0.5 相關報導</em> — <a href="https://www.qbitai.com/2026/08/478791.html">qbitai.com/2026/08/478791</a>. <strong>二手。</strong>記憶維度 47.74 分、推論加速 9.29 倍、訓練資料規模等數字僅見於此，官方未證實。</li>
+<li><span class="rid">[R7]</span><span class="yr">2026</span> 各家中文技術媒體對 DM0.5 的報導彙整. <strong>二手。</strong>「骨幹為 Gemma3」的說法來源。<span class="dagger">†</span> 未經官方部落格或 repo 證實，本報告不採信。</li>
+<li><span class="rid">[R9]</span><span class="yr">2026</span> <em>Dexora: Open-source VLA for High-DoF Bimanual Dexterity</em>. <a href="https://arxiv.org/abs/2605.18722">arXiv:2605.18722</a>. <strong>一手。</strong>主題是打造原生雙臂雙手高自由度 VLA 並開源，非遷移研究。本報告只引用其<em>基線對照</em>：在每任務 100 條示範、50K 步的相同條件下，夾爪預訓練的 π0 得 26.7%，有靈巧手先驗的 GR00T N1 得 51.7%。<strong>該論文未評測 DM0.5。</strong>其資料量消融做在 Dexora 自身模型上，不能外推到遷移情境。</li>
+<li><span class="rid">[R8]</span><span class="yr">2025–2026</span> RoboChallenge 團隊. <em>RoboChallenge: Large-scale Real-robot Evaluation of Embodied Policies</em>. <a href="https://arxiv.org/abs/2510.17950">arXiv:2510.17950</a>；Table30 V2 見 CVPR 2026 GigaBrain Challenge Workshop. <strong>一手。</strong>30 任務 / 4 本體、specialist 與 generalist 雙賽道、遠端真機評估機制。</li>
+</ul>
+
+<h3>該看原始來源哪一段</h3>
+
+<div class="tw"><table>
+<thead><tr><th style="width:30%">你想確認什麼</th><th style="width:22%">去哪看</th><th>看什麼</th></tr></thead>
+<tbody>
+<tr><td>相機數量與動作維度</td><td>[R3] <code>docs/en/dm05_inference.md</code></td><td>「Choose an Entry Point」那張表，五列全部列出 chunk / Images / Action dimension</td></tr>
+<tr><td>資料格式與 state_desc</td><td>[R3] <code>docs/en/data.md</code></td><td>第 3 節「Frame Format」的 JSON 範例與欄位表</td></tr>
+<tr><td>RoboDojo 為何低分</td><td>[R4] 論文</td><td>評估協定一節的人類基準，以及對低分歸因的討論段落</td></tr>
+<tr><td>RoboDojo 安裝可行性</td><td>[R5] Install &amp; Download 頁</td><td>資料下載量清單與 Docker 快取空間建議</td></tr>
+<tr><td>長記憶的實驗證據</td><td>[R1] 「歷史記憶能力」一節</td><td>擦桌子與人類示範放電池兩個真機實驗的描述</td></tr>
+<tr><td>相機魯棒性的 9 組數字</td><td>[R1] 「策略鲁棒性 → 相机变化」</td><td>左一到左三、右一到右三的 3×3 成功率表</td></tr>
+</tbody>
+</table></div>
+
+</main>
+</div>
+
+<script>
+/* ================= 共用工具 ================= */
+const $=s=>document.querySelector(s);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const C={sig:'#0B6E75',noi:'#6D4FA3',flo:'#9C2B5E',ink:'#0A0F18',
+         soft:'#44566D',faint:'#5A6B80',line:'#C9D2DC',bg:'#FBFCFD',red:'#A32B2B'};
+
+/* 進度條 + TOC 高亮 */
+const bar=$('#bar'),links=[...document.querySelectorAll('#toc a')];
+const secs=links.map(a=>document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+function onScroll(){const h=document.documentElement;
+  bar.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%';
+  let cur=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<160)cur=i;});
+  links.forEach(a=>a.classList.remove('active'));if(links[cur])links[cur].classList.add('active');}
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+/* Python 語法高亮 */
+(function(){const KW=/^(def|class|return|for|in|if|else|elif|import|from|with|as|not|and|or|None|True|False|lambda|while|yield|self|super|range|print|min|max|len)$/;
+ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ document.querySelectorAll('pre.py').forEach(pre=>{const src=pre.textContent;
+  const re=/(#[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|([A-Za-z_][A-Za-z_0-9]*)|(\d+\.?\d*(?:e-?\d+)?)/g;
+  let out='',last=0,m;
+  while((m=re.exec(src))){out+=esc(src.slice(last,m.index));last=re.lastIndex;
+   if(m[1])out+='<span class="c">'+esc(m[1])+'</span>';
+   else if(m[2])out+='<span class="s">'+esc(m[2])+'</span>';
+   else if(m[3])out+=KW.test(m[3])?'<span class="k">'+m[3]+'</span>':esc(m[3]);
+   else out+='<span class="n">'+m[4]+'</span>';}
+  out+=esc(src.slice(last));pre.innerHTML=out;});})();
+
+/* =========================================================
+   EXP A — 軌跡對齊：固定時間 vs 單調 DP
+   算的是真正的 O(K*T) 動態規劃，與附錄 A.2 的 Python 版同構。
+   ========================================================= */
+(function(){
+ const cv=$('#cvA'); if(!cv) return; const g=cv.getContext('2d');
+ const W=880,H=360;
+
+ // 真實軌跡：到達 → 抓取 → 提起 的二維路徑，以 tempo 重新計時
+ function traj(n,tempo){
+   const p=[];
+   for(let i=0;i<n;i++){
+     const s=clamp((i/(n-1))*tempo,0,1);
+     p.push([1.6*s, 0.9*Math.sin(Math.PI*s)-0.35*s]);
+   }
+   return p;
+ }
+ function fixedLoss(pred,gt){
+   const m=Math.min(pred.length,gt.length); let t=0;
+   for(let k=0;k<m;k++){const dx=pred[k][0]-gt[k][0],dy=pred[k][1]-gt[k][1];t+=dx*dx+dy*dy;}
+   return t/m;
+ }
+ // 精確解：前綴最小值掃描天然強制錨點非遞減
+ function dpAlign(pred,gt){
+   const K=pred.length,T=gt.length,INF=Infinity;
+   const cost=[];
+   for(let k=0;k<K;k++){const row=new Float64Array(T);
+     for(let j=0;j<T;j++){const dx=pred[k][0]-gt[j][0],dy=pred[k][1]-gt[j][1];row[j]=dx*dx+dy*dy;}
+     cost.push(row);}
+   let D=new Float64Array(T), Dn=new Float64Array(T);
+   const P=[];
+   for(let j=0;j<T;j++) D[j]=cost[0][j];
+   for(let k=1;k<K;k++){
+     const par=new Int32Array(T); let best=INF,arg=-1;
+     for(let j=0;j<T;j++){
+       if(D[j]<best){best=D[j];arg=j;}
+       Dn[j]=cost[k][j]+best; par[j]=arg;
+     }
+     P.push(par);
+     const tmp=D; D=Dn; Dn=tmp;
+   }
+   let end=0,bv=Infinity;
+   for(let j=0;j<T;j++) if(D[j]<bv){bv=D[j];end=j;}
+   const path=new Array(K); path[K-1]=end;
+   for(let k=K-1;k>0;k--) path[k-1]=P[k-1][path[k]];
+   return {loss:bv/K, path:path};
+ }
+
+ const T_GT=120;
+ function render(){
+   const tempo=+$('#aT').value/100;
+   const K=+$('#aK').value;
+   const showA=$('#aShow').checked;
+   $('#aTv').textContent=tempo.toFixed(2);
+   $('#aKv').textContent=K;
+
+   const pred=traj(K,1.0);            // 模型輸出，以名目節奏生成
+   const gtFull=traj(T_GT,tempo);     // 細粒度真實軌跡
+   const gtSame=traj(K,tempo);        // 同長度，供固定時間對齊使用
+
+   const fl=fixedLoss(pred,gtSame);
+   const r=dpAlign(pred,gtFull);
+   const red=fl>1e-9?(1-r.loss/fl)*100:0;
+
+   $('#aM1').textContent=fl.toFixed(5);
+   $('#aM2').textContent=r.loss.toFixed(5);
+   $('#aM3').textContent=(fl>1e-9?red.toFixed(1)+'%':'—');
+   let mono=true;
+   for(let i=0;i<r.path.length-1;i++) if(r.path[i]>r.path[i+1]) mono=false;
+   const m4=$('#aM4'); m4.textContent=mono?'是':'否';
+   m4.className='v '+(mono?'good':'bad');
+   // 終點飽和：有多少個錨點壓在最後 1% 的位置
+   let sat=0; for(const j of r.path) if(j>=T_GT-2) sat++;
+   const m5=$('#aM5'); m5.textContent=sat+' / '+K;
+   m5.className='v '+(sat>2?'bad':'good');
+
+   // ---- 繪圖 ----
+   g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+   const PAD=44, S=Math.min((W-2*PAD)/1.75, (H-2*PAD)/1.15), CX=PAD+20, CY=H-PAD-30;
+   const px=x=>CX+x*S, py=y=>CY-y*S;
+
+   g.strokeStyle='#E4E9EF'; g.lineWidth=1;
+   for(let x=0;x<=1.75;x+=0.25){g.beginPath();g.moveTo(px(x),PAD-20);g.lineTo(px(x),CY+10);g.stroke();}
+   for(let y=-0.25;y<=0.85;y+=0.25){g.beginPath();g.moveTo(px(0)-14,py(y));g.lineTo(px(1.72),py(y));g.stroke();}
+
+   // 錨點連線
+   if(showA){
+     g.strokeStyle='rgba(156,43,94,0.30)'; g.lineWidth=1;
+     for(let k=0;k<K;k++){
+       const a=pred[k], b=gtFull[r.path[k]];
+       g.beginPath(); g.moveTo(px(a[0]),py(a[1])); g.lineTo(px(b[0]),py(b[1])); g.stroke();
+     }
+   }
+   // 真實軌跡
+   g.strokeStyle=C.noi; g.lineWidth=2.4; g.beginPath();
+   gtFull.forEach((p,i)=>{i?g.lineTo(px(p[0]),py(p[1])):g.moveTo(px(p[0]),py(p[1]));});
+   g.stroke();
+   // 預測 chunk
+   g.strokeStyle=C.sig; g.lineWidth=2.4; g.setLineDash([6,4]); g.beginPath();
+   pred.forEach((p,i)=>{i?g.lineTo(px(p[0]),py(p[1])):g.moveTo(px(p[0]),py(p[1]));});
+   g.stroke(); g.setLineDash([]);
+   g.fillStyle=C.sig;
+   pred.forEach(p=>{g.beginPath();g.arc(px(p[0]),py(p[1]),2.6,0,7);g.fill();});
+
+   g.fillStyle=C.faint; g.font='11px "JetBrains Mono", monospace';
+   g.fillText('預測 chunk（K='+K+'，節奏 1.00）', px(0.02), PAD-4);
+   g.fillText('真實示範（'+T_GT+' 點，節奏 '+tempo.toFixed(2)+'）', px(0.02), PAD+12);
+   if(sat>2){ g.fillStyle=C.red; g.fillText('⚠ '+sat+' 個錨點塌陷到終點', px(1.02), PAD-4); }
+ }
+ $('#aT').oninput=render; $('#aK').oninput=render; $('#aShow').onchange=render;
+ $('#aReset').onclick=()=>{$('#aT').value=70;$('#aK').value=30;$('#aShow').checked=true;render();};
+ render();
+})();
+
+/* =========================================================
+   EXP B — Flow Matching：解析速度場 + Euler 積分
+   目標為三成分一維高斯混合，條件最佳傳輸路徑下
+   u_t(x)=E[x1-x0 | x_t=x] 有封閉解。
+   ========================================================= */
+(function(){
+ const cv=$('#cvB'); if(!cv) return; const g=cv.getContext('2d');
+ const W=880,H=330;
+ const MIX=[[0.40,-1.6,0.14],[0.35,0.5,0.10],[0.25,2.0,0.09]]; // w, mu, sigma^2
+ const npdf=(x,m,v)=>Math.exp(-(x-m)*(x-m)/(2*v))/Math.sqrt(2*Math.PI*v);
+ function mixPdf(x){let s=0;for(const[w,mu,v]of MIX)s+=w*npdf(x,mu,v);return s;}
+
+ function vel(x,t){
+   if(t>=1) return 0;
+   let num=0,den=0;
+   for(const[w,mu,s2]of MIX){
+     const v=t*t*s2+(1-t)*(1-t);
+     const p=w*npdf(x,t*mu,v);
+     const m1=(mu*(1-t)*(1-t)+s2*t*x)/v;   // E[x1 | x_t=x, 該成分]
+     num+=p*m1; den+=p;
+   }
+   if(den<=0) return 0;
+   const Ex1=num/den;
+   const Ex0=(x-t*Ex1)/(1-t);
+   return Ex1-Ex0;
+ }
+ function euler(x,N){const dt=1/N;for(let i=0;i<N;i++){x+=vel(x,i*dt)*dt;}return x;}
+
+ // 固定的高斯基準樣本，讓拖動滑桿時只有 N 改變
+ let base=[];
+ function reseed(){
+   base=[]; 
+   for(let i=0;i<4000;i++){
+     let u=0,v=0; while(u===0)u=Math.random(); while(v===0)v=Math.random();
+     base.push(Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v));
+   }
+ }
+ function mixCdf(x){let s=0;for(const[w,mu,v]of MIX)s+=w*0.5*(1+erf((x-mu)/Math.sqrt(2*v)));return s;}
+ function erf(x){ // Abramowitz-Stegun 7.1.26
+   const s=x<0?-1:1; x=Math.abs(x);
+   const t=1/(1+0.3275911*x);
+   const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
+   return s*y;
+ }
+ function w1(samples){
+   const S=samples.slice().sort((a,b)=>a-b), n=S.length;
+   let tot=0; const lo=-6,hi=6,G=600;
+   let idx=0;
+   for(let i=0;i<G;i++){
+     const x=lo+(hi-lo)*i/G;
+     while(idx<n&&S[idx]<=x) idx++;
+     tot+=Math.abs(idx/n-mixCdf(x))*(hi-lo)/G;
+   }
+   return tot;
+ }
+
+ const W1_100=0.01846; // 沙盒實測的 N=100 參考值
+ function render(){
+   const N=+$('#bN').value;
+   $('#bNv').textContent=N; $('#bM1').textContent=N;
+   const out=base.map(x=>euler(x,N));
+   const e=w1(out);
+   $('#bM2').textContent=e.toFixed(5);
+   const rel=e/W1_100;
+   const m3=$('#bM3'); m3.textContent=rel.toFixed(1)+'×';
+   m3.className='v '+(rel<2?'good':rel>8?'bad':'');
+   $('#bM4').textContent=(N/10).toFixed(1)+'×';
+
+   g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+   const PAD=46, lo=-3.2, hi=3.4;
+   const px=x=>PAD+(x-lo)/(hi-lo)*(W-2*PAD);
+   const BASE=H-38;
+
+   // 直方圖
+   const NB=80, cnt=new Array(NB).fill(0);
+   for(const v of out){const b=Math.floor((v-lo)/(hi-lo)*NB); if(b>=0&&b<NB)cnt[b]++;}
+   const bw=(hi-lo)/NB;
+   const maxDens=Math.max(...cnt)/(out.length*bw);
+   const pdfMax=Math.max(maxDens, 1.15);
+   const sy=d=>BASE-(d/pdfMax)*(BASE-30);
+
+   g.strokeStyle='#E4E9EF'; g.lineWidth=1;
+   for(let x=-3;x<=3;x++){g.beginPath();g.moveTo(px(x),24);g.lineTo(px(x),BASE);g.stroke();}
+
+   g.fillStyle='rgba(11,110,117,0.42)';
+   for(let b=0;b<NB;b++){
+     const d=cnt[b]/(out.length*bw);
+     const x0=px(lo+b*bw), x1=px(lo+(b+1)*bw);
+     g.fillRect(x0, sy(d), Math.max(1,x1-x0-0.5), BASE-sy(d));
+   }
+   // 目標密度
+   g.strokeStyle=C.noi; g.lineWidth=2.4; g.beginPath();
+   for(let i=0;i<=460;i++){const x=lo+(hi-lo)*i/460; const y=sy(mixPdf(x));
+     i?g.lineTo(px(x),y):g.moveTo(px(x),y);}
+   g.stroke();
+
+   g.strokeStyle=C.line; g.beginPath(); g.moveTo(PAD,BASE); g.lineTo(W-PAD,BASE); g.stroke();
+   g.fillStyle=C.faint; g.font='11px "JetBrains Mono", monospace'; g.textAlign='center';
+   for(let x=-3;x<=3;x++) g.fillText(x.toString(), px(x), BASE+16);
+   g.textAlign='left';
+   g.fillText('N = '+N+' 步 Euler 積分   ·   W1 誤差 = '+e.toFixed(4), PAD, 20);
+ }
+ $('#bN').oninput=render;
+ $('#bRun').onclick=()=>{reseed();render();};
+ $('#bReset').onclick=()=>{$('#bN').value=10;render();};
+ reseed(); render();
+})();
+
+/* =========================================================
+   EXP C — Wilson 區間 + 雙比例檢定 + 樣本數規劃
+   ========================================================= */
+(function(){
+ const cv=$('#cvC'); if(!cv) return; const g=cv.getContext('2d');
+ const W=880,H=320;
+ const Z=1.959964, ZB=0.8416212;
+
+ function wilson(p,n){
+   const d=1+Z*Z/n;
+   const c=(p+Z*Z/(2*n))/d;
+   const h=Z*Math.sqrt(p*(1-p)/n+Z*Z/(4*n*n))/d;
+   return [Math.max(0,c-h), Math.min(1,c+h)];
+ }
+ function erf(x){const s=x<0?-1:1;x=Math.abs(x);
+   const t=1/(1+0.3275911*x);
+   const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
+   return s*y;}
+ function twoPropZ(p1,n1,p2,n2){
+   const p=(p1*n1+p2*n2)/(n1+n2);
+   const se=Math.sqrt(p*(1-p)*(1/n1+1/n2));
+   if(se===0) return [Infinity,0];
+   const z=(p1-p2)/se;
+   const pv=2*(1-0.5*(1+erf(Math.abs(z)/Math.SQRT2)));
+   return [z,pv];
+ }
+ function nNeeded(p1,p2){
+   if(Math.abs(p1-p2)<1e-9) return Infinity;
+   const pb=(p1+p2)/2;
+   const num=Math.pow(Z*Math.sqrt(2*pb*(1-pb))+ZB*Math.sqrt(p1*(1-p1)+p2*(1-p2)),2);
+   return Math.ceil(num/Math.pow(p1-p2,2));
+ }
+
+ function render(){
+   const pA=+$('#cA').value/100, pB=+$('#cB').value/100, n=+$('#cN').value;
+   $('#cAv').textContent=(pA*100).toFixed(0)+'%';
+   $('#cBv').textContent=(pB*100).toFixed(0)+'%';
+   $('#cNv').textContent=n;
+
+   const ciA=wilson(pA,n), ciB=wilson(pB,n);
+   const [z,pv]=twoPropZ(pA,n,pB,n);
+   const need=nNeeded(pA,pB);
+
+   $('#cM1').textContent='['+(ciA[0]*100).toFixed(1)+', '+(ciA[1]*100).toFixed(1)+']';
+   $('#cM2').textContent='['+(ciB[0]*100).toFixed(1)+', '+(ciB[1]*100).toFixed(1)+']';
+   $('#cM3').textContent=pv<0.0001?'<0.0001':pv.toFixed(4);
+   const sig=pv<0.05;
+   const m4=$('#cM4'); m4.textContent=sig?'有顯著差異':'分不出來';
+   m4.className='v '+(sig?'good':'bad');
+   const m5=$('#cM5');
+   m5.textContent=isFinite(need)?need+' /組':'∞';
+   m5.className='v '+(isFinite(need)&&need<=n?'good':'bad');
+
+   // ---- 繪圖：兩條 Wilson 區間畫在 0–100% 軸上 ----
+   g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+   const PAD=64, AX=W-PAD*1.2;
+   const px=p=>PAD+p*(AX-PAD);
+   const yA=98, yB=176;
+
+   g.strokeStyle='#E4E9EF'; g.lineWidth=1;
+   for(let i=0;i<=10;i++){const x=px(i/10);g.beginPath();g.moveTo(x,54);g.lineTo(x,238);g.stroke();}
+
+   // 重疊區
+   const oL=Math.max(ciA[0],ciB[0]), oR=Math.min(ciA[1],ciB[1]);
+   if(oR>oL){
+     g.fillStyle='rgba(201,210,220,0.55)';
+     g.fillRect(px(oL),70,px(oR)-px(oL),160);
+     g.fillStyle=C.faint; g.font='11px "JetBrains Mono", monospace'; g.textAlign='center';
+     g.fillText('區間重疊', (px(oL)+px(oR))/2, 66);
+     g.textAlign='left';
+   }
+
+   function bar(ci,p,y,col,label){
+     g.strokeStyle=col; g.lineWidth=3;
+     g.beginPath(); g.moveTo(px(ci[0]),y); g.lineTo(px(ci[1]),y); g.stroke();
+     g.lineWidth=2;
+     [ci[0],ci[1]].forEach(v=>{g.beginPath();g.moveTo(px(v),y-11);g.lineTo(px(v),y+11);g.stroke();});
+     g.fillStyle=col; g.beginPath(); g.arc(px(p),y,6,0,7); g.fill();
+     g.font='700 13px "Noto Sans TC", sans-serif'; g.fillStyle=col;
+     g.fillText(label, PAD-52, y+5);
+     g.font='11px "JetBrains Mono", monospace'; g.fillStyle=C.soft;
+     g.fillText((p*100).toFixed(0)+'%', px(p)+11, y-13);
+   }
+   bar(ciA,pA,yA,C.sig,'模型 A');
+   bar(ciB,pB,yB,C.flo,'模型 B');
+
+   g.strokeStyle=C.line; g.lineWidth=1;
+   g.beginPath(); g.moveTo(PAD,238); g.lineTo(AX,238); g.stroke();
+   g.fillStyle=C.faint; g.font='11px "JetBrains Mono", monospace'; g.textAlign='center';
+   for(let i=0;i<=10;i++) g.fillText((i*10)+'%', px(i/10), 256);
+   g.textAlign='left';
+
+   g.font='700 13px "Noto Sans TC", sans-serif';
+   g.fillStyle=sig?C.sig:C.red;
+   g.fillText(sig? '每組 '+n+' 次 → 可以宣稱有差異（p='+(pv<0.0001?'<0.0001':pv.toFixed(4))+'）'
+                 : '每組 '+n+' 次 → 不足以宣稱有差異（p='+pv.toFixed(3)+'）', PAD-52, 288);
+   g.font='12px "Noto Sans TC", sans-serif'; g.fillStyle=C.soft;
+   if(isFinite(need))
+     g.fillText('要達到 80% 檢定力需要每組 '+need+' 次'+(need>n?'（目前少了 '+(need-n)+' 次）':'（已足夠）'), PAD-52, 308);
+   g.font='11px "JetBrains Mono", monospace'; g.fillStyle=C.faint;
+   g.fillText('evalbot 預設 target=100', AX-160, 40);
+ }
+ $('#cA').oninput=render; $('#cB').oninput=render; $('#cN').oninput=render;
+ $('#cReset').onclick=()=>{$('#cA').value=70;$('#cB').value=55;$('#cN').value=100;render();};
+ render();
+})();
+</script>
+</body>
+</html>

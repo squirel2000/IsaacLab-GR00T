@@ -11,7 +11,7 @@ links between files inside one subfolder keep working; nothing links across subf
 | Folder | Contents |
 | --- | --- |
 | [`agentbot/`](agentbot/) | AgentBot's architecture, system map, and runtime topology diagrams |
-| [`eval-reports/`](eval-reports/) | Cross-model eval project reports (GR00T N1.6 vs N1.7, JTC interpolation) |
+| [`eval-reports/`](eval-reports/) | Cross-model eval project reports (GR00T N1.6 vs N1.7, JTC interpolation, Dexmal DM0.5 feasibility) |
 | [`pegasus/`](pegasus/) | The Pegasus H100 box's own automation report |
 | [`pipeline/`](pipeline/) | The (pre-restructure) training pipeline's architecture |
 | [`rldx1/`](rldx1/) | RLDX-1 background reading: an English field report and a Traditional Chinese close-reading of the paper, plus the figures both draw on. Moved here from `openspec/changes/add-rldx1-cansorting-eval/reports/` — that change tracks *evaluating* RLDX-1 and will eventually be archived; these two documents are reference material about the model itself and should stay findable after that happens. The *results* of that evaluation (the Phase-1 3-way comparison) stay in that change's own `tasks.md` — that's the change's actual output, not background reading. |
