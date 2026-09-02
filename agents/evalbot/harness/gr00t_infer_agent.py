@@ -84,7 +84,7 @@ else:
     raise NotImplementedError("Currently only for G1 or OpenArm.")
 carb_settings_iface.set_string("/current_env/robot_type", ROBOT_TYPE)
 
-from utils.policy_client_factory import build_policy_client
+from utils.policy_client_factory import build_policy_client, load_policy_config
 from utils.joint_mapper import JointMapper
 from utils.filter import LowPassFilter, MovingAverageFilter
 from utils.episode_data_saver import EpisodeDataSaver
@@ -151,6 +151,10 @@ def main():
 
     """gr00t inference client"""
     policy_client = build_policy_client(args_cli)
+    # Same resolution build_policy_client used internally (default config path or
+    # --policy_config override) — kept for the manifest, which otherwise has no record of
+    # settings like history_frames/image_prompts/chunk_size that live in the JSON, not argv.
+    resolved_policy_config = load_policy_config(args_cli.policy, getattr(args_cli, "policy_config", None))
 
     # Set numpy print options to display floats with 3 decimal places
     np.set_printoptions(precision=3, suppress=True, floatmode='fixed')
@@ -251,6 +255,7 @@ def main():
         task_description=task_description,
         step_dt=step_dt,
         action_joint_names=action_joint_names_list,
+        policy_config=resolved_policy_config,
     )
     write_manifest(output_dir, manifest)
 

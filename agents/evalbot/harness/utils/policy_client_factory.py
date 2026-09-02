@@ -32,6 +32,7 @@ DEFAULT_POLICY_CONFIGS = {
     "starvla": SCRIPT_DIR / "configs" / "starvla_openarm_o6.json",
     "gr00t": SCRIPT_DIR / "configs" / "gr00t_n15_openarm_o6.json",
     "rldx": SCRIPT_DIR / "configs" / "rldx1_openarm_o6.json",
+    "dm05": SCRIPT_DIR / "configs" / "dm05_openarm_o6.json",
 }
 
 
@@ -68,6 +69,15 @@ def _load_policy_config(policy: str, config_path: str | None) -> dict[str, Any]:
 
 def _override(value: Any, fallback: Any) -> Any:
     return fallback if value is None or value == "" else value
+
+
+def load_policy_config(policy: str, policy_config_path: str | None = None) -> dict[str, Any]:
+    """Public wrapper around config resolution, for callers that need the resolved
+    policy config outside of building a client — e.g. the run manifest, which records
+    settings like history_frames/image_prompts/chunk_size that never appear on the CLI.
+    Additive: build_policy_client's own resolution below is untouched.
+    """
+    return _load_policy_config(str(policy).lower(), policy_config_path)
 
 
 def build_policy_client(args_cli):
@@ -113,6 +123,23 @@ def build_policy_client(args_cli):
             api_token=config.get("api_token"),
             connect_timeout=float(config.get("connect_timeout", 900.0)),
             session_id=config.get("session_id"),
+        )
+
+    if policy == "dm05":
+        # Dexmal DM0.5 (OpenDM). HTTP /v1/infer, not ZeroMQ — see the adapter's docstring.
+        from utils.dm05_client_adapter import Dm05ClientAdapter
+
+        host = _override(args_cli.host, config.get("host", "127.0.0.1"))
+        port = int(_override(args_cli.port, config.get("port", 7891)))
+        return Dm05ClientAdapter(
+            host=host,
+            port=port,
+            image_prompts=config.get("image_prompts", ["Head", "Left wrist", "Right wrist"]),
+            action_split=[tuple(x) for x in config.get(
+                "action_split", [["left_arm", 7], ["right_arm", 7], ["left_hand", 6], ["right_hand", 6]])],
+            robot_type=config.get("robot_type"),
+            history_frames=int(config.get("history_frames", 5)),
+            timeout_s=float(config.get("timeout_s", 60.0)),
         )
 
     raise ValueError(

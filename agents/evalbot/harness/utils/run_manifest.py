@@ -37,7 +37,8 @@ def _jsonable(v):
     return str(v)
 
 
-def build_initial_manifest(args_cli, robot_type, task_description, step_dt, action_joint_names):
+def build_initial_manifest(args_cli, robot_type, task_description, step_dt, action_joint_names,
+                            policy_config=None):
     return {
         # checkpoint_name is the parent folder the user supplies via --save_dir,
         # e.g. "openarm_cansorting_movebasket_n1.5_200k_ds4".
@@ -58,6 +59,10 @@ def build_initial_manifest(args_cli, robot_type, task_description, step_dt, acti
         "git": get_git_info(),
         "start_time": datetime.now().isoformat(timespec="seconds"),
         "args_full": {k: _jsonable(v) for k, v in vars(args_cli).items()},
+        # history_frames/image_prompts/chunk_size etc. live in the policy config JSON, not
+        # on the CLI, so args_full alone would make two runs with different history lengths
+        # look identical in their manifests.
+        "policy_config": _jsonable(policy_config or {}),
         "result": None,
     }
 

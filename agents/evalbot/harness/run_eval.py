@@ -113,6 +113,8 @@ def server_workdir_activate(policy: str, cfg: dict, env: dict) -> tuple[Path, st
     conda_sh = env["conda_sh"]
     if policy == "starvla":
         return resolve_path(cfg["starvla_repo"]), f"source {shlex.quote(conda_sh)} && conda activate starVLA"
+    if policy == "dm05":
+        return resolve_path(cfg["opendm_repo"]), f"source {shlex.quote(conda_sh)} && conda activate {cfg.get('server_conda_env', 'opendm')}"
     workdir = resolve_path(cfg.get("server_repo", "engines/vla/Isaac-GR00T"))
     if cfg.get("server_venv"):  # N1.7 and RLDX-1 both live in a uv/.venv, not conda
         return workdir, f"source {shlex.quote(str(workdir / cfg['server_venv']))}/bin/activate"
@@ -135,6 +137,19 @@ def server_cmd(policy: str, cfg: dict, ckpt: Path) -> list[str]:
         return ["python3", "-u", "-m", "rldx.eval.run_rldx_server",
                 "--model-path", str(ckpt), "--embodiment-tag", cfg["embodiment_tag"],
                 "--host", cfg.get("host", "127.0.0.1"), "--port", str(cfg["port"])]
+    if policy == "dm05":
+        # Dexmal DM0.5 (OpenDM). --data-config.is-history is required for the service to
+        # accept observation.history_images at all — omitting it silently drops history.
+        return ["script/dm05_launcher.sh",
+                "--exp", cfg.get("exp", "opendm/exp/dm05_exp.py"),
+                "--task", "inference",
+                "--model-config.model-name-or-path", str(ckpt),
+                "--model-config.chunk-size", str(cfg.get("chunk_size", 50)),
+                "--inference-config.output-action-dim", str(cfg.get("output_action_dim", 26)),
+                "--inference-config.image-prompts", *cfg.get("image_prompts", ["Head", "Left wrist", "Right wrist"]),
+                "--inference-config.port", str(cfg.get("port", 7891)),
+                "--data-config.is-history",
+                "--inference-config.max-history-images", str(cfg.get("history_frames", 5))]
     # GR00T N1.6 tyro parses the enum NAME (NEW_EMBODIMENT); N1.7 takes the value.
     ver = cfg.get("version", "N1.5")
     emb = cfg["embodiment_tag"].upper() if ver == "N1.6" else cfg["embodiment_tag"]
