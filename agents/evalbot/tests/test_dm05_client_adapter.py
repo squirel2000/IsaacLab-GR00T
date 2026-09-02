@@ -77,6 +77,37 @@ class Dm05AdapterTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.get_action(make_obs())
 
+    def test_records_server_latency_from_metadata(self):
+        # FakePost.json() returns {"actions": ..., "metadata": {"latency_ms": 12.3}}.
+        adapter = Dm05ClientAdapter(host="h", port=1, _post=FakePost())
+        self.assertIsNone(adapter.last_latency_ms)  # default before any call
+        adapter.get_action(make_obs())
+        self.assertEqual(adapter.last_latency_ms, 12.3)
+
+    def test_latency_is_none_when_metadata_is_missing(self):
+        # A malformed/older-server response with no "metadata" key at all must not crash
+        # a 200-episode run — the adapter should just fall back to None.
+        class FakePostNoMetadata(FakePost):
+            def __call__(self, url, json, timeout):
+                self.body = json
+                chunk = self._chunk
+
+                class Response:
+                    status_code = 200
+
+                    @staticmethod
+                    def json():
+                        return {"actions": chunk}
+
+                    @staticmethod
+                    def raise_for_status():
+                        return None
+
+                return Response()
+
+        adapter = Dm05ClientAdapter(host="h", port=1, _post=FakePostNoMetadata())
+        adapter.get_action(make_obs())
+        self.assertIsNone(adapter.last_latency_ms)
 
 if __name__ == "__main__":
     unittest.main()

@@ -61,6 +61,12 @@ class Dm05ClientAdapter:
         self._history_frames = int(history_frames)
         self._timeout = timeout_s
         self._history: list[str] = []
+        # Server-reported model-side latency for the most recent get_action() call, in ms.
+        # None before the first call and whenever the response carries no metadata.latency_ms
+        # (e.g. an older server build). The harness's own wall-clock get_action_time already
+        # covers HTTP + serialization; this is the model-only figure, read back via getattr()
+        # so gr00t/starvla/rldx clients (which have no such attribute) are unaffected.
+        self.last_latency_ms: float | None = None
         if _post is not None:
             self._post = _post
         else:
@@ -101,6 +107,7 @@ class Dm05ClientAdapter:
         r = self._post(self._url, json={"observation": observation}, timeout=self._timeout)
         r.raise_for_status()
         payload = r.json()
+        self.last_latency_ms = (payload.get("metadata") or {}).get("latency_ms")
 
         if self._history_frames:
             self._history.append(images["1"])

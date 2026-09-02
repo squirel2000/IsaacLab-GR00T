@@ -262,6 +262,11 @@ def main():
     MAX_EPS_NUM = args_cli.max_eps_num
     infer_time_per_epi = []
     all_inference_times = []
+    # DM0.5's own reported model-side latency (metadata.latency_ms), when the policy
+    # client exposes it via last_latency_ms. Wall-clock get_action_time above already
+    # covers HTTP + serialization; this is the model-only figure. Empty for every other
+    # backend (gr00t/starvla/rldx have no such attribute), so nothing else changes.
+    server_latency_per_epi = []
 
     filter = LowPassFilter(alpha=0.3)
     #filter = MovingAverageFilter(window_size=3)
@@ -328,6 +333,9 @@ def main():
             time_start = time.time()
             gr00t_action = policy_client.get_action(gr00t_obs)
             get_action_time = time.time() - time_start
+            # Model-only latency the server itself reported (currently only DM0.5's
+            # adapter sets this attribute). None for gr00t/starvla/rldx.
+            server_latency_ms = getattr(policy_client, "last_latency_ms", None)
 
             # --- 4. Map GR00T action to Isaac action gr00t_action is a dict, e.g., {"action.left_arm": (prediction_horizon, 7), ...} ---
             env_action_values_fully_step = joint_mapper.map_gr00t_action_to_isaac_action(gr00t_action)
@@ -355,7 +363,12 @@ def main():
 
             # print(f"Ep {episode_counter} | Step {step_counter} | SimTime {relative_episode_time:.2f}s: Inference: {get_action_time:.3f}s, "
             #     f"Right EE Pos/Quat: {right_eef_pos}, {right_eef_quat}, Object Pos: {target_object_pos}")
-            print(f"Ep {episode_counter} | Step {step_counter} | SimTime {relative_episode_time:.2f}s: Inference: {get_action_time:.3f}s")
+            if server_latency_ms is not None:
+                print(f"Ep {episode_counter} | Step {step_counter} | SimTime {relative_episode_time:.2f}s: "
+                      f"Inference: {get_action_time:.3f}s, Server latency: {server_latency_ms:.1f}ms")
+                server_latency_per_epi.append(server_latency_ms)
+            else:
+                print(f"Ep {episode_counter} | Step {step_counter} | SimTime {relative_episode_time:.2f}s: Inference: {get_action_time:.3f}s")
             infer_time_per_epi.append(get_action_time)
             all_inference_times.append(get_action_time)
 
@@ -378,6 +391,12 @@ def main():
                       f"Max:{max(infer_time_per_epi):.3f}s, "
                       f"Min:{min(infer_time_per_epi):.3f}s "
                       f"({len(infer_time_per_epi)} infer nums)")
+                if server_latency_per_epi:
+                    print(f"Server latency cost- "
+                          f"Avg:{sum(server_latency_per_epi)/len(server_latency_per_epi):.1f}ms, "
+                          f"Max:{max(server_latency_per_epi):.1f}ms, "
+                          f"Min:{min(server_latency_per_epi):.1f}ms "
+                          f"({len(server_latency_per_epi)} infer nums)")
                 
                 if data_saver: # and (terminated or truncated): # or other condition (currently only records truncated/terminated)
                     # The success/failure result above is the metric this whole run exists to
@@ -399,6 +418,7 @@ def main():
                 action_list = []
                 joint_pos_list = []
                 infer_time_per_epi = []
+                server_latency_per_epi = []
 
             if episode_counter>MAX_EPS_NUM: 
                 print(f"\n***The maximum number of episodes has been reached.***")
