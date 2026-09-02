@@ -54,8 +54,13 @@ HOME = os.path.expanduser("~")
 
 # cookies.txt lives next to this script (travels with it when copied)
 COOKIES = os.environ.get("SP_COOKIES", os.path.join(SCRIPT_DIR, "cookies.txt"))
-SITE = "https://asus-my.sharepoint.com/personal/ming_li_asus_com"
-ROOT = "/personal/ming_li_asus_com/Documents/Humannoid Robot/Shared archives"
+# SITE / ROOT are overridable because cookies.txt belongs to whoever exported it,
+# and it only authenticates that person's own /personal/<user>/ site. Pointing the
+# default site at one account while holding another's cookies returns an empty
+# listing rather than an error, which reads as "the folder is empty" and is why
+# this is configurable rather than hard-coded.
+SITE = os.environ.get("SP_SITE", "https://asus-my.sharepoint.com/personal/ming_li_asus_com")
+ROOT = os.environ.get("SP_ROOT", "/personal/ming_li_asus_com/Documents/Humannoid Robot/Shared archives")
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36")
 
