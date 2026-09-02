@@ -985,9 +985,9 @@ action_mask[..., : self.output_action_dim] = 1.0     # 只有前 N 維有效</pr
       refX="6.5" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#A32B2B"/></marker></defs>
 
   <rect x="20" y="26" width="180" height="70" rx="3" fill="#FFFFFF" stroke="#0B6E75" stroke-width="1.6"/>
-  <text x="110" y="50" fill="#0B6E75" font-size="12.5" text-anchor="middle" font-weight="700">階段 0 · 換任務</text>
-  <text x="110" y="70" fill="#5A6B80" font-size="10.5" text-anchor="middle">PourWater 基線</text>
-  <text x="110" y="88" fill="#5A6B80" font-size="10.5" text-anchor="middle">GR00T N1.7 · 1 天</text>
+  <text x="110" y="50" fill="#0B6E75" font-size="12.5" text-anchor="middle" font-weight="700">階段 0 · 建隨機化</text>
+  <text x="110" y="70" fill="#5A6B80" font-size="10.5" text-anchor="middle">PourWater-Rand 基線</text>
+  <text x="110" y="88" fill="#5A6B80" font-size="10.5" text-anchor="middle">GR00T N1.7 · 2 天</text>
 
   <line x1="202" y1="61" x2="238" y2="61" stroke="#5A6B80" stroke-width="1.4" marker-end="url(#ar4)"/>
 
@@ -1015,7 +1015,7 @@ action_mask[..., : self.output_action_dim] = 1.0     # 只有前 N 維有效</pr
   <path d="M 554 100 V 122 Q 554 130 562 130 H 634" fill="none" stroke="#A32B2B" stroke-width="1.4" marker-end="url(#ar5)"/>
 
   <rect x="194" y="106" width="0" height="0"/>
-  <text x="196" y="134" fill="#A32B2B" font-size="10.5">關卡 0：N1.7 若仍 &gt;95%，換更難的任務</text>
+  <text x="196" y="134" fill="#A32B2B" font-size="10.5">關卡 0：N1.7 須落在 40–85%</text>
   <text x="418" y="134" fill="#A32B2B" font-size="10.5">關卡 1：管線不通就停</text>
   <text x="640" y="134" fill="#A32B2B" font-size="10.5">關卡 2：學習曲線明顯輸就停</text>
 
@@ -1032,8 +1032,9 @@ action_mask[..., : self.output_action_dim] = 1.0     # 只有前 N 維有效</pr
 <div class="figcap"><b>圖 4 · 四階段流程與決策關卡（自繪）。</b>紅色箭頭是喊停條件。這個切法的用意是把不可逆的投入（H100 時數、全量微調）盡量往後推，讓前面每一關都能用 4090 或既有資產完成。</div>
 </div>
 
-<h4>階段 0 · 建立一個沒飽和的基線（1 天，4090）</h4>
-<p>用 <code>OpenArm_O6_PourWater_Sim_Dataset_0519</code> 訓一個 GR00T N1.7 基線並評測 200 episodes。<strong>關卡 0：若 N1.7 又跑出 &gt;95%，這個任務同樣不能用</strong>，要先加隨機化。這一階段完全複用你既有流程，沒有新技術風險。</p>
+<h4>階段 0 · 建立一個沒飽和的基線（2 天，4090）</h4>
+<p>PourWater 在模擬環境中同樣會飽和，所以<strong>隨機化是前置建設，不是備案</strong>。任務本身已有隨機化——瓶子與杯子位置各約 ±5 cm、杯子 yaw 僅四分之一圈、瓶子顏色只放開兩個通道——但顯然不足。新增一個 <code>Isaac-Pour-Water-Rand-OpenArm-DexHand-v0</code> 變體把範圍加倍、杯子 yaw 開放整圈、第三個顏色通道放開，並啟用專案自己的 <code>randomize_lights</code>（該函式存在於 <code>dexhand_bimanual/mdp/events.py</code>，但這個任務沒有使用）。乾淨版保留為參考組，比照 RoboTwin 2.0 同時報 clean 與 randomized 的做法。</p>
+<p><strong>關卡 0 不再是「是否飽和」，而是「是否落在可測量的帶內」</strong>：N1.7 基線在隨機化版上應介於約 40–85%。高於 95% 沒有可測量的空間；低於 40% 則差距無法歸因於模型而非雜訊。第 6.3 步另有一項檢查——連續 5 次 reset 必須確認物件位置真的超出乾淨版範圍、光照確實改變。<span class="tag inf">推論</span> 註冊成功但實際不變的變體比沒有更糟：它看起來像個公平的難題，其實是同一個任務。</p>
 
 <h4>階段 1 · 資料轉檔與冒煙測試（2–3 天，4090）</h4>
 <p>把 PourWater 的 LeRobot 資料轉成 OpenDM 的 JSONL；影像可用 <code>{"type":"video","url":...,"frame_idx":N}</code> 直接指向既有 mp4，不必解幀。註冊 26 維 <code>state_desc</code>，然後跑官方的冒煙指令（<code>--trainer-config.num-train-steps 10</code>，單卡）確認管線通。<strong>關卡 1：正規化統計算得出來、loss 會下降、能存 checkpoint，就過關。</strong></p>
@@ -1081,6 +1082,8 @@ action_mask[..., : self.output_action_dim] = 1.0     # 只有前 N 維有效</pr
 <tr><td>Python</td><td>3.11（<code>env_isaaclab</code>）</td><td><strong>符合</strong> RoboDojo 要求</td></tr>
 <tr><td>磁碟</td><td><code>/dev/nvme0n1p2</code> 1.9 T，已用 1.5 T，<strong>剩 324 G（82%）</strong></td><td><strong>唯一的硬阻斷</strong>：RoboDojo 模擬 HDF5 就要 523 GB</td></tr>
 <tr><td>作業系統</td><td>Linux 6.8.0-136-generic</td><td>符合</td></tr>
+<tr><td><strong>Pegasus H100</strong>（2026-09-02 實測）</td><td><code>pa-jp-v1</code>，64 核，RAM 1007 GB；<strong>2 × H100 PCIe 80 GB，兩張都 0% 使用率、僅佔 6 MiB</strong>；<code>/data</code> 剩 388 GB</td><td>算力與空間都充足。訓練在此執行，評測留在 4090——RLDX-1 的探測發現 H100 無法對光線追蹤輸出去雜訊，跨主機渲染會造成視覺域偏移</td></tr>
+<tr><td>Pegasus 傳輸</td><td>6.64 MB/s（10 MB 單檔實測）</td><td>PourWater 資料集 6.7 GB 約需 30–60 分鐘（小檔多，per-file 開銷主導），須使用可續傳上傳</td></tr>
 </tbody>
 </table></div>
 

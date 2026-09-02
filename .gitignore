@@ -28,3 +28,5 @@ agents/*/var/
 
 # Local environment files
 cookies.txt
+agents/docs/eval-reports/.mathjax-tex-svg.js
+agents/docs/eval-reports/*.artifact.html
