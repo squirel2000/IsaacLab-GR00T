@@ -53,8 +53,13 @@ def convert(src: Path | str, dst: Path | str) -> int:
                     }
                     for k, cam in enumerate(CAMERAS)
                 }
-                frame["state"] = [float(x) for x in cols["observation.state"][i]]
-                frame["action"] = [float(x) for x in cols["action"][i]]
+                # Rounded to 6 decimal places: these are joint angles in radians, so 1e-6
+                # rad (~6e-5 degrees) is far below encoder resolution, and OpenDM normalises
+                # with quantiles downstream -- nothing measurable is lost. Full float64
+                # precision (15-17 sig figs from json.dumps) was pushing the converted tree
+                # to 1.4 GB against the spec's <1 GB budget for no benefit.
+                frame["state"] = [round(float(x), 6) for x in cols["observation.state"][i]]
+                frame["action"] = [round(float(x), 6) for x in cols["action"][i]]
                 frame["prompt"] = prompt
                 out.write(json.dumps(frame, ensure_ascii=False) + "\n")
                 written += 1
