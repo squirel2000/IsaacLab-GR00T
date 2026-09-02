@@ -10,7 +10,7 @@ A feasibility study of Dexmal's DM0.5 ([`agents/docs/eval-reports/2026-08-31-dm0
 
 **Worthless as currently framed.** `n17_lr5e5_300k` scores **100/100 with zero truncations** on `Isaac-Can-Sorting-OpenArm-DexHand-v0`. The task is saturated: against a 100/100 incumbent at n=100, a challenger scoring 93–100% is statistically indistinguishable. Running DM0.5 on can-sorting can only ever produce "DM0.5 is worse"; it has no power to show it is better.
 
-So this change evaluates on **pour-water** instead, and gates on confirming that task is not saturated before any DM0.5 work begins.
+So this change evaluates on **pour-water** instead — and because pour-water saturates in simulation too, it builds a **randomized tier** of that task up front rather than treating randomization as a fallback. The gate is that the incumbent lands in a band with headroom to measure into, not merely that it is below 95%.
 
 One caveat travels with the whole change: **DM0.5's pretraining contains no dexterous-hand data.** All seven robots registered in `opendm/constants/robot.py` use a single 1-D `GRIPPER` end-effector. The nearest public measurement is Dexora (arXiv:2605.18722), where under identical fine-tuning (100 demos/task, 50K steps) a gripper-pretrained π0 reached 26.7% against GR00T N1's 51.7% on dexterous tasks. That is π0, not DM0.5, and 12-DoF in-hand manipulation, not our 6-DoF pick-and-pour — but it is the reason this change is staged with an early kill gate rather than run straight through.
 

@@ -30,9 +30,13 @@ The evaluation target changed during design. Can-sorting was the obvious choice 
 
 ## Decisions
 
-### 1. Pour-water, and only after proving it is not saturated
+### 1. Pour-water with randomization built up front
 
-Can-sorting is disqualified by measurement, not by preference: 100/100 with zero truncations gives the incumbent a Wilson interval of [96.3%, 100%], against which a challenger must fall below ~90% to register as different at n=100. Pour-water is contact-rich with a narrow tolerance and carries three cameras natively, so it is the best candidate we already own — but "best candidate" is a hypothesis. Phase 0 trains an N1.7 baseline on pour-water and measures it. **If that baseline exceeds 95%, the task is rejected and randomization is added before anything else proceeds.**
+Can-sorting is disqualified by measurement, not by preference: 100/100 with zero truncations gives the incumbent a Wilson interval of [96.3%, 100%], against which a challenger must fall below ~90% to register as different at n=100. Pour-water is contact-rich, narrow-tolerance, and carries three cameras natively, so it is the best base task we already own — but it saturates in simulation too, so the shipped configuration is not the arena.
+
+The task already randomizes bottle and mug placement within roughly ±5 cm, mug yaw over a quarter turn, and bottle colour over two channels; that is evidently not enough. A **randomized tier** widens each of those, opens mug yaw to a full turn, frees the third colour channel, and adds the `randomize_lights` term that exists in the project's own `mdp/events.py` but is unused by this task. The clean tier stays registered and is reported alongside, mirroring RoboTwin 2.0's clean/randomized split.
+
+The gate is no longer "is it saturated" but "is it in a usable band": the N1.7 baseline should land roughly between 40% and 85% on the randomized tier. Above 95% there is no headroom to measure into; below 40% a difference cannot be attributed to the model rather than to noise.
 
 ### 2. Three cameras on both sides, which costs a new baseline
 

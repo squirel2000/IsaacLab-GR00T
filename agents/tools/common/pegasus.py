@@ -27,6 +27,7 @@ CLI:
     python pegasus.py run  --script local_script.sh  # uploads + runs by path (preferred)
 """
 import argparse, base64, hashlib, json, math, os, re, ssl, sys, time, uuid, pathlib
+import urllib.parse
 
 BASE = os.environ.get("PEGASUS_BASE", "https://service-cpu-bdml.asus.com/pegasus")
 PEGASUS_PASSWORD = os.environ.get("PEGASUS_PASSWORD", "eksncl#20260410_PE")
@@ -34,22 +35,53 @@ PEGASUS_PASSWORD = os.environ.get("PEGASUS_PASSWORD", "eksncl#20260410_PE")
 # --------------------------------------------------------------------------- #
 #  Session / auth
 # --------------------------------------------------------------------------- #
+def _configured_ca_bundle():
+    """Path from REQUESTS_CA_BUNDLE / SSL_CERT_FILE, if it names a file that exists.
+
+    This is the no-root path for the ASUS internal CA on Linux: concatenate
+    `asus-corpnet-ca.pem` (next to this file) onto the system bundle and point these
+    variables at the result. Importing into /etc/ssl/certs needs sudo; this does not.
+    """
+    for var in ("REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"):
+        path = os.environ.get(var)
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
 def make_session(insecure=False):
-    """Create a requests.Session with TLS validated via the OS trust store
-    (truststore); falls back to unverified TLS only if truststore is missing."""
+    """Create a requests.Session with verified TLS where possible.
+
+    Order of preference: `truststore` (OS trust store) -> an explicit CA bundle from
+    REQUESTS_CA_BUNDLE / SSL_CERT_FILE -> unverified, with a warning.
+    """
+    verify_with = None
     if not insecure:
         try:
             import truststore
             truststore.inject_into_ssl()          # validate via OS trust store (has ASUS CA)
         except ImportError:
-            sys.stderr.write("warning: `truststore` not installed; using --insecure.\n"
-                             "         pip install truststore   (for verified TLS)\n")
-            insecure = True
+            # On Linux the ASUS CA is usually absent from the OS store anyway, so
+            # truststore would not help. Prefer an explicit CA bundle if one is
+            # configured, and only downgrade to unverified TLS as a last resort --
+            # silently turning verification off is not something the caller asked for.
+            ca_bundle = _configured_ca_bundle()
+            if ca_bundle:
+                verify_with = ca_bundle
+            else:
+                sys.stderr.write(
+                    "warning: no verified TLS path; falling back to --insecure.\n"
+                    "         Either `pip install truststore` (uses the OS trust store), or point\n"
+                    "         REQUESTS_CA_BUNDLE / SSL_CERT_FILE at a bundle that includes\n"
+                    "         agents/tools/common/asus-corpnet-ca.pem.\n")
+                insecure = True
     import requests, urllib3
     s = requests.Session()
     if insecure:
         urllib3.disable_warnings()
         s.verify = False
+    elif verify_with:
+        s.verify = verify_with
     s._insecure = insecure
     s._password = None
     return s
@@ -351,6 +383,30 @@ def get(s, remote, local):
 # --------------------------------------------------------------------------- #
 #  Remote execution via a transient kernel websocket
 # --------------------------------------------------------------------------- #
+def _ws_proxy_kwargs():
+    """Proxy arguments for websocket-client, read from ALL_PROXY.
+
+    `requests` honours ALL_PROXY on its own, so login/upload/download already work
+    through a tunnel. websocket-client does NOT — it takes the proxy as explicit
+    arguments — so without this every run()/sh() fails with
+    "WebSocketAddressException: [Errno -2] Name or service not known" whenever the
+    server is reached through a SOCKS tunnel (i.e. always, from Linux via oa-proxy).
+
+    Returns {} when no proxy is set, so direct connections are unaffected.
+    Needs `python-socks` installed for SOCKS schemes -- that is a different package
+    from PySocks, which is what requests uses.
+    """
+    proxy = os.environ.get("ALL_PROXY") or os.environ.get("all_proxy")
+    if not proxy:
+        return {}
+    u = urllib.parse.urlparse(proxy)
+    if not u.hostname:
+        return {}
+    return {"http_proxy_host": u.hostname,
+            "http_proxy_port": u.port,
+            "proxy_type": u.scheme}          # socks5h keeps DNS resolution on the proxy side
+
+
 def _open_ws(s, kid, timeout):
     """Open an authenticated WebSocket to a kernel's message channels."""
     from websocket import create_connection
@@ -358,7 +414,7 @@ def _open_ws(s, kid, timeout):
     sslopt = {"cert_reqs": ssl.CERT_NONE} if getattr(s, "_insecure", False) else None
     return create_connection(BASE.replace("https://", "wss://") + f"/api/kernels/{kid}/channels",
                              header=[f"Cookie: {cookie}", f"X-XSRFToken: {s.cookies.get('_xsrf')}"],
-                             timeout=timeout, sslopt=sslopt)
+                             timeout=timeout, sslopt=sslopt, **_ws_proxy_kwargs())
 
 
 def _exec(s, code, timeout, on_stream=None):

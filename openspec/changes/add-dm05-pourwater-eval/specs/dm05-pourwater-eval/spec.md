@@ -6,12 +6,22 @@
 
 A comparison run on a task the incumbent already solves perfectly cannot produce a usable result. `Isaac-Can-Sorting-OpenArm-DexHand-v0` is such a task: GR00T N1.7 scores 100/100 with zero truncations, giving a Wilson interval of [96.3%, 100%] against which a challenger must fall below roughly 90% to register as different at n=100. The replacement task SHALL be measured before any DM0.5 work depends on it.
 
-#### Scenario: The baseline establishes headroom
+Pour-water as shipped is also expected to saturate, so a randomized tier is built before the baseline is measured rather than kept as a fallback.
 
-- **WHEN** a GR00T N1.7 baseline is trained on the pour-water dataset and evaluated
-- **THEN** its success rate is reported with a 95% Wilson interval
-- **AND** if that success rate exceeds 95%, the task is rejected and randomization is added before the change proceeds
-- **AND** the decision is recorded in `tasks.md` with the measured numbers
+#### Scenario: A randomized tier exists and demonstrably varies
+
+- **WHEN** the randomized task variant is registered
+- **THEN** it widens the shipped ranges — bottle and mug placement, full mug yaw, unrestricted bottle colour — and adds the lighting randomizer the clean tier does not use
+- **AND** five consecutive resets produce object placements outside the clean tier's ranges and visibly different lighting
+- **AND** the clean tier remains registered and is reported alongside, as RoboTwin 2.0 reports clean and randomized together
+
+#### Scenario: The baseline lands in a band that can resolve a difference
+
+- **WHEN** a GR00T N1.7 baseline is trained on the pour-water dataset and evaluated on both tiers
+- **THEN** both success rates are reported with 95% Wilson intervals
+- **AND** the randomized tier is used as the comparison arena only if the baseline falls roughly between 40% and 85% there
+- **AND** above 95% the randomization is widened and re-measured; below 40% it is pulled back
+- **AND** the measured numbers and the resulting choice of arena are recorded in `tasks.md`
 
 ### Requirement: The comparison is symmetric in tuning method and camera count
 

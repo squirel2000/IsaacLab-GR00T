@@ -646,55 +646,58 @@ curl -sSk --socks5-hostname 127.0.0.1:1080 -o /dev/null -w 'HTTP %{http_code}\n'
      https://service-cpu-bdml.asus.com/pegasus/login      # expect HTTP 200
 ```
 
-- [ ] 5.3 Import the ASUS CA, or record the decision to run insecure
+- [x] 5.3 ASUS CA captured in-repo; verified TLS now works **without root**
 
-Preferred: export the issuer certificate and install it, so `pegasus.connect()` works without `insecure=True`.
+Importing into `/etc/ssl/certs` needs sudo. It is not necessary: `requests` and Python's
+`ssl` both honour an explicit bundle. The three CA certificates were exported through
+`gallop-lab-server` (which has corpnet access) and committed as
+`agents/tools/common/asus-corpnet-ca.pem` — `ASUSTEK 2016 Root CA`, `ASUSTEK 2016 CHAIN CA`,
+`ASUSTEK 2016 Service CA1`. A CA certificate is public material, not a secret.
+
+Build the combined bundle once per machine:
 
 ```bash
-openssl s_client -connect service-cpu-bdml.asus.com:443 -showcerts \
-  -proxy 127.0.0.1:1080 </dev/null 2>/dev/null \
-  | openssl x509 -out /tmp/asustek-2016-service-ca1.crt
-sudo cp /tmp/asustek-2016-service-ca1.crt /usr/local/share/ca-certificates/
-sudo update-ca-certificates
+cat /etc/ssl/certs/ca-certificates.crt \
+    /home/asus/Gits/IsaacLab-GR00T/agents/tools/common/asus-corpnet-ca.pem \
+    > ~/.config/oa-server-proxy/ca-bundle-with-asus.pem
+export REQUESTS_CA_BUNDLE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
+export SSL_CERT_FILE=$REQUESTS_CA_BUNDLE
 ```
 
-If that is not done, every call must pass `insecure=True`, and `agents/dm05-trainbot/README.md` must say so and say why.
+Verified: `curl --socks5-hostname 127.0.0.1:1080 --cacert <bundle>` returns **HTTP 200 in
+0.18 s with no `-k`**.
 
-- [ ] 5.4 Fix `pegasus.py` so its WebSocket honours the SOCKS proxy — **required, not cosmetic**
+- [x] 5.4 `pegasus.py` fixed — two defects, both blocking on Linux
 
-`pegasus.connect()` (HTTP, via `requests`) works through `ALL_PROXY`. `pegasus.sh()` / `pegasus.run()` do not: `_open_ws()` at `agents/tools/common/pegasus.py:353-360` calls `websocket.create_connection` with no proxy arguments, so on Linux behind the tunnel every remote command fails with `WebSocketAddressException: [Errno -2] Name or service not known`. Nothing on Pegasus can be executed until this is fixed.
+**(a) The WebSocket ignored the proxy.** `_open_ws()` passed no proxy arguments to
+`websocket-client`, so every `run()` / `sh()` failed with `WebSocketAddressException:
+[Errno -2] Name or service not known` behind the tunnel — nothing could be executed on
+Pegasus from Linux. Added `_ws_proxy_kwargs()`, which reads `ALL_PROXY` and returns
+`http_proxy_host` / `http_proxy_port` / `proxy_type`, and `{}` when no proxy is set so
+direct connections are untouched.
 
-Change `_open_ws` to read the same proxy the HTTP session uses:
+**(b) `make_session()` silently disabled TLS verification.** When `truststore` was absent
+it set `insecure = True` and carried on, overriding any configured CA bundle. On Linux
+`truststore` would not have helped anyway — it reads the OS store, which lacks the ASUS CA.
+Preference order is now: `truststore` -> `REQUESTS_CA_BUNDLE` / `SSL_CERT_FILE` -> warn and
+downgrade. Turning verification off is no longer something that happens without the caller
+asking.
 
-```python
-def _open_ws(s, kid, timeout):
-    """Open an authenticated WebSocket to a kernel's message channels.
+Both verified against the live box:
 
-    websocket-client does not read ALL_PROXY the way requests does, so the SOCKS
-    endpoint is passed explicitly. Without this, every run()/sh() call fails with
-    "Name or service not known" whenever Pegasus is reached through the oa-proxy
-    tunnel — i.e. always, from Linux.
-    """
-    import os
-    from urllib.parse import urlparse
-    from websocket import create_connection
+| Configuration | Result |
+|---|---|
+| `ALL_PROXY` + CA bundle | `_insecure = False`, `verify` = the bundle, `run()` returns `pa-jp-v1` and both GPU rows |
+| `ALL_PROXY`, no bundle | warns, degrades to unverified — original behaviour preserved |
+| no `ALL_PROXY` | `_ws_proxy_kwargs()` returns `{}` — direct connections unchanged |
 
-    cookie = "; ".join(f"{c.name}={c.value}" for c in s.cookies)
-    sslopt = {"cert_reqs": ssl.CERT_NONE} if getattr(s, "_insecure", False) else None
-    kw = {}
-    proxy = os.environ.get("ALL_PROXY") or os.environ.get("all_proxy")
-    if proxy:
-        u = urlparse(proxy)
-        kw = {"http_proxy_host": u.hostname, "http_proxy_port": u.port,
-              "proxy_type": u.scheme}          # socks5h keeps DNS on the proxy side
-    return create_connection(BASE.replace("https://", "wss://") + f"/api/kernels/{kid}/channels",
-                             header=[f"Cookie: {cookie}", f"X-XSRFToken: {s.cookies.get('_xsrf')}"],
-                             timeout=timeout, sslopt=sslopt, **kw)
-```
+- [x] 5.5 Client dependency set recorded — no existing environment had it
 
-- [ ] 5.5 Record the client-side dependency set — no existing environment has it
-
-Surveyed on `asus-4090`: `rl100` has PySocks but no websocket-client; `starVLA` has websocket-client but no PySocks; every other conda env and the system Python have neither. `websocket-client` additionally needs **`python-socks`**, which is a different package from `PySocks` — without it the connection fails with `Python Socks is needed for SOCKS proxying but is not available`.
+Surveyed on `asus-4090`: `rl100` has PySocks but no websocket-client; `starVLA` has
+websocket-client but no PySocks; every other conda env and the system Python have neither.
+`websocket-client` additionally needs **`python-socks`**, a different package from `PySocks`
+— without it the connection fails with `Python Socks is needed for SOCKS proxying but is
+not available`.
 
 Write `agents/dm05-trainbot/harness/requirements-pegasus.txt`:
 
@@ -711,10 +714,14 @@ python-socks>=2.4     # SOCKS support for websocket-client (NOT the same as PySo
 python -m venv .venv-pegasus && .venv-pegasus/bin/pip install -r \
   agents/dm05-trainbot/harness/requirements-pegasus.txt
 cd agents/tools/common
-ALL_PROXY=socks5h://127.0.0.1:1080 ../../../.venv-pegasus/bin/python - <<'PY'
+ALL_PROXY=socks5h://127.0.0.1:1080 \
+REQUESTS_CA_BUNDLE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem \
+SSL_CERT_FILE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem \
+../../../.venv-pegasus/bin/python - <<'PY'
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path.cwd()))
 import pegasus as pg
-s = pg.connect(insecure=True)
+s = pg.connect()                      # verified TLS; no insecure=True needed
+assert s._insecure is False, "TLS verification did not engage — check the CA bundle path"
 pg.run(s, "hostname; nvidia-smi --query-gpu=index,utilization.gpu,memory.used --format=csv,noheader")
 PY
 ```
@@ -764,56 +771,176 @@ git add agents/tools/common/pegasus.py agents/dm05-trainbot/harness/requirements
 git commit -m "fix: make the Pegasus WebSocket transport work through a SOCKS proxy"
 ```
 
-## 6. Phase 0 — prove pour-water is not saturated — GATE
+## 6. Phase 0 — build a randomized pour-water tier, then baseline it
 
 **Files:**
+- Create: `engines/sim/IsaacLab/source/isaaclab_tasks/isaaclab_tasks/manager_based/manipulation/playground_openarm/dexhand_bimanual/task_scenes/pour_water/pour_water_rand_env_cfg.py`
+- Modify: `.../task_scenes/__init__.py` (register `Isaac-Pour-Water-Rand-OpenArm-DexHand-v0`)
 - Create: `agents/evalbot/harness/configs/gr00t_n17_openarm_o6_pourwater_3cam.json`
-- Modify: `agents/evalbot/harness/configs/eval_config.yaml` (add the run; do **not** change the global `target`)
+- Modify: `agents/evalbot/harness/configs/eval_config.yaml`
 
 **Interfaces:**
-- Consumes: the Pegasus access proven in section 5.
-- Produces: the N1.7 three-camera pour-water LoRA checkpoint and its measured success rate, which sections 8 and 9 compare against.
+- Consumes: Pegasus access from section 5.
+- Produces: the `Isaac-Pour-Water-Rand-OpenArm-DexHand-v0` task and the three-camera N1.7 LoRA baseline that sections 8 and 9 compare against.
 
-- [ ] 6.1 Train a GR00T N1.7 LoRA on pour-water with three cameras, using the existing vla-trainbot path
+Pour-water is expected to be saturated as shipped, so randomization is built up front rather than kept as a fallback. The base task already randomizes: bottle pose x [-0.04, 0.06] / y [-0.05, 0.05], mug pose x/y [-0.05, 0.05] with yaw [0, 1.57], mug-mat pose, and bottle colour over r/g with b pinned to 0. That is evidently not enough. The randomized tier widens it and adds the lighting term the task does not currently use.
 
-Use `agents/vla-trainbot/` as it already drives N1.7 fine-tuning on Pegasus. The only departures from the existing can-sorting runs are the dataset (`OpenArm_O6_PourWater_Sim_Dataset_0519`), the camera set (all three), and LoRA rather than full fine-tune. Record the step budget — section 8 must match it exactly.
+- [ ] 6.1 Create the randomized task variant
 
-- [ ] 6.2 Add the evaluation run, overriding the episode count to 200
+`randomize_lights` already exists in `dexhand_bimanual/mdp/events.py` but pour-water does not use it. Subclass the existing config rather than editing it, so the clean tier stays available as a reference arm:
+
+```python
+# .../task_scenes/pour_water/pour_water_rand_env_cfg.py
+"""Randomized pour-water: the same task with wider scene variation.
+
+Mirrors RoboTwin 2.0's clean/randomized split. The clean tier is retained as a
+reference arm; this tier exists because the clean one saturates, and a saturated
+task cannot show that one policy is better than another.
+"""
+from isaaclab.managers import EventTermCfg as EventTerm
+from isaaclab.managers import SceneEntityCfg
+from isaaclab.utils import configclass
+
+from . import mdp
+from .pour_water_env_cfg import EventCfg, PourWaterOpenArmEnvCfg
+
+
+@configclass
+class RandEventCfg(EventCfg):
+    """Wider object placement, full mug yaw, unrestricted bottle colour, and lighting."""
+
+    reset_bottle = EventTerm(
+        func=mdp.reset_root_state_uniform,
+        mode="reset",
+        params={
+            "pose_range": {"x": [-0.10, 0.12], "y": [-0.10, 0.10], "z": [0.0, 0.0],
+                           "yaw": [-0.52, 0.52]},
+            "velocity_range": {},
+            "asset_cfg": SceneEntityCfg("bottle"),
+        },
+    )
+
+    reset_mug = EventTerm(
+        func=mdp.reset_root_state_uniform,
+        mode="reset",
+        params={
+            "pose_range": {"x": [-0.10, 0.10], "y": [-0.10, 0.10], "z": [0.0, 0.0],
+                           "yaw": [-3.14, 3.14]},
+            "velocity_range": {},
+            "asset_cfg": SceneEntityCfg("mug"),
+        },
+    )
+
+    reset_mug_mat = EventTerm(
+        func=mdp.reset_root_state_uniform,
+        mode="reset",
+        params={
+            "pose_range": {"x": [-0.10, 0.10], "y": [-0.09, 0.11], "z": [0.0, 0.0]},
+            "velocity_range": {},
+            "asset_cfg": SceneEntityCfg("mug_mat"),
+        },
+    )
+
+    bottle_color_randomizer = EventTerm(
+        func=mdp.randomize_visual_color,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("bottle"),
+            "colors": {"r": (0.0, 1.0), "g": (0.0, 1.0), "b": (0.0, 1.0)},
+            "event_name": "bottle_color_randomizer",
+        },
+    )
+
+    randomize_lights = EventTerm(
+        func=mdp.randomize_lights,
+        mode="reset",
+        params={},
+    )
+
+
+@configclass
+class PourWaterRandOpenArmEnvCfg(PourWaterOpenArmEnvCfg):
+    events: RandEventCfg = RandEventCfg()
+```
+
+Read `mdp/events.py:37` for `randomize_lights`'s actual signature and fill `params` accordingly — do not guess it.
+
+- [ ] 6.2 Register the task next to the clean one
+
+In `.../task_scenes/__init__.py`, beside the existing `Isaac-Pour-Water-OpenArm-DexHand-v0` registration at line 73:
+
+```python
+gym.register(
+    id="Isaac-Pour-Water-Rand-OpenArm-DexHand-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    kwargs={"env_cfg_entry_point": f"{__name__}.pour_water.pour_water_rand_env_cfg:PourWaterRandOpenArmEnvCfg"},
+    disable_env_checker=True,
+)
+```
+
+- [ ] 6.3 Verify the variant loads and actually varies
+
+```bash
+cd /home/asus/Gits/IsaacLab-GR00T
+python engines/sim/IsaacLab/scripts/environments/random_agent.py   --task Isaac-Pour-Water-Rand-OpenArm-DexHand-v0 --num_envs 1 --headless
+```
+Then confirm across 5 resets that bottle and mug positions differ by more than the clean tier's ranges, and that the rendered frames show different lighting. A variant that registers but does not vary is worse than none — it would look like a fair harder task while being the same one.
+
+- [ ] 6.4 Train the GR00T N1.7 three-camera LoRA baseline
+
+Use `agents/vla-trainbot/`, which already drives N1.7 fine-tuning on Pegasus. Departures from the existing can-sorting runs: the pour-water dataset, all three cameras, and **LoRA rather than full fine-tune**. Record the step budget — section 8 must match it exactly.
+
+The training data comes from the existing `OpenArm_O6_PourWater_Sim_Dataset_0519` demonstrations; randomization applies at evaluation time. If the baseline turns out to generalize poorly to the randomized tier, that is a finding to record, not a defect to patch — both arms face the same tier.
+
+- [ ] 6.5 Add both evaluation runs at 200 episodes
 
 ```yaml
-  - tag: n17_pourwater_lora_3cam
+  - tag: n17_pourwater_lora_3cam_clean
     config: gr00t_n17_openarm_o6_pourwater_3cam.json
     checkpoint: artifacts/checkpoints/gr00t/n17_pourwater_lora_3cam
-    save_id: n17_pourwater_lora_3cam
+    save_id: n17_pourwater_lora_3cam_clean
+    task: Isaac-Pour-Water-OpenArm-DexHand-v0
+    target: 200
+    pov_list: [head, wrist_L, wrist_R]
+
+  - tag: n17_pourwater_lora_3cam_rand
+    config: gr00t_n17_openarm_o6_pourwater_3cam.json
+    checkpoint: artifacts/checkpoints/gr00t/n17_pourwater_lora_3cam
+    save_id: n17_pourwater_lora_3cam_rand
+    task: Isaac-Pour-Water-Rand-OpenArm-DexHand-v0
     target: 200
     pov_list: [head, wrist_L, wrist_R]
 ```
 
-- [ ] 6.3 Run the evaluation on the 4090
+- [ ] 6.6 Run both tiers on the 4090
 
 ```bash
-cd /home/asus/Gits/IsaacLab-GR00T
 python agents/evalbot/harness/run_eval.py --target 200
 ```
-Budget roughly 2 hours: 10 existing runs at n=100 averaged 60.1 min (range 43–74), i.e. ~36 s/episode.
+Budget ~2 hours per tier: 10 existing runs at n=100 averaged 60.1 min (43-74), i.e. ~36 s/episode.
 
-- [ ] 6.4 Compute the success rate and its 95% Wilson interval from the episode log
+- [ ] 6.7 Compute both success rates with 95% Wilson intervals
 
 ```bash
 python - <<'PY'
 import math, pathlib
-log = pathlib.Path("agents/evalbot/var/eval/logs/n17_pourwater_lora_3cam_combined_episodes.log")
-lines = [l for l in log.read_text().splitlines() if l.strip()]
-k, n = sum("Success: True" in l for l in lines), len(lines)
-p, z = k / n, 1.96
-d = 1 + z * z / n
-c = (p + z * z / (2 * n)) / d
-h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-print(f"{k}/{n} = {p:.1%}   95% CI [{c-h:.1%}, {c+h:.1%}]")
+base = pathlib.Path("agents/evalbot/var/eval/logs")
+for tag in ("n17_pourwater_lora_3cam_clean", "n17_pourwater_lora_3cam_rand"):
+    lines = [l for l in (base / f"{tag}_combined_episodes.log").read_text().splitlines() if l.strip()]
+    k, n = sum("Success: True" in l for l in lines), len(lines)
+    p, z = k / n, 1.96
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    print(f"{tag:38s} {k:3d}/{n}  {p:6.1%}   95% CI [{c-h:.1%}, {c+h:.1%}]")
 PY
 ```
 
-- [ ] 6.5 **Gate.** If the success rate exceeds 95%, stop: pour-water is saturated too. Add randomization (object pose, lighting, distractors) following RoboTwin 2.0's clean/randomized split and re-run 6.1–6.4. Record the measured numbers and the decision here either way.
+- [ ] 6.8 **Gate.** The randomized tier must land in a band that can resolve a difference
+
+Target roughly **60-85%** for the N1.7 baseline on the randomized tier. Above 95% the tier is still saturated — widen the ranges further (larger pose deltas, distractor objects, table texture) and repeat. Below about 40% the task is too hard to attribute a difference to the model rather than to noise, so pull the ranges back.
+
+Record both tiers' measured rates here, and state which tier sections 8 and 9 will use as the comparison arena. The clean tier stays as a reported reference either way, exactly as RoboTwin 2.0 reports clean and randomized side by side.
 
 ## 7. Smoke-test the OpenDM pipeline on our data — GATE
 
