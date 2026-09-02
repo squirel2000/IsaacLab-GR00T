@@ -951,22 +951,75 @@ Record both tiers' measured rates here, and state which tier sections 8 and 9 wi
 - Consumes: the converted dataset (section 3), the registered `openarm_o6_pourwater` entry, Pegasus access (section 5).
 - Produces: proof that OpenDM trains, computes norm stats and checkpoints on a 26-dim three-camera dataset it has never seen.
 
-- [ ] 7.1 Mirror the converted dataset and the OpenDM checkout to Pegasus — resumably
+### What crosses the tunnel, and what does not
 
-Pegasus currently holds only `OpenArm_CanSorting_MultiTask_dataset_O6_0403` (1.7 G); pour-water is not there. This uploads ~6.7 GB of MP4 plus the converted JSONL across roughly 4000 files.
+Pegasus has unrestricted outbound internet — measured 2026-09-02 from the box itself:
 
-`pegasus.py put` compares sizes and skips files already present, so re-running after a tunnel death resumes rather than restarting. Do not replace it with a plain copy — the RLDX-1 change measured 4005 files / 1.7 GB at an effective 2.8 MB/s because per-file overhead dominates, and this link's gateway has already taken the host down once mid-window.
+| Target | Response |
+|---|---|
+| `huggingface.co` | HTTP 200 in **0.28 s** |
+| `asus-my.sharepoint.com` | HTTP 302 |
+| `downloads.rclone.org` | HTTP 200 |
+
+So anything that exists on a public host should be fetched **by Pegasus directly**, never relayed through the `oa-proxy` tunnel. The tunnel is a single SSH hop over the gateway's Wi-Fi, measured at 6.64 MB/s for one large file and rather less for many small ones; it is also the link whose driver took the gateway down for 43 hours. Only data that exists nowhere but `asus-4090` has any reason to travel over it.
+
+`rclone` v1.74.3 is already installed and configured on Pegasus at `~/bin/rclone`, with two business OneDrive remotes (`onedrive:`, `onedrive_weber:`), so OneDrive-hosted datasets can be pulled the same way.
+
+- [ ] 7.1 Get the DM0.5 base checkpoint — **on Pegasus, not through the tunnel**
+
+The checkpoint is roughly 12 GB at 6B parameters in bf16. Pulling it to `asus-4090` and pushing it on would cost about an hour over the tunnel and gains nothing; Pegasus reaches Hugging Face in 0.28 s.
 
 ```bash
 export ALL_PROXY=socks5h://127.0.0.1:1080
+export REQUESTS_CA_BUNDLE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
+export SSL_CERT_FILE=$REQUESTS_CA_BUNDLE
 cd /home/asus/Gits/IsaacLab-GR00T/agents/tools/common
+../../../.venv-pegasus/bin/python pegasus.py run \
+  "cd /data/VLA/tingying/opendm && \
+   uv run --with 'huggingface_hub[cli]' hf download Dexmal/DM05 --local-dir ./checkpoints/DM05"
+```
+
+`uv` is at `/home/gallop/.local/bin/uv` on the box. Verify afterwards that the download is whole rather than assuming the command's exit status — an interrupted transfer and a complete one can both exit 0:
+
+```bash
+../../../.venv-pegasus/bin/python pegasus.py run \
+  "du -sh /data/VLA/tingying/opendm/checkpoints/DM05; \
+   ls /data/VLA/tingying/opendm/checkpoints/DM05 | head"
+```
+
+- [ ] 7.2 Get the pour-water dataset onto Pegasus
+
+Pegasus holds only `OpenArm_CanSorting_MultiTask_dataset_O6_0403` (1.7 G); pour-water is not there. Two routes, in order of preference.
+
+**Route A — rclone, if the dataset is reachable from a configured remote.** Preferred: the transfer happens entirely between Microsoft and Pegasus, and the tunnel carries only the command.
+
+```bash
+../../../.venv-pegasus/bin/python pegasus.py run \
+  "\$HOME/bin/rclone copy 'onedrive:<path>/OpenArm_O6_PourWater_Sim_Dataset_0519' \
+     /data/VLA/tingying/datasets/pourwater --progress"
+```
+
+**Blocked as of 2026-09-02, for a reason worth recording.** The dataset was uploaded to
+`asus-my.sharepoint.com/personal/tingying_wu_asus_com/Documents/[Humanoid Robot] Artifacts and Datasets/Datasets/`, and neither configured remote can see it — `onedrive:` and `onedrive_weber:` are two *other* business accounts, and neither root contains that folder. Three ways in were checked and all are closed:
+
+- `rclone` — no remote for `tingying_wu_asus_com`. Adding one needs one interactive `rclone config` OAuth, which cannot be done from here.
+- `sp_downloader.py` — its cookies belong to the right account, but `FedAuth`, `rtFa` and `SPOIDCRL` all expired on 2026-06-04/08. The other 36 cookies in the file are telemetry and Office data-centre cookies and authenticate nothing.
+- The share link itself — returns **HTTP 403** unauthenticated, so it is an org-internal share rather than anyone-with-the-link.
+
+Unblock by either re-exporting `cookies.txt` from a logged-in browser (then `SP_SITE` / `SP_ROOT` point `sp_downloader.py` at the path), or — better, since future datasets are expected in these accounts too — adding `tingying_wu_asus_com` as a third rclone remote on Pegasus once.
+
+**Route B — direct upload, which works today and needs no new credentials.**
+
+`pegasus.py put` compares sizes and skips what is already present, so re-running after a tunnel death resumes rather than restarting. Do not substitute a plain copy: the RLDX-1 transfer measured 4005 files / 1.7 GB at an effective 2.8 MB/s because per-file overhead dominates, and this link has already dropped once mid-window.
+
+```bash
 ../../../.venv-pegasus/bin/python pegasus.py put \
   ../../../datasets/OpenArm_O6_PourWater_Sim_Dataset_0519/videos VLA/tingying/datasets/pourwater/videos
 ../../../.venv-pegasus/bin/python pegasus.py put \
   ../../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL VLA/tingying/datasets/pourwater/jsonl
 ```
 
-Budget 30-60 minutes: 6.64 MB/s was measured on a single 10 MB file, but ~4000 small files will land closer to the 2.8 MB/s the RLDX-1 transfer achieved. Re-run the same command until it reports nothing left to send, then verify the counts:
+Budget 30-60 minutes. Re-run until nothing is left to send, then verify the counts:
 
 ```bash
 ../../../.venv-pegasus/bin/python pegasus.py run \
@@ -975,14 +1028,7 @@ Budget 30-60 minutes: 6.64 MB/s was measured on a single 10 MB file, but ~4000 s
 ```
 Expected: 1000 and 989990.
 
-The JSONL references the MP4s by relative path, so both trees must keep the same relative arrangement they had locally.
-
-- [ ] 7.2 Download the DM0.5 base checkpoint on Pegasus
-
-```bash
-ALL_PROXY=socks5h://127.0.0.1:1080 ../../../.venv-pegasus/bin/python pegasus.py run \
-  "cd /data/VLA/tingying/opendm && hf download Dexmal/DM05 --local-dir ./checkpoints/DM05"
-```
+The JSONL references the MP4s by relative path, so whichever route is used, both trees must keep the relative arrangement they had locally.
 
 - [ ] 7.3 Run OpenDM's own smoke configuration — 10 steps, one GPU
 

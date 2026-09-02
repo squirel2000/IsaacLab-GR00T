@@ -1083,7 +1083,7 @@ action_mask[..., : self.output_action_dim] = 1.0     # 只有前 N 維有效</pr
 <tr><td>磁碟</td><td><code>/dev/nvme0n1p2</code> 1.9 T，已用 1.5 T，<strong>剩 324 G（82%）</strong></td><td><strong>唯一的硬阻斷</strong>：RoboDojo 模擬 HDF5 就要 523 GB</td></tr>
 <tr><td>作業系統</td><td>Linux 6.8.0-136-generic</td><td>符合</td></tr>
 <tr><td><strong>Pegasus H100</strong>（2026-09-02 實測）</td><td><code>pa-jp-v1</code>，64 核，RAM 1007 GB；<strong>2 × H100 PCIe 80 GB，兩張都 0% 使用率、僅佔 6 MiB</strong>；<code>/data</code> 剩 388 GB</td><td>算力與空間都充足。訓練在此執行，評測留在 4090——RLDX-1 的探測發現 H100 無法對光線追蹤輸出去雜訊，跨主機渲染會造成視覺域偏移</td></tr>
-<tr><td>Pegasus 傳輸</td><td>6.64 MB/s（10 MB 單檔實測）</td><td>PourWater 資料集 6.7 GB 約需 30–60 分鐘（小檔多，per-file 開銷主導），須使用可續傳上傳</td></tr>
+<tr><td>Pegasus 傳輸</td><td>對外：<code>huggingface.co</code> <strong>0.28 秒</strong>、SharePoint 302、rclone v1.74.3 已裝妥；<br>經通道上傳：6.64 MB/s（10 MB 單檔實測）</td><td><strong>凡是公開來源都讓 Pegasus 自己抓</strong>——DM0.5 的 12 GB checkpoint 直接從 Hugging Face 下載，不必經過通道。只有僅存在於 4090 的資料才值得走那條線（PourWater 6.7 GB 約 30–60 分鐘，小檔多、per-file 開銷主導，須可續傳）</td></tr>
 </tbody>
 </table></div>
 
