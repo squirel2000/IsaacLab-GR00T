@@ -22,13 +22,14 @@ It SHALL be tracked as a gitlink (index mode `160000`) with **no** `.gitmodules`
 
 ### Requirement: The weights licence is verified before any derivative is trained
 
-OpenDM's code is Apache-2.0. The licence governing the *weights* is a separate question and SHALL be established from a primary source before a fine-tune is launched, because a non-commercial finding changes where checkpoints may live and what may be done with the result.
+OpenDM's code is Apache-2.0. The licence governing the *weights* is a separate question, established from a primary source on 2026-09-02: the Hugging Face model card declares `license: gemma`. Gemma's terms permit commercial use but attach a Prohibited Use Policy whose restrictions pass through to derivatives, so anything fine-tuned from DM0.5 inherits them.
 
 #### Scenario: Licence is recorded from a primary source
 
-- **WHEN** the licence check is performed
-- **THEN** the finding is recorded in `agents/dm05-trainbot/charter.md` with the URL it came from
-- **AND** if the weights are non-commercial, the charter states that constraint and derivatives stay under `artifacts/checkpoints/dm05/`, never under `artifacts/checkpoints/gr00t/`
+- **WHEN** the charter is written
+- **THEN** it records that the weights are Gemma-licensed, cites `https://huggingface.co/Dexmal/DM05`, and states that the Prohibited Use Policy passes through to any checkpoint trained from them
+- **AND** it distinguishes that from the OpenDM code's Apache-2.0 licence, so the two are not conflated
+- **AND** derivatives stay under `artifacts/checkpoints/dm05/`, never under `artifacts/checkpoints/gr00t/`
 
 ### Requirement: The pour-water dataset converts to OpenDM JSONL without extracting frames
 

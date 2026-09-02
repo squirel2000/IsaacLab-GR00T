@@ -87,9 +87,21 @@ git commit -m "feat: track OpenDM as an engine with a workspace key"
 **Interfaces:**
 - Produces: the agent directory that sections 3–9 write into; the recorded licence finding that gates section 8.
 
-- [ ] 2.1 Verify the DM0.5 **weights** licence from a primary source
+- [x] 2.1 DM0.5 **weights** licence verified from a primary source — **Gemma, not Apache-2.0**
 
-Open `https://huggingface.co/Dexmal/DM05` and read the model card's licence field, and check for a `LICENSE` file in the repo tree. The OpenDM *code* is Apache-2.0; the weights are a separate question. Record the finding and its URL.
+`https://huggingface.co/Dexmal/DM05` declares `license: gemma` in its model card metadata
+(confirmed via the HF API: `cardData.license == "gemma"`, tag `license:gemma`); the repo
+carries no `LICENSE` file. The OpenDM *code* at `github.com/dexmal/opendm` is separately
+Apache-2.0 — the two must not be conflated.
+
+Gemma's terms permit commercial use but attach a Prohibited Use Policy whose restrictions
+**pass through to derivatives**, so any checkpoint fine-tuned from DM0.5 inherits them.
+Lighter than RLDX-1's non-commercial weights, but still a constraint, and the reason
+`artifacts/checkpoints/dm05/` stays separate from the GR00T checkpoint path.
+
+Side finding: the licence is vendor evidence that the backbone is Gemma-derived, which
+secondary reporting had claimed and the feasibility report had declined to accept without
+a primary source.
 
 - [ ] 2.2 Write `agents/dm05-trainbot/charter.md`
 

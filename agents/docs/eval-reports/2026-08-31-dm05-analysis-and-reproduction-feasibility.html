@@ -248,7 +248,8 @@ JS 端同時要換 C{} 常數與 canvas 背景色（見 reference/interactive.md
 
 <div class="callout warn">
 <div class="t">參數量的來源衝突</div>
-<p>官方部落格寫「4B VLM + 680M Action Expert」，加總約 4.7B <span class="ref">[R1]</span>。但 Hugging Face 上 <code>Dexmal/DM05</code> 的模型卡標示 <strong>6B</strong> <span class="ref">[R2]</span>，<code>DM05-Lerobot</code> 標 5B。差額推測來自視覺編碼器、詞嵌入與動作專家的重複計數方式不同。<span class="tag inf">推論</span> 引用時建議寫「約 5–6B，官方部落格拆分為 4B + 680M」，並註明版本。有二手報導稱骨幹為 Gemma3 <span class="ref">[R7]</span>，但官方部落格與 repo 都未明載骨幹型號，本文不採信該說法。</p>
+<p>官方部落格寫「4B VLM + 680M Action Expert」，加總約 4.7B <span class="ref">[R1]</span>。但 Hugging Face 上 <code>Dexmal/DM05</code> 的模型卡標示 <strong>6B</strong> <span class="ref">[R2]</span>，<code>DM05-Lerobot</code> 標 5B。差額推測來自視覺編碼器、詞嵌入與動作專家的重複計數方式不同。<span class="tag inf">推論</span> 引用時建議寫「約 5–6B，官方部落格拆分為 4B + 680M」，並註明版本。</p>
+<p><strong>骨幹型號有了一手證據。</strong>官方部落格與 repo 都未明載骨幹是什麼，但 Hugging Face 的 model card 中繼資料宣告 <code>license: gemma</code> <span class="ref">[R2]</span>——廠商自己選用 Gemma 授權，等於承認權重衍生自 Gemma 系列。二手報導稱骨幹為 Gemma3 <span class="ref">[R7]</span>，其中「Gemma 系列」這部分因此獲得支持，但**確切版本號仍無一手來源**，不宜寫死為 Gemma3。</p>
 </div>
 
 <p>真正的改動不在規模，而在四個地方。官方把它們描述為讓模型「從當前幀驅動的操作策略，升級為能理解任務進程的機器人基礎模型」<span class="ref">[R1]</span>。下面這張圖是本文依部落格描述重繪的資料流，方便對照後面各小節。</p>
@@ -958,6 +959,7 @@ action_mask[..., : self.output_action_dim] = 1.0     # 只有前 N 維有效</pr
 <li><strong>單相機評估會關掉 DM0.5 的賣點。</strong><code>pov_list: [head]</code> 只給一路影像；DM0.5 基礎模型預期三路，而且它的長歷史機制需要時間序列上下文才有意義。</li>
 <li><strong>靈巧手在 DM0.5 的預訓練分布之外</strong>（見 5.2 節）。</li>
 <li><strong>GR00T N1.7 在多個基準上沒有官方數字。</strong>官方表格裡 RoboTwin2.0 與 VLA-Arena 的 GR00T 欄位都是空白。你若走路線 ②③，基線要自己跑，工作量加倍。</li>
+<li><strong>DM0.5 的權重是 Gemma 授權，不是 Apache-2.0。</strong>程式碼（<code>dexmal/opendm</code>）是 Apache-2.0，但權重在 model card 上宣告 <code>license: gemma</code> <span class="ref">[R2]</span>，兩者不可混為一談。Gemma 條款允許商業使用，但附帶一份 Prohibited Use Policy，且其限制<strong>會傳遞到衍生模型</strong>——任何從 DM0.5 微調出來的 checkpoint 都繼承那些限制。這比 RLDX-1 的非商業權重寬鬆，但仍是約束。</li>
 <li><strong>RoboDojo 是非商業研究授權</strong> <span class="ref">[R5]</span>。若你的工作有商業成分需要事先取得書面許可。</li>
 <li><strong>評估方利益關係。</strong>Dexmal 同時是 RoboChallenge 的營運方 <span class="ref">[R8]</span>，而 Table30 V2 那一列只有 DM0.5 與 π0.5 兩個數字。</li>
 </ol>
