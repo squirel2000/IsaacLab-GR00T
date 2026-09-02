@@ -1,0 +1,18 @@
+# dm05-trainbot — agent settings (paths always via workspace.yaml keys)
+agent: dm05-trainbot
+purpose: evaluate Dexmal DM0.5 against the GR00T N1.7 baseline on OpenArm pour-water
+
+engines:                        # workspace.yaml keys
+  - opendm                      # engines/vla/opendm, pinned 1890b1dd59e45901c494db543dde43792117edd7
+  - isaac_gr00t_n1d7            # symmetric LoRA baseline
+  - isaaclab                    # Isaac-Pour-Water-OpenArm-DexHand-v0, closed-loop eval client
+
+# Gemma-licensed weights: Prohibited Use Policy restrictions pass through to derivatives.
+# Kept out of gr00t_checkpoints for that reason, not a technical one. See charter.md.
+outputs:
+  checkpoints: artifacts/checkpoints/dm05
+  state: var/state.json
+  reports: var/
+
+entrypoints:
+  tests: python3 -m unittest discover -s agents/dm05-trainbot/tests
