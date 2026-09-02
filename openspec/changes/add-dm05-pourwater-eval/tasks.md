@@ -514,9 +514,12 @@ if __name__ == "__main__":
 
 - [ ] 4.2 Run it to confirm it fails
 
+The adapter imports `numpy` and `cv2`; the system Python has neither. Run these tests under
+the IsaacSim client env, which is where the adapter actually executes:
+
 ```bash
 cd /home/asus/Gits/IsaacLab-GR00T
-python3 -m unittest discover -s agents/evalbot/tests -v
+/home/asus/miniforge3/envs/env_isaaclab/bin/python -m unittest discover -s agents/evalbot/tests -v
 ```
 Expected: FAIL with `ModuleNotFoundError: No module named 'utils.dm05_client_adapter'`.
 
@@ -537,11 +540,10 @@ view where the model expects the head view, so it is checked and raised.
 from __future__ import annotations
 
 import base64
-import io
 from typing import Any, Callable, Sequence
 
+import cv2
 import numpy as np
-from PIL import Image
 
 DEFAULT_IMAGE_PROMPTS = ("Head", "Left wrist", "Right wrist")
 # rollout-loop obs keys, in the same order as DEFAULT_IMAGE_PROMPTS
@@ -551,11 +553,23 @@ STATE_ORDER = ("state.left_arm", "state.right_arm", "state.left_hand", "state.ri
 
 
 def _b64(img: np.ndarray) -> str:
+    """RGB frame -> base64 JPEG.
+
+    cv2 rather than Pillow on purpose: utils/episode_data_saver.py already encodes
+    frames with cv2, and pegasus_deploy.py's REQUIRED_PY_PACKAGES verifies cv2 on the
+    remote box but says nothing about Pillow. Encoding with Pillow would work locally
+    and leave an undeclared dependency on the Pegasus deploy path.
+
+    cv2 wants BGR; the rollout loop hands us RGB, so convert -- the same way
+    episode_data_saver.py does before writing video.
+    """
     if img.ndim == 4:
         img = img[0]
-    buf = io.BytesIO()
-    Image.fromarray(img.astype(np.uint8)).save(buf, format="JPEG", quality=95)
-    return base64.b64encode(buf.getvalue()).decode("ascii")
+    bgr = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2BGR)
+    ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+    if not ok:
+        raise RuntimeError("cv2.imencode failed to encode the observation frame as JPEG")
+    return base64.b64encode(buf.tobytes()).decode("ascii")
 
 
 class Dm05ClientAdapter:
@@ -639,7 +653,7 @@ class Dm05ClientAdapter:
 
 ```bash
 cd /home/asus/Gits/IsaacLab-GR00T
-python3 -m unittest discover -s agents/evalbot/tests -v
+/home/asus/miniforge3/envs/env_isaaclab/bin/python -m unittest discover -s agents/evalbot/tests -v
 ```
 Expected: all four tests PASS.
 
@@ -739,7 +753,7 @@ through to that call.
 
 ```bash
 cd /home/asus/Gits/IsaacLab-GR00T
-python3 - <<'PY'
+/home/asus/miniforge3/envs/env_isaaclab/bin/python - <<'PY'
 from harness.utils.run_manifest import build_initial_manifest
 class A:
     save_dir="x"; policy="dm05"; gr00t_ver="N1.7"; host="h"; port=7891
@@ -755,8 +769,9 @@ PY
 
 ```bash
 cd /home/asus/Gits/IsaacLab-GR00T
-python3 -m unittest discover -s agents/evalbot/tests -v
-python3 -c "
+P=/home/asus/miniforge3/envs/env_isaaclab/bin/python
+$P -m unittest discover -s agents/evalbot/tests -v
+$P -c "
 import sys; sys.path.insert(0, 'agents/evalbot/harness')
 from utils.policy_client_factory import DEFAULT_POLICY_CONFIGS
 assert set(DEFAULT_POLICY_CONFIGS) >= {'gr00t','starvla','rldx','dm05'}, DEFAULT_POLICY_CONFIGS
@@ -1158,42 +1173,47 @@ cd /home/asus/Gits/IsaacLab-GR00T/agents/tools/common
 
 Pegasus holds only `OpenArm_CanSorting_MultiTask_dataset_O6_0403` (1.7 G); pour-water is not there. Two routes, in order of preference.
 
-**Route A — rclone, if the dataset is reachable from a configured remote.** Preferred: the transfer happens entirely between Microsoft and Pegasus, and the tunnel carries only the command.
+**Route A — rclone. Verified working 2026-09-02; use this.** The transfer happens entirely
+between Microsoft and Pegasus; the tunnel carries only the command.
+
+A third remote, `onedrive_tingying:`, was added to Pegasus's `~/.config/rclone/rclone.conf`
+(appended, with `rclone.conf.bak-before-tingying` kept beside it; the pre-existing `onedrive:`
+and `onedrive_weber:` are untouched). It points at `tingying_wu_asus_com`'s Documents drive,
+which is where the dataset actually lives — the two older remotes are other accounts, which is
+why earlier attempts found nothing.
+
+Confirmed from the box: `onedrive_tingying:[Humanoid Robot] Artifacts and Datasets/Datasets/OpenArm_O6_PourWater_Sim_Dataset_0519`
+holds **4004 objects / 6.643 GiB** with `data/`, `meta/` and `videos/` intact.
+
+```bash
+export ALL_PROXY=socks5h://127.0.0.1:1080
+export REQUESTS_CA_BUNDLE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
+export SSL_CERT_FILE=$REQUESTS_CA_BUNDLE
+cd /home/asus/Gits/IsaacLab-GR00T/agents/tools/common
+../../../.venv-pegasus/bin/python pegasus.py run \
+  "\$HOME/bin/rclone copy \
+     'onedrive_tingying:[Humanoid Robot] Artifacts and Datasets/Datasets/OpenArm_O6_PourWater_Sim_Dataset_0519' \
+     /data/VLA/tingying/datasets/pourwater --progress --transfers 8"
+```
+
+Verify the copy is whole rather than trusting the exit status:
 
 ```bash
 ../../../.venv-pegasus/bin/python pegasus.py run \
-  "\$HOME/bin/rclone copy 'onedrive:<path>/OpenArm_O6_PourWater_Sim_Dataset_0519' \
-     /data/VLA/tingying/datasets/pourwater --progress"
+  "find /data/VLA/tingying/datasets/pourwater/data -name '*.parquet' | wc -l; \
+   find /data/VLA/tingying/datasets/pourwater/videos -name '*.mp4' | wc -l; \
+   du -sh /data/VLA/tingying/datasets/pourwater"
 ```
+Expected: 1000, 3000, ~6.7G.
 
-**Blocked as of 2026-09-02, for a reason worth recording.** The dataset was uploaded to
-`asus-my.sharepoint.com/personal/tingying_wu_asus_com/Documents/[Humanoid Robot] Artifacts and Datasets/Datasets/`, and neither configured remote can see it — `onedrive:` and `onedrive_weber:` are two *other* business accounts, and neither root contains that folder. Three ways in were checked and all are closed:
+The converted JSONL is small (well under 1 GB) and exists only on `asus-4090`, so that one
+tree still goes up through the tunnel with `pegasus.py put`, which skips files already present
+and so resumes after a tunnel drop.
 
-- `rclone` — no remote for `tingying_wu_asus_com`. Adding one needs one interactive `rclone config` OAuth, which cannot be done from here.
-- `sp_downloader.py` — its cookies belong to the right account, but `FedAuth`, `rtFa` and `SPOIDCRL` all expired on 2026-06-04/08. The other 36 cookies in the file are telemetry and Office data-centre cookies and authenticate nothing.
-- The share link itself — returns **HTTP 403** unauthenticated, so it is an org-internal share rather than anyone-with-the-link.
-
-Unblock by either re-exporting `cookies.txt` from a logged-in browser (then `SP_SITE` / `SP_ROOT` point `sp_downloader.py` at the path), or — better, since future datasets are expected in these accounts too — adding `tingying_wu_asus_com` as a third rclone remote on Pegasus once.
-
-**Route B — direct upload, which works today and needs no new credentials.**
-
-`pegasus.py put` compares sizes and skips what is already present, so re-running after a tunnel death resumes rather than restarting. Do not substitute a plain copy: the RLDX-1 transfer measured 4005 files / 1.7 GB at an effective 2.8 MB/s because per-file overhead dominates, and this link has already dropped once mid-window.
-
-```bash
-../../../.venv-pegasus/bin/python pegasus.py put \
-  ../../../datasets/OpenArm_O6_PourWater_Sim_Dataset_0519/videos VLA/tingying/datasets/pourwater/videos
-../../../.venv-pegasus/bin/python pegasus.py put \
-  ../../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL VLA/tingying/datasets/pourwater/jsonl
-```
-
-Budget 30-60 minutes. Re-run until nothing is left to send, then verify the counts:
-
-```bash
-../../../.venv-pegasus/bin/python pegasus.py run \
-  "find /data/VLA/tingying/datasets/pourwater/jsonl -name '*.jsonl' | wc -l; \
-   cat /data/VLA/tingying/datasets/pourwater/jsonl/*.jsonl | wc -l"
-```
-Expected: 1000 and 989990.
+**Route B — direct upload of the whole dataset. No longer needed**, kept only as the fallback
+if the OneDrive token expires. `pegasus.py put` compares sizes and resumes; do not substitute a
+plain copy, since the RLDX-1 transfer measured 4005 files / 1.7 GB at an effective 2.8 MB/s
+because per-file overhead dominates.
 
 The JSONL references the MP4s by relative path, so whichever route is used, both trees must keep the relative arrangement they had locally.
 
