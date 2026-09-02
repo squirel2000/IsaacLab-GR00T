@@ -21,7 +21,8 @@
 - **Metrics:** final success rate with 95% Wilson interval, **and** training steps to first reach 90%. Success comes from episode logs, never from video filenames.
 - **Checkpoint root:** `artifacts/checkpoints/dm05/`. Never `artifacts/checkpoints/gr00t/`.
 - **Paths:** resolve through `workspace.yaml` keys. Never hardcode.
-- **Pegasus:** reached via `~/bin/oa-proxy` (SOCKS5 on 127.0.0.1:1080 tunnelled through `gallop-lab-server`), not SSH. Sections 5 onward are blocked until that host is reachable.
+- **Pegasus:** `pa-jp-v1`, 2 x H100 PCIe 80 GB (both idle as of 2026-09-02), 388 GB free on `/data`. Reached over Jupyter HTTP/WebSocket via `~/bin/oa-proxy` (SOCKS5 on `127.0.0.1:1080` through `gallop-lab-server`), never SSH. Requires `ALL_PROXY=socks5h://127.0.0.1:1080`, `insecure=True` for TLS, and the `_open_ws` proxy fix in task 5.4.
+- **Transfers:** measured 6.64 MB/s single-file. The link runs over the gateway's Wi-Fi, whose driver kernel-panicked the host for 43 hours on 2026-08-31. Every transfer must be resumable and every training run detached.
 
 ---
 
@@ -614,46 +615,154 @@ git add agents/evalbot/harness/utils/dm05_client_adapter.py \
 git commit -m "feat: serve DM0.5 into IsaacLab through an HTTP policy adapter"
 ```
 
-## 5. Restore Pegasus access and document the Linux path — BLOCKING GATE
+## 5. Pegasus access — VERIFIED 2026-09-02, two code gaps remain
 
 **Files:**
+- Modify: `agents/tools/common/pegasus.py` (proxy-aware WebSocket)
+- Create: `agents/dm05-trainbot/harness/requirements-pegasus.txt`
 - Modify: `agents/dm05-trainbot/README.md`
 
-Everything from section 6 onward needs the H100. At the time of writing, `gallop-lab-server` (192.168.32.165) was offline: ARP resolution reported `FAILED`, a full `192.168.32.0/24` scan found SSH only on `.127`, `.136`, `.143`, `.148`, `.185`, and none of their host keys matched the three stored for `.165` — so it had not merely moved by DHCP.
+**Measured state of the box (2026-09-02):**
 
-- [ ] 5.1 Bring `gallop-lab-server` back online, then start the tunnel
+| | |
+|---|---|
+| Host | `pa-jp-v1`, 64 cores, RAM 94 / 1007 GB used |
+| GPU 0 | H100 PCIe, **0% util, 6 MiB / 81559 MiB** — idle |
+| GPU 1 | H100 PCIe, **0% util, 6 MiB / 81559 MiB** — idle |
+| Disk | `/data` 2.0 T, 1.5 T used, **388 GB free** |
+| Training processes | none |
+| Python / tooling | 3.12.3, `uv` at `/home/gallop/.local/bin/uv`, git |
+| Datasets present | `OpenArm_CanSorting_MultiTask_dataset_O6_0403` (1.7 G) only — **pour-water is not there** |
+| Upload throughput | **6.64 MB/s** measured on a single 10 MB file |
 
-```bash
-~/bin/oa-proxy      # blocks; Ctrl+C to stop. Leave it running in its own terminal.
-```
+- [x] 5.1 Tunnel verified. `~/bin/oa-proxy` opens `ssh -N -D 127.0.0.1:1080 gallop-lab-server`; SOCKS5 listener confirmed, GitLab returns HTTP 302 through it.
 
-- [ ] 5.2 Verify the SOCKS5 listener and the route to Pegasus
+- [x] 5.2 Pegasus reachable through the proxy — but **TLS verification fails** and must be bypassed
 
-```bash
-ss -ltn | grep 1080
-curl -sS --socks5-hostname 127.0.0.1:1080 -o /dev/null \
-     -w 'HTTP %{http_code}\n' https://service-cpu-bdml.asus.com/pegasus/login
-```
-Expected: a listener on `127.0.0.1:1080`, and `HTTP 200`.
-
-- [ ] 5.3 Establish the Linux TLS path for `pegasus.py`
-
-`pegasus.py` injects `truststore` to validate against the OS trust store, which on Windows holds the "ASUSTEK 2016 Service CA1" certificate. On Linux that certificate is absent unless imported. Either import it into `/usr/local/share/ca-certificates/` and run `update-ca-certificates`, or call `pegasus.connect(insecure=True)`. Record which was chosen, and why, in `agents/dm05-trainbot/README.md`.
+The certificate is issued by `DC=asus; DC=corpnet; CN=ASUSTEK 2016 Service CA1`, which is absent from the Linux trust store, so curl reports `self-signed certificate in certificate chain (19)`. With verification skipped the endpoint answers **HTTP 200 in 0.024 s**.
 
 ```bash
-cd /home/asus/Gits/IsaacLab-GR00T/agents/tools/common
-PEGASUS_PASSWORD='<password>' python -c "import pegasus; s = pegasus.connect(); print('login ok')"
+curl -sSk --socks5-hostname 127.0.0.1:1080 -o /dev/null -w 'HTTP %{http_code}\n' \
+     https://service-cpu-bdml.asus.com/pegasus/login      # expect HTTP 200
 ```
 
-- [ ] 5.4 Check the H100s are free and the box has room
+- [ ] 5.3 Import the ASUS CA, or record the decision to run insecure
+
+Preferred: export the issuer certificate and install it, so `pegasus.connect()` works without `insecure=True`.
 
 ```bash
-python h100.py                                   # GPU table + which device would be picked
-PEGASUS_PASSWORD='<password>' python pegasus.py run "df -h /data | tail -1"
+openssl s_client -connect service-cpu-bdml.asus.com:443 -showcerts \
+  -proxy 127.0.0.1:1080 </dev/null 2>/dev/null \
+  | openssl x509 -out /tmp/asustek-2016-service-ca1.crt
+sudo cp /tmp/asustek-2016-service-ca1.crt /usr/local/share/ca-certificates/
+sudo update-ca-certificates
 ```
-Record both. `h100.py` treats a card as idle only when utilisation **and** memory are both low — a card at 0% can still hold 70 GB.
 
-- [ ] 5.5 Record the outcome of this gate in this file before continuing
+If that is not done, every call must pass `insecure=True`, and `agents/dm05-trainbot/README.md` must say so and say why.
+
+- [ ] 5.4 Fix `pegasus.py` so its WebSocket honours the SOCKS proxy — **required, not cosmetic**
+
+`pegasus.connect()` (HTTP, via `requests`) works through `ALL_PROXY`. `pegasus.sh()` / `pegasus.run()` do not: `_open_ws()` at `agents/tools/common/pegasus.py:353-360` calls `websocket.create_connection` with no proxy arguments, so on Linux behind the tunnel every remote command fails with `WebSocketAddressException: [Errno -2] Name or service not known`. Nothing on Pegasus can be executed until this is fixed.
+
+Change `_open_ws` to read the same proxy the HTTP session uses:
+
+```python
+def _open_ws(s, kid, timeout):
+    """Open an authenticated WebSocket to a kernel's message channels.
+
+    websocket-client does not read ALL_PROXY the way requests does, so the SOCKS
+    endpoint is passed explicitly. Without this, every run()/sh() call fails with
+    "Name or service not known" whenever Pegasus is reached through the oa-proxy
+    tunnel — i.e. always, from Linux.
+    """
+    import os
+    from urllib.parse import urlparse
+    from websocket import create_connection
+
+    cookie = "; ".join(f"{c.name}={c.value}" for c in s.cookies)
+    sslopt = {"cert_reqs": ssl.CERT_NONE} if getattr(s, "_insecure", False) else None
+    kw = {}
+    proxy = os.environ.get("ALL_PROXY") or os.environ.get("all_proxy")
+    if proxy:
+        u = urlparse(proxy)
+        kw = {"http_proxy_host": u.hostname, "http_proxy_port": u.port,
+              "proxy_type": u.scheme}          # socks5h keeps DNS on the proxy side
+    return create_connection(BASE.replace("https://", "wss://") + f"/api/kernels/{kid}/channels",
+                             header=[f"Cookie: {cookie}", f"X-XSRFToken: {s.cookies.get('_xsrf')}"],
+                             timeout=timeout, sslopt=sslopt, **kw)
+```
+
+- [ ] 5.5 Record the client-side dependency set — no existing environment has it
+
+Surveyed on `asus-4090`: `rl100` has PySocks but no websocket-client; `starVLA` has websocket-client but no PySocks; every other conda env and the system Python have neither. `websocket-client` additionally needs **`python-socks`**, which is a different package from `PySocks` — without it the connection fails with `Python Socks is needed for SOCKS proxying but is not available`.
+
+Write `agents/dm05-trainbot/harness/requirements-pegasus.txt`:
+
+```text
+requests>=2.32
+PySocks>=1.7          # SOCKS support for requests
+websocket-client>=1.8 # Jupyter kernel channel transport
+python-socks>=2.4     # SOCKS support for websocket-client (NOT the same as PySocks)
+```
+
+- [ ] 5.6 Verify the whole path end to end
+
+```bash
+python -m venv .venv-pegasus && .venv-pegasus/bin/pip install -r \
+  agents/dm05-trainbot/harness/requirements-pegasus.txt
+cd agents/tools/common
+ALL_PROXY=socks5h://127.0.0.1:1080 ../../../.venv-pegasus/bin/python - <<'PY'
+import sys, pathlib; sys.path.insert(0, str(pathlib.Path.cwd()))
+import pegasus as pg
+s = pg.connect(insecure=True)
+pg.run(s, "hostname; nvidia-smi --query-gpu=index,utilization.gpu,memory.used --format=csv,noheader")
+PY
+```
+Expected: `pa-jp-v1` and two H100 rows. This is the gate for sections 7–9.
+
+- [ ] 5.7 Write the transport section of `agents/dm05-trainbot/README.md`
+
+It must state: the tunnel is `~/bin/oa-proxy`, which SSHes to `gallop-lab-server` and opens SOCKS5 on `127.0.0.1:1080`; the PAC file under `~/.config/oa-server-proxy/` is a routing rule served by `oa-pac.service` for Chrome, **not** the tunnel; `ALL_PROXY=socks5h://127.0.0.1:1080` must be set for `pegasus.py`; TLS needs either the imported CA or `insecure=True`; and `wifi_switch.py` is Windows-only — on Linux use `nmcli con up <SSID>`.
+
+It must also carry the reliability warning from 5.8.
+
+- [ ] 5.8 Record the jump host's failure mode, because it will happen again
+
+`gallop-lab-server` (`gallop-lab-dt-01`) was unreachable from 2026-08-31 15:13 to 2026-09-02 09:52 — about 43 hours. The journal boot list shows no boot in that window, and the tail of the previous boot gives the cause:
+
+```
+Aug 31 15:12:58..15:13:21  mt7925e 0000:07:00.0: driver own failed   (~20x over 23 s)
+Aug 31 15:13:21           mt7925e 0000:07:00.0: chip reset failed
+Aug 31 15:13:21           wlp7s0: Driver requested disconnection from AP
+Aug 31 15:13:21           BUG: unable to handle page fault for address: ffffd047807acff0
+Aug 31 15:13:21           #PF: supervisor write access in kernel mode
+```
+
+The MediaTek MT7925 driver hung, failed to reset the chip, and took the kernel down with a page fault. The host is dual-homed — `eno1` 172.21.18.66/23 (wired, the corpnet path to Pegasus) and `wlp7s0` 192.168.32.165/24 (Wi-Fi, `OMAP-Motion-5G`, the side we tunnel through) — so a Wi-Fi driver crash removes the only route we have. `172.21.18.66` is not reachable from `asus-4090`, so there is no wired bypass today.
+
+Consequences for this change, which the README must state:
+
+- **Every long transfer must be resumable.** The pour-water upload is ~6.7 GB over this link; `pegasus.py` already has `download_resumable` and a size-comparison-resumable `put`, and section 7.1 must use them rather than a plain copy.
+- **Training must not be babysat over an interactive session.** Launch detached on Pegasus and poll, so a tunnel death does not kill the run.
+- Link quality is marginal even when healthy: RTT to the gateway measured min 0.996 / avg 38.6 / max 122.5 ms with 37.4 ms jitter, against 0.27 / 0.41 / 0.58 ms for a wired host on the same segment.
+
+- [ ] 5.9 Optional mitigation worth doing once: disable Wi-Fi power save on the gateway
+
+`802-11-wireless.powersave` is `0 (default)`, which lets NetworkManager enable power saving. Disabling it is a known workaround for `mt7925e` stability.
+
+```bash
+ssh gallop-lab-server 'sudo nmcli con mod OMAP-Motion-5G 802-11-wireless.powersave 2 && sudo nmcli con up OMAP-Motion-5G'
+```
+
+A wired connection from `gallop-lab-server` to the 192.168.32.0/24 segment would remove the failure mode entirely and is the real fix if this recurs.
+
+- [ ] 5.10 Commit
+
+```bash
+git add agents/tools/common/pegasus.py agents/dm05-trainbot/harness/requirements-pegasus.txt \
+        agents/dm05-trainbot/README.md
+git commit -m "fix: make the Pegasus WebSocket transport work through a SOCKS proxy"
+```
 
 ## 6. Phase 0 — prove pour-water is not saturated — GATE
 
@@ -715,28 +824,43 @@ PY
 - Consumes: the converted dataset (section 3), the registered `openarm_o6_pourwater` entry, Pegasus access (section 5).
 - Produces: proof that OpenDM trains, computes norm stats and checkpoints on a 26-dim three-camera dataset it has never seen.
 
-- [ ] 7.1 Mirror the converted dataset and the OpenDM checkout to Pegasus
+- [ ] 7.1 Mirror the converted dataset and the OpenDM checkout to Pegasus — resumably
+
+Pegasus currently holds only `OpenArm_CanSorting_MultiTask_dataset_O6_0403` (1.7 G); pour-water is not there. This uploads ~6.7 GB of MP4 plus the converted JSONL across roughly 4000 files.
+
+`pegasus.py put` compares sizes and skips files already present, so re-running after a tunnel death resumes rather than restarting. Do not replace it with a plain copy — the RLDX-1 change measured 4005 files / 1.7 GB at an effective 2.8 MB/s because per-file overhead dominates, and this link's gateway has already taken the host down once mid-window.
 
 ```bash
+export ALL_PROXY=socks5h://127.0.0.1:1080
 cd /home/asus/Gits/IsaacLab-GR00T/agents/tools/common
-PEGASUS_PASSWORD='<password>' python pegasus.py put \
-  ../../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL VLA/tingying/datasets/pourwater_opendm_jsonl
-PEGASUS_PASSWORD='<password>' python pegasus.py put \
-  ../../../datasets/OpenArm_O6_PourWater_Sim_Dataset_0519/videos VLA/tingying/datasets/pourwater_videos
+../../../.venv-pegasus/bin/python pegasus.py put \
+  ../../../datasets/OpenArm_O6_PourWater_Sim_Dataset_0519/videos VLA/tingying/datasets/pourwater/videos
+../../../.venv-pegasus/bin/python pegasus.py put \
+  ../../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL VLA/tingying/datasets/pourwater/jsonl
 ```
-The JSONL references the MP4s by relative path, so both trees must land in the same relative arrangement they had locally.
+
+Budget 30-60 minutes: 6.64 MB/s was measured on a single 10 MB file, but ~4000 small files will land closer to the 2.8 MB/s the RLDX-1 transfer achieved. Re-run the same command until it reports nothing left to send, then verify the counts:
+
+```bash
+../../../.venv-pegasus/bin/python pegasus.py run \
+  "find /data/VLA/tingying/datasets/pourwater/jsonl -name '*.jsonl' | wc -l; \
+   cat /data/VLA/tingying/datasets/pourwater/jsonl/*.jsonl | wc -l"
+```
+Expected: 1000 and 989990.
+
+The JSONL references the MP4s by relative path, so both trees must keep the same relative arrangement they had locally.
 
 - [ ] 7.2 Download the DM0.5 base checkpoint on Pegasus
 
 ```bash
-PEGASUS_PASSWORD='<password>' python pegasus.py run \
+ALL_PROXY=socks5h://127.0.0.1:1080 ../../../.venv-pegasus/bin/python pegasus.py run \
   "cd /data/VLA/tingying/opendm && hf download Dexmal/DM05 --local-dir ./checkpoints/DM05"
 ```
 
 - [ ] 7.3 Run OpenDM's own smoke configuration — 10 steps, one GPU
 
 ```bash
-PEGASUS_PASSWORD='<password>' python pegasus.py run \
+ALL_PROXY=socks5h://127.0.0.1:1080 ../../../.venv-pegasus/bin/python pegasus.py run \
   "cd /data/VLA/tingying/opendm && script/dm05_launcher.sh \
      --exp playground/dm05_sft_demo.py \
      --nproc_per_node 1 \
@@ -752,7 +876,7 @@ PEGASUS_PASSWORD='<password>' python pegasus.py run \
 - [ ] 7.4 **Gate.** Verify three things, all of which must hold before section 8 spends real H100 time
 
 ```bash
-PEGASUS_PASSWORD='<password>' python pegasus.py run \
+ALL_PROXY=socks5h://127.0.0.1:1080 ../../../.venv-pegasus/bin/python pegasus.py run \
   "ls -la /data/VLA/tingying/opendm/user_checkpoints/pourwater_smoke && \
    python -c \"import json;d=json.load(open('/data/VLA/tingying/opendm/user_checkpoints/pourwater_smoke/norm_stats.json'));\
 k=list(d.get('norm_stats_by_robot',d));print('profiles:',k);print('action dim:',len(list(d['norm_stats_by_robot'].values())[0]['action']['mean']) if 'norm_stats_by_robot' in d else 'n/a')\""

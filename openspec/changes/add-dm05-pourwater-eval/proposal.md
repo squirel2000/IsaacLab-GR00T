@@ -61,4 +61,4 @@ None. `openspec/specs/` is empty on this branch, so both capabilities are new.
 - `agents/evalbot/harness/configs/pegasus/dm05_openarm_o6.json` — Pegasus path variant
 
 **Prerequisite outside this repo**
-- Pegasus is reachable only through `~/bin/oa-proxy`, whose jump host `gallop-lab-server` (192.168.32.165) was offline at the time of writing. Every Pegasus-dependent task in this change is blocked until that host returns.
+- Pegasus is reachable only through `~/bin/oa-proxy`. Access was verified on 2026-09-02: both H100s idle, 388 GB free on `/data`. Two client-side gaps must be closed first — the ASUS internal CA is absent from the Linux trust store, and `pegasus.py`'s WebSocket does not honour the SOCKS proxy, which makes every remote command fail. Both are covered in section 5 of `tasks.md`.
