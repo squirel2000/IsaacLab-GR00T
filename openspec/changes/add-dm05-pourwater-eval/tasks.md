@@ -854,7 +854,13 @@ class RandEventCfg(EventCfg):
     randomize_lights = EventTerm(
         func=mdp.randomize_lights,
         mode="reset",
-        params={},
+        params={
+            # Signature: randomize_lights(env, env_ids, intensity_range, color_range).
+            # The function's own default color_range has min == max ((0.75,)*3 both ends),
+            # so it varies nothing; a real range has to be given or this term is a no-op.
+            "intensity_range": (700.0, 4000.0),
+            "color_range": ((0.80, 0.80, 0.80), (1.00, 1.00, 1.00)),
+        },
     )
 
 
@@ -863,7 +869,7 @@ class PourWaterRandOpenArmEnvCfg(PourWaterOpenArmEnvCfg):
     events: RandEventCfg = RandEventCfg()
 ```
 
-Read `mdp/events.py:37` for `randomize_lights`'s actual signature and fill `params` accordingly — do not guess it.
+The signature was read from `mdp/events.py:37` and the parameters above match it. Widen `intensity_range` further if 6.3 shows the lighting change is too subtle to matter.
 
 - [ ] 6.2 Register the task next to the clean one
 
