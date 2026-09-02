@@ -58,7 +58,7 @@ bash agents/dm05-trainbot/harness/launch_lora.sh \
 ```
 
 Not yet implemented — added incrementally by
-`openspec/changes/add-dm05-pourwater-eval/tasks.md` sections 3 (converter) and 8 (LoRA
+`openspec/changes/add-dm05-pourwater-eval/tasks.md` sections 3 (converter) and 7 (LoRA
 pair). This README documents the runbook as it will operate once those land.
 
 ## Tuning method
@@ -94,7 +94,7 @@ Fully specified in `openspec/changes/add-dm05-pourwater-eval/`.
 harness/
   convert_lerobot_to_jsonl.py   # LeRobot v2 -> OpenDM JSONL (task 3)
   configs/openarm_o6_dataset.py # registers openarm_o6_pourwater + 26-dim state_desc (task 3)
-  launch_lora.sh                 # detached, resumable LoRA launch wrapper (task 8)
+  launch_lora.sh                 # detached, resumable LoRA launch wrapper (task 7.6)
 tests/                           # unittest, run via `python3 -m unittest discover` (task 3)
 var/                             # run state / logs (gitignored)
 ```
