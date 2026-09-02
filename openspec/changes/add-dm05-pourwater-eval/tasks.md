@@ -149,6 +149,7 @@ git commit -m "feat: add dm05-trainbot agent with charter and runbook"
 - Create: `agents/dm05-trainbot/harness/convert_lerobot_to_jsonl.py`
 - Create: `agents/dm05-trainbot/harness/configs/openarm_o6_dataset.py`
 - Test: `agents/dm05-trainbot/tests/test_convert_lerobot_to_jsonl.py`
+- Note: this repo has no pytest; tests are `unittest` run via `python3 -m unittest discover`
 
 **Interfaces:**
 - Consumes: `WS_OPENDM` from task 1.
@@ -156,102 +157,183 @@ git commit -m "feat: add dm05-trainbot agent with charter and runbook"
 
 - [ ] 3.1 Write the failing test for frame-count preservation and video referencing
 
+This repo has no pytest and no root test config; the one agent that declares a test command
+uses `python3 -m unittest discover` with explicit `sys.path` setup (`agents/vla-trainbot/`).
+Follow that, and build the fixture in the test rather than depending on a fixture framework.
+
 ```python
 # agents/dm05-trainbot/tests/test_convert_lerobot_to_jsonl.py
 import json
+import sys
+import tempfile
+import unittest
 from pathlib import Path
-from harness.convert_lerobot_to_jsonl import convert
 
-def test_convert_preserves_frames_and_references_video(tmp_path, tiny_lerobot_fixture):
-    dst = tmp_path / "out"
-    n = convert(tiny_lerobot_fixture, dst)
-    files = sorted(dst.glob("*.jsonl"))
-    assert len(files) == 2                      # the fixture has 2 episodes
-    lines = [l for f in files for l in f.read_text().splitlines() if l.strip()]
-    assert n == len(lines) == 30                # 15 frames each
-    frame = json.loads(lines[0])
-    assert set(frame) >= {"images_1", "images_2", "images_3", "state", "prompt"}
-    assert frame["images_1"]["type"] == "video"
-    assert "camera_head" in frame["images_1"]["url"]
-    assert "camera_wrist_L" in frame["images_2"]["url"]
-    assert "camera_wrist_R" in frame["images_3"]["url"]
-    assert frame["images_1"]["frame_idx"] == 0
-    assert len(frame["state"]) == 26
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from convert_lerobot_to_jsonl import convert
+
+EPISODES, FRAMES = 2, 15
+
+
+def build_fixture(root: Path) -> Path:
+    """A minimal LeRobot v2 tree: 2 episodes x 15 frames, 26-dim state/action."""
+    (root / "meta").mkdir(parents=True)
+    (root / "meta" / "tasks.jsonl").write_text(
+        json.dumps({"task_index": 0, "task": "pour the water into the mug"}) + "\n",
+        encoding="utf-8")
+    chunk = root / "data" / "chunk-000"
+    chunk.mkdir(parents=True)
+    for ep in range(EPISODES):
+        pq.write_table(
+            pa.table({
+                "observation.state": [[float(i)] * 26 for i in range(FRAMES)],
+                "action": [[float(i)] * 26 for i in range(FRAMES)],
+                "task_index": [0] * FRAMES,
+            }),
+            chunk / f"episode_{ep:06d}.parquet")
+    return root
+
+
+class ConvertTest(unittest.TestCase):
+    def test_preserves_frames_and_references_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = build_fixture(Path(tmp) / "src")
+            dst = Path(tmp) / "out"
+            written = convert(src, dst)
+
+            files = sorted(dst.glob("*.jsonl"))
+            self.assertEqual(len(files), EPISODES)
+            lines = [l for f in files for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
+            self.assertEqual(written, len(lines))
+            self.assertEqual(written, EPISODES * FRAMES)
+
+            frame = json.loads(lines[0])
+            self.assertLessEqual({"images_1", "images_2", "images_3", "state", "prompt"}, set(frame))
+            self.assertEqual(frame["images_1"]["type"], "video")
+            self.assertIn("head", frame["images_1"]["url"])
+            self.assertIn("wrist_L", frame["images_2"]["url"])
+            self.assertIn("wrist_R", frame["images_3"]["url"])
+            self.assertEqual(frame["images_1"]["frame_idx"], 0)
+            self.assertEqual(len(frame["state"]), 26)
+            self.assertEqual(frame["prompt"], "pour the water into the mug")
+
+    def test_frame_index_increments_within_an_episode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = build_fixture(Path(tmp) / "src")
+            dst = Path(tmp) / "out"
+            convert(src, dst)
+            lines = sorted(dst.glob("*.jsonl"))[0].read_text(encoding="utf-8").splitlines()
+            idx = [json.loads(l)["images_1"]["frame_idx"] for l in lines if l.strip()]
+            self.assertEqual(idx, list(range(FRAMES)))
+
+
+if __name__ == "__main__":
+    unittest.main()
 ```
 
 - [ ] 3.2 Run it to confirm it fails
 
 ```bash
-cd /home/asus/Gits/IsaacLab-GR00T/agents/dm05-trainbot
-python -m pytest tests/test_convert_lerobot_to_jsonl.py -v
+cd /home/asus/Gits/IsaacLab-GR00T
+python3 -m unittest discover -s agents/dm05-trainbot/tests -v
 ```
-Expected: FAIL with `ModuleNotFoundError: No module named 'harness.convert_lerobot_to_jsonl'`.
+Expected: FAIL with `ModuleNotFoundError: No module named 'convert_lerobot_to_jsonl'`.
 
 - [ ] 3.3 Implement the converter
+
+Use `pyarrow` directly rather than pandas: pandas is absent from the system Python (pyarrow is
+present), and parquet is pyarrow's own format, so the pandas round-trip buys nothing and costs
+an environment constraint.
 
 ```python
 # agents/dm05-trainbot/harness/convert_lerobot_to_jsonl.py
 """LeRobot v2 -> OpenDM JSONL, referencing the existing MP4s rather than
 decoding them. Extracting frames would multiply the 6.7 GB dataset by roughly
 the codec's inter-frame ratio for no gain: OpenDM accepts
-{"type": "video", "url": ..., "frame_idx": N} per image field."""
+{"type": "video", "url": ..., "frame_idx": N} per image field.
+
+pyarrow rather than pandas on purpose -- the system Python has pyarrow but not
+pandas, and parquet is pyarrow's native format.
+"""
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
-import pandas as pd
+import pyarrow.parquet as pq
 
-CAMERAS = ("camera_head", "camera_wrist_L", "camera_wrist_R")   # -> images_1..3, in prompt order
+# LeRobot video key -> OpenDM images_N, in the order of the service's image prompts
+# ("Head", "Left wrist", "Right wrist"). The order is load-bearing: OpenDM maps
+# images_1..3 positionally onto those prompts.
+CAMERAS = ("head", "wrist_L", "wrist_R")
 
 
-def _episode_prompt(meta_dir: Path, task_index: int) -> str:
+def _prompt_for(meta_dir: Path, task_index: int) -> str:
     for line in (meta_dir / "tasks.jsonl").read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         rec = json.loads(line)
         if rec["task_index"] == task_index:
             return rec["task"]
-    raise KeyError(f"task_index {task_index} not found in tasks.jsonl")
+    raise KeyError(f"task_index {task_index} not found in {meta_dir / 'tasks.jsonl'}")
 
 
-def convert(src: Path, dst: Path) -> int:
+def convert(src: Path | str, dst: Path | str) -> int:
     """Write one .jsonl per episode into dst. Returns the total frames written."""
     src, dst = Path(src), Path(dst)
     dst.mkdir(parents=True, exist_ok=True)
     written = 0
 
     for parquet in sorted(src.glob("data/*/episode_*.parquet")):
-        df = pd.read_parquet(parquet)
-        stem = parquet.stem                                  # episode_000000
-        chunk = parquet.parent.name                          # chunk-000
-        prompt = _episode_prompt(src / "meta", int(df["task_index"].iloc[0]))
+        table = pq.read_table(parquet)
+        cols = {name: table.column(name).to_pylist() for name in table.column_names}
+        n = table.num_rows
+        stem, chunk = parquet.stem, parquet.parent.name
+        prompt = _prompt_for(src / "meta", cols["task_index"][0])
 
         with (dst / f"{stem}.jsonl").open("w", encoding="utf-8") as out:
-            for i, row in enumerate(df.itertuples(index=False)):
+            for i in range(n):
                 frame = {
                     f"images_{k + 1}": {
                         "type": "video",
-                        "url": f"../videos/{chunk}/observation.images.{cam.split('_', 1)[1]}/{stem}.mp4",
+                        "url": f"../videos/{chunk}/observation.images.{cam}/{stem}.mp4",
                         "frame_idx": i,
                     }
                     for k, cam in enumerate(CAMERAS)
                 }
-                frame["state"] = [float(x) for x in row.__getattribute__("observation.state")]
-                frame["action"] = [float(x) for x in row.action]
+                frame["state"] = [float(x) for x in cols["observation.state"][i]]
+                frame["action"] = [float(x) for x in cols["action"][i]]
                 frame["prompt"] = prompt
                 out.write(json.dumps(frame, ensure_ascii=False) + "\n")
                 written += 1
 
     return written
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--src", type=Path, required=True)
+    ap.add_argument("--dst", type=Path, required=True)
+    args = ap.parse_args()
+    print(f"{convert(args.src, args.dst)} frames written to {args.dst}")
+
+
+if __name__ == "__main__":
+    main()
 ```
 
-- [ ] 3.4 Run the test to confirm it passes
+- [ ] 3.4 Run the tests to confirm they pass
 
 ```bash
-python -m pytest tests/test_convert_lerobot_to_jsonl.py -v
+python3 -m unittest discover -s agents/dm05-trainbot/tests -v
 ```
-Expected: PASS.
+Expected: both tests PASS.
 
 - [ ] 3.5 Register the dataset and its 26-dim descriptor for OpenDM
 
@@ -273,7 +355,12 @@ OPENARM_O6_STATE_DESC = [RobotStateDesc.JOINT] * 26      # left_arm 7, right_arm
 register_dataset(
     {
         "openarm_o6_pourwater": {
-            "jsonl_dir": "./data/openarm_o6_pourwater/",
+            # Paths are relative to the OpenDM repo root. Training overrides them with
+            # --data-config.jsonl-dir / --data-config.image-dir, because the data lives
+            # outside the repo on both machines (locally under datasets/, on Pegasus under
+            # /data/VLA/tingying/datasets/pourwater). These defaults exist so the entry is
+            # self-describing, not because anything is expected at them.
+            "jsonl_dir": "./data/openarm_o6_pourwater/jsonl/",
             "image_dir": "./data/openarm_o6_pourwater/",
             "image_keys": ["images_1", "images_2", "images_3"],
             "image_prompts": ["Head", "Left wrist", "Right wrist"],
@@ -286,13 +373,31 @@ register_dataset(
 - [ ] 3.6 Run the converter on the real dataset and verify the frame count
 
 ```bash
-python harness/convert_lerobot_to_jsonl.py \
-  --src ../../datasets/OpenArm_O6_PourWater_Sim_Dataset_0519 \
-  --dst ../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL
-find ../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL -name '*.jsonl' | wc -l   # expect 1000
-cat ../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL/*.jsonl | wc -l            # expect 989990
-du -sh ../../datasets/OpenArm_O6_PourWater_OpenDM_JSONL                         # expect < 1G
+cd /home/asus/Gits/IsaacLab-GR00T
+D=datasets/OpenArm_O6_PourWater_OpenDM_JSONL
+python3 agents/dm05-trainbot/harness/convert_lerobot_to_jsonl.py \
+  --src datasets/OpenArm_O6_PourWater_Sim_Dataset_0519 --dst "$D"
+find "$D" -name '*.jsonl' | wc -l    # expect 1000
+cat "$D"/*.jsonl | wc -l             # expect 989990
+du -sh "$D"                          # expect < 1G
 ```
+
+Also confirm the video URLs a frame carries actually resolve, since nothing else checks that
+the naming convention assumed by `CAMERAS` matches the dataset on disk:
+
+```bash
+python3 - <<'PY'
+import json, pathlib
+d = pathlib.Path("datasets/OpenArm_O6_PourWater_OpenDM_JSONL")
+src = pathlib.Path("datasets/OpenArm_O6_PourWater_Sim_Dataset_0519")
+frame = json.loads(sorted(d.glob("*.jsonl"))[0].read_text().splitlines()[0])
+for k in ("images_1", "images_2", "images_3"):
+    p = (d / frame[k]["url"]).resolve()
+    print(f"{k}: {'OK ' if p.is_file() else 'MISSING'} {p}")
+PY
+```
+Every line must read OK. If they read MISSING, the `../videos/...` prefix in `CAMERAS` does
+not match the dataset layout — fix the converter, not the check.
 
 - [ ] 3.7 Commit
 
@@ -309,7 +414,7 @@ git commit -m "feat: convert pour-water LeRobot data to OpenDM JSONL by video re
 - Create: `agents/evalbot/harness/configs/pegasus/dm05_openarm_o6.json`
 - Modify: `agents/evalbot/harness/utils/policy_client_factory.py` (add a `"dm05"` branch beside `"rldx"`)
 - Modify: `agents/evalbot/harness/run_eval.py:112-143` (`server_workdir_activate`, `server_cmd`)
-- Test: `agents/evalbot/tests/test_dm05_client_adapter.py`
+- Test: `agents/evalbot/tests/test_dm05_client_adapter.py` (new directory — `agents/evalbot/` has none yet)
 
 **Interfaces:**
 - Consumes: `WS_OPENDM` (task 1); the image-prompt order fixed in the Global Constraints.
@@ -317,64 +422,103 @@ git commit -m "feat: convert pour-water LeRobot data to OpenDM JSONL by video re
 
 - [ ] 4.1 Write the failing test for request shaping and response unpacking
 
+Same convention as task 3: `unittest`, explicit `sys.path` setup, no pytest. `agents/evalbot/`
+has no `tests/` directory yet and `harness/` has no `__init__.py`, so the adapter is imported
+by putting `harness/` on the path — matching `agents/vla-trainbot/tests/test_gpu_monitor.py`.
+
 ```python
 # agents/evalbot/tests/test_dm05_client_adapter.py
-import numpy as np
-from harness.utils.dm05_client_adapter import Dm05ClientAdapter
+import sys
+import unittest
+from pathlib import Path
 
-class _FakePost:
-    def __init__(self): self.body = None
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
+
+import numpy as np
+
+from utils.dm05_client_adapter import Dm05ClientAdapter
+
+
+class FakePost:
+    """Stands in for requests.post; records the body and returns a fixed chunk."""
+
+    def __init__(self, horizon: int = 2, dim: int = 26):
+        self.body = None
+        self._chunk = [[0.1 * (k + 1)] * dim for k in range(horizon)]
+
     def __call__(self, url, json, timeout):
         self.body = json
-        class R:
+        chunk = self._chunk
+
+        class Response:
             status_code = 200
+
             @staticmethod
             def json():
-                return {"actions": [[0.1] * 26, [0.2] * 26], "metadata": {"latency_ms": 12.3}}
-            @staticmethod
-            def raise_for_status(): pass
-        return R()
+                return {"actions": chunk, "metadata": {"latency_ms": 12.3}}
 
-def test_request_keys_are_contiguous_and_ordered(monkeypatch):
-    post = _FakePost()
-    a = Dm05ClientAdapter(host="h", port=1, _post=post)
-    obs = {
-        "video.camera": np.zeros((1, 4, 4, 3), np.uint8),
-        "video.camera_wrist_L": np.ones((1, 4, 4, 3), np.uint8),
-        "video.camera_wrist_R": np.full((1, 4, 4, 3), 2, np.uint8),
+            @staticmethod
+            def raise_for_status():
+                return None
+
+        return Response()
+
+
+def make_obs(cameras=("video.camera", "video.camera_wrist_L", "video.camera_wrist_R")):
+    obs = {c: np.zeros((1, 4, 4, 3), np.uint8) for c in cameras}
+    obs.update({
         "state.left_arm": np.zeros((1, 7)), "state.right_arm": np.zeros((1, 7)),
         "state.left_hand": np.zeros((1, 6)), "state.right_hand": np.zeros((1, 6)),
         "annotation.human.task_description": ["pour the water"],
-    }
-    out = a.get_action(obs)
-    assert list(post.body["observation"]["images"]) == ["1", "2", "3"]
-    assert len(post.body["observation"]["state"]) == 26
-    assert post.body["observation"]["prompt"] == "pour the water"
-    assert out["action.left_arm"].shape == (2, 7)
-    assert out["action.right_hand"].shape == (2, 6)
+    })
+    return obs
 
-def test_camera_count_mismatch_raises_on_first_observation():
-    # The adapter knows its image prompts at construction but only learns how many
-    # cameras the rollout supplies on the first call, so this is where it must fail.
-    a = Dm05ClientAdapter(host="h", port=1, image_prompts=["Head"], _post=_FakePost())
-    try:
-        a.get_action({"video.camera": np.zeros((1, 4, 4, 3), np.uint8),
-                      "video.camera_wrist_L": np.zeros((1, 4, 4, 3), np.uint8),
-                      "state.left_arm": np.zeros((1, 7)), "state.right_arm": np.zeros((1, 7)),
-                      "state.left_hand": np.zeros((1, 6)), "state.right_hand": np.zeros((1, 6))})
-    except ValueError as e:
-        assert "image prompt" in str(e).lower()
-    else:
-        raise AssertionError("expected a ValueError on camera/prompt count mismatch")
+
+class Dm05AdapterTest(unittest.TestCase):
+    def test_request_keys_are_contiguous_and_state_is_ordered(self):
+        post = FakePost()
+        adapter = Dm05ClientAdapter(host="h", port=1, _post=post)
+        adapter.get_action(make_obs())
+
+        observation = post.body["observation"]
+        self.assertEqual(list(observation["images"]), ["1", "2", "3"])
+        self.assertEqual(len(observation["state"]), 26)
+        self.assertEqual(observation["prompt"], "pour the water")
+
+    def test_action_chunk_splits_into_limb_keys(self):
+        adapter = Dm05ClientAdapter(host="h", port=1, _post=FakePost(horizon=2))
+        out = adapter.get_action(make_obs())
+
+        self.assertEqual(out["action.left_arm"].shape, (2, 7))
+        self.assertEqual(out["action.right_arm"].shape, (2, 7))
+        self.assertEqual(out["action.left_hand"].shape, (2, 6))
+        self.assertEqual(out["action.right_hand"].shape, (2, 6))
+
+    def test_camera_count_mismatch_raises_on_first_observation(self):
+        # The adapter knows its image prompts at construction but only learns how many
+        # cameras the rollout supplies on the first call, so this is where it must fail.
+        adapter = Dm05ClientAdapter(host="h", port=1, image_prompts=["Head"], _post=FakePost())
+        with self.assertRaises(ValueError) as ctx:
+            adapter.get_action(make_obs())
+        self.assertIn("image prompt", str(ctx.exception).lower())
+
+    def test_action_split_wider_than_the_response_raises(self):
+        adapter = Dm05ClientAdapter(host="h", port=1, _post=FakePost(dim=14))
+        with self.assertRaises(ValueError):
+            adapter.get_action(make_obs())
+
+
+if __name__ == "__main__":
+    unittest.main()
 ```
 
 - [ ] 4.2 Run it to confirm it fails
 
 ```bash
-cd /home/asus/Gits/IsaacLab-GR00T/agents/evalbot
-python -m pytest tests/test_dm05_client_adapter.py -v
+cd /home/asus/Gits/IsaacLab-GR00T
+python3 -m unittest discover -s agents/evalbot/tests -v
 ```
-Expected: FAIL with `ModuleNotFoundError: No module named 'harness.utils.dm05_client_adapter'`.
+Expected: FAIL with `ModuleNotFoundError: No module named 'utils.dm05_client_adapter'`.
 
 - [ ] 4.3 Implement the adapter
 
@@ -494,9 +638,10 @@ class Dm05ClientAdapter:
 - [ ] 4.4 Run the test to confirm it passes
 
 ```bash
-python -m pytest tests/test_dm05_client_adapter.py -v
+cd /home/asus/Gits/IsaacLab-GR00T
+python3 -m unittest discover -s agents/evalbot/tests -v
 ```
-Expected: PASS, both tests.
+Expected: all four tests PASS.
 
 - [ ] 4.5 Register the backend in the factory
 
@@ -593,8 +738,8 @@ through to that call.
 - [ ] 4.9 Verify the manifest carries the history setting
 
 ```bash
-python -m pytest tests/ -v -k manifest
-python - <<'PY'
+cd /home/asus/Gits/IsaacLab-GR00T
+python3 - <<'PY'
 from harness.utils.run_manifest import build_initial_manifest
 class A:
     save_dir="x"; policy="dm05"; gr00t_ver="N1.7"; host="h"; port=7891
@@ -609,9 +754,13 @@ PY
 - [ ] 4.10 Confirm the existing backends still dispatch
 
 ```bash
-python -m pytest tests/ -v -k "policy_client or adapter"
-```
-Expected: PASS, including the pre-existing gr00t / starvla / rldx cases.
+cd /home/asus/Gits/IsaacLab-GR00T
+python3 -m unittest discover -s agents/evalbot/tests -v
+python3 -c "
+import sys; sys.path.insert(0, 'agents/evalbot/harness')
+from utils.policy_client_factory import DEFAULT_POLICY_CONFIGS
+assert set(DEFAULT_POLICY_CONFIGS) >= {'gr00t','starvla','rldx','dm05'}, DEFAULT_POLICY_CONFIGS
+print('all four backends registered')"
 
 - [ ] 4.11 Commit
 
