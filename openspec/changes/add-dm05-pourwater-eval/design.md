@@ -1,0 +1,88 @@
+# Design
+
+## Context
+
+Dexmal released DM0.5 as OpenDM (Apache-2.0 code) with checkpoints on Hugging Face, but **no technical paper** — only a blog post, the repo, and its `docs/`. Every architectural claim below is sourced from the repo's own code or documentation, never from secondary reporting; where the blog and the model card disagree (parameter count: "4B VLM + 680M action expert" vs a "6B" model card), the disagreement is recorded rather than resolved.
+
+Three facts from reading `opendm/` shape this design:
+
+- `PadAction(32)` terminates the transform pipeline in all four training entry points (`dm05_libero.py`, `dm05_robotwin2.py`, `dm05_vla_arena.py`, `exp/dm05_exp.py`). The action space is internally fixed at 32 dims; `output_action_dim` masks it (`action_mask[..., :output_action_dim] = 1.0`). Our 26 dims fit without touching the architecture.
+- `RobotStateDesc` has exactly three tags — `JOINT`, `EEF`, `GRIPPER` — and all seven registered robots use a single 1-D `GRIPPER`. A 6-DoF LinkerHand can only be encoded as six `JOINT` dims: syntactically valid, semantically wrong, and outside the pretraining distribution.
+- Inference validates that `output_action_dim` equals the normalization-statistics dimension and errors otherwise. **There is therefore no zero-shot path**: the 14-dim base checkpoint cannot be pointed at a 26-dim robot without fine-tuning. Any "just try it and see" probe is infrastructure validation only.
+
+The evaluation target changed during design. Can-sorting was the obvious choice — it is where every GR00T baseline lives — until the existing eval logs were read: `n17_lr5e5_300k` is 100/100 with zero truncations. Pour-water replaces it, and confirming pour-water is *also* not saturated became Phase 0.
+
+## Goals / Non-Goals
+
+**Goals**
+
+- Answer one question: on our robot, our data, our task, does DM0.5 beat GR00T N1.7 — and if not, is the gap attributable to the dexterous-hand pretraining gap?
+- Make the answer trustworthy: symmetric tuning method, symmetric camera count, stated statistical power, and a metric that survives saturation.
+- Fail cheaply. Each phase ends at a gate that can kill the change before the next phase's cost is incurred.
+- Leave the integration reproducible in-repo, so the result is not a number in a chat log.
+
+**Non-Goals**
+
+- Reproducing any published DM0.5 benchmark figure. See the proposal's out-of-scope list.
+- Shipping DM0.5 in a product. This is a research comparison; productisation is a separate decision that depends on this outcome.
+- Beating DM0.5's reported numbers, or explaining them. We measure our task only.
+- Building the grouped MLP action projector. It is the documented fallback, not part of the measured configuration.
+
+## Decisions
+
+### 1. Pour-water, and only after proving it is not saturated
+
+Can-sorting is disqualified by measurement, not by preference: 100/100 with zero truncations gives the incumbent a Wilson interval of [96.3%, 100%], against which a challenger must fall below ~90% to register as different at n=100. Pour-water is contact-rich with a narrow tolerance and carries three cameras natively, so it is the best candidate we already own — but "best candidate" is a hypothesis. Phase 0 trains an N1.7 baseline on pour-water and measures it. **If that baseline exceeds 95%, the task is rejected and randomization is added before anything else proceeds.**
+
+### 2. Three cameras on both sides, which costs a new baseline
+
+Every existing N1.7 baseline is `pov_list: [head]`. DM0.5's base checkpoint expects three images and its context-abstraction layer is built to fuse multiple views over time. Running DM0.5 at three cameras against a one-camera N1.7 would confound camera count with model identity; running both at one camera would deliberately disable the thing DM0.5 is claimed to be good at. Both sides get three cameras, and the N1.7 baseline is retrained accordingly. The cost is one extra training run; the alternative is an uninterpretable result.
+
+### 3. Symmetric LoRA, with the existing full fine-tune as an upper bound
+
+The RLDX-1 change hit this exact problem and its correction is adopted verbatim: the existing N1.7 baselines are all full fine-tunes, so a DM0.5 LoRA compared against them would measure the tuning method as much as the model. The measured pair is **DM0.5 LoRA vs N1.7 LoRA**, same data, same camera set, same step budget. The existing full fine-tune is reported alongside as an upper-bound reference, never as the comparison arm.
+
+### 4. Two metrics, because one of them is saturation-proof
+
+Final success rate is reported, but **training steps to reach 90% success** is the primary signal. It measures what the change actually asks — how much the pretraining is worth on this embodiment — and it keeps working even if both models converge to the same ceiling, which is precisely the failure mode that killed can-sorting. Both are computed from the episode logs, never from video filenames (the RLDX-1 change established that rule after getting it wrong).
+
+### 5. 200 episodes per arm, stated with its power
+
+At n=100 the harness resolves only 15–20 pp differences (α=.05, power=.80): baseline 90% needs ≥15.0 pp, 80% needs 17.9 pp, 70% needs 19.3 pp. Detecting 10 pp requires 199 per arm, 5 pp requires 435, 2 pp requires 769. This change fixes 200 and states plainly that differences under 10 pp are **not resolvable** by it. The default `target: 100` in `eval_config.yaml` stays as-is for other work and is overridden in this change's config.
+
+### 6. DM0.5 is served through an HTTP adapter, not a new harness
+
+GR00T and RLDX-1 speak ZeroMQ; DM0.5 serves `POST /v1/infer` with base64 images keyed by contiguous 1-based strings mapping in order to `--inference-config.image-prompts`. `policy_client_factory.py` already isolates transport behind `get_action(obs)` and its own error message directs new backends there. The adapter converts the rollout loop's camera dict into `{"1": ..., "2": ..., "3": ...}` in the order `Head`, `Left wrist`, `Right wrist`, and unpacks `{"actions": [[...]], "metadata": {"latency_ms": ...}}` back into the flat action dict the loop expects.
+
+### 7. History is enabled at serve time, because it is the thing being tested
+
+`observation.history_images` is only accepted when the service was started with `--data-config.is-history`; the Default backend allows up to 32 frames with `--inference-config.max-history-images 32` plus `--trainer-config.model-max-length 2048` (Fast backend caps at 5). DM0.5's headline claim is 60-second context. Serving it without history would test a model we are not interested in. History is on, its frame count is recorded in the run manifest, and the N1.7 arm is noted as having no equivalent facility — that asymmetry is a property of the models, not of the protocol.
+
+### 8. Dataset conversion references video, it does not extract frames
+
+OpenDM accepts `{"type": "video", "url": "...", "frame_idx": N}` per image field. The pour-water dataset is 1000 episodes / 989,990 frames / 6.7 GB with three MP4 streams per episode; extracting frames to JPEG would multiply that by roughly the codec's inter-frame ratio — the same 4× that separates RoboDojo's 120 GB LeRobot package from its 523 GB per-frame HDF5. Conversion emits JSONL that points at the existing MP4s.
+
+### 9. Checkpoints live under `artifacts/checkpoints/dm05/`
+
+Not under `artifacts/checkpoints/gr00t/`. The RLDX-1 change needed this separation for a licence reason that does **not** apply here — OpenDM's code is Apache-2.0 — but the path convention still earns its place: it keeps a third-party model's derivatives identifiable, and the licence status of the *weights* (as distinct from the code) is a Phase-1 verification task rather than an assumption.
+
+## Risks / Trade-offs
+
+- **The dexterous-hand gap may dominate.** Dexora measured a gripper-pretrained π0 at 26.7% against GR00T N1's 51.7% under identical fine-tuning. If DM0.5 inherits that, Phase 2's gate fires and the change stops. Mitigated by staging: the gate costs 4–6 days, not the full pipeline. The extrapolation is weak in our favour — Dexora used 12-DoF hands and in-hand manipulation (twisting caps, using pens), while pour-water is grasp-transport-place, closer to gripper usage.
+- **Pour-water may also be saturated.** Phase 0 exists to find out before anything is built on it. If it is, the fallback is randomization (object pose, lighting, distractors), following RoboTwin 2.0's clean/randomized split.
+- **Pegasus is unreachable.** `~/bin/oa-proxy` tunnels through `gallop-lab-server`, which was offline during design; ARP resolution failed and a full subnet scan plus host-key comparison confirmed it had not merely moved by DHCP. Every training task is blocked until it returns. The conversion, adapter and config tasks are deliberately ordered first so they can proceed meanwhile.
+- **The Pegasus toolchain assumes Windows.** `pegasus.py` validates TLS via `truststore` against the Windows certificate store; `wifi_switch.py` is netsh/PowerShell-only. From `asus-4090` the TLS path needs either the ASUS CA imported into the Linux trust store or an explicit `--insecure`, and the network switch is `nmcli`, not netsh. Recorded as a task, not discovered mid-run.
+- **Renderer mismatch between hosts.** The RLDX-1 spike found that Pegasus's H100 cannot denoise ray-traced output (`DLSS-RR is not supported ... NVIDIA H100 PCIe`), so frames rendered there differ from the 4090's. If training data was generated on the 4090, evaluating on Pegasus introduces a visual domain shift that would confound the comparison. Evaluation therefore runs on the 4090; only training runs on Pegasus.
+- **24 GB may not fit three cameras plus a 6B policy server.** The RLDX-1 spike measured IsaacSim alone at 8.2 GB with three cameras at 480×640, leaving ~15.8 GB for the policy server on the 4090 — RLDX-1 needed ~15 GB, giving under 1 GB of headroom. DM0.5 at ~6B bf16 is roughly 12 GB of weights before activations. Peak VRAM is measured per component in Phase 1 before the comparison is committed to the 4090.
+
+## Migration Plan
+
+Nothing to migrate; both capabilities are new and no existing behaviour changes. The one shared file touched is `policy_client_factory.py`, which gains a branch — existing `gr00t` / `starvla` / `rldx` dispatch is unaffected, and its unit coverage is extended rather than modified.
+
+Rollback is deleting `agents/dm05-trainbot/`, the `dm05` branch in the factory and `run_eval.py`, the two config JSONs, and the `opendm` entries in `workspace.yaml` / `paths.env`.
+
+## Open Questions
+
+- **What licence governs the DM0.5 weights?** The OpenDM *code* is Apache-2.0. The model card was read and states 6B parameters and bf16 but no licence for the weights. Phase 1 verifies this before any derivative is trained; if it turns out non-commercial, the RLDX-1 licence-boundary conventions apply unchanged.
+- **Is `control_mode` required for a 26-dim SFT checkpoint?** OpenDM says `control_mode` and `speed` must be supplied explicitly for the `Dexmal/DM05` base checkpoint, and for SFT checkpoints "only when the training data included them". Our converted data will not include them; the adapter sends `speed` at the documented default and omits `control_mode`, and Phase 1's smoke test confirms the service accepts that.
+- **How many history frames help?** The API allows 5 by default and 32 with the Default backend. More frames cost context length and latency. Phase 3 records the configured count; tuning it is follow-up work, not part of the measured comparison.

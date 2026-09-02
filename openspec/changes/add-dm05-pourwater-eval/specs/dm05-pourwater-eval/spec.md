@@ -1,0 +1,87 @@
+# dm05-pourwater-eval
+
+## ADDED Requirements
+
+### Requirement: The evaluation task is proven unsaturated before it is used
+
+A comparison run on a task the incumbent already solves perfectly cannot produce a usable result. `Isaac-Can-Sorting-OpenArm-DexHand-v0` is such a task: GR00T N1.7 scores 100/100 with zero truncations, giving a Wilson interval of [96.3%, 100%] against which a challenger must fall below roughly 90% to register as different at n=100. The replacement task SHALL be measured before any DM0.5 work depends on it.
+
+#### Scenario: The baseline establishes headroom
+
+- **WHEN** a GR00T N1.7 baseline is trained on the pour-water dataset and evaluated
+- **THEN** its success rate is reported with a 95% Wilson interval
+- **AND** if that success rate exceeds 95%, the task is rejected and randomization is added before the change proceeds
+- **AND** the decision is recorded in `tasks.md` with the measured numbers
+
+### Requirement: The comparison is symmetric in tuning method and camera count
+
+A difference in outcome must be attributable to the model. Two asymmetries are known to exist and SHALL be eliminated: the existing GR00T N1.7 baselines are full fine-tunes, and they are all single-camera (`pov_list: [head]`) while DM0.5's base checkpoint expects three images.
+
+#### Scenario: Both arms are LoRA on identical data
+
+- **WHEN** the two comparison checkpoints are produced
+- **THEN** both are LoRA fine-tunes of their respective base models
+- **AND** both use the same pour-water dataset, the same camera set, and the same step budget
+- **AND** an existing full fine-tune may be reported alongside as an upper-bound reference, but never as the comparison arm
+
+#### Scenario: Both arms see three cameras
+
+- **WHEN** either arm is trained or evaluated
+- **THEN** `pov_list` is `[head, wrist_L, wrist_R]` for both
+- **AND** the GR00T N1.7 baseline used for comparison is one retrained at three cameras, not an existing head-only checkpoint
+
+### Requirement: The measurement states the difference it can resolve
+
+Reporting a success-rate gap without its resolving power invites over-reading. The evaluation SHALL fix its episode count in advance and SHALL state the smallest difference that count can detect.
+
+#### Scenario: Episode count and power are recorded together
+
+- **WHEN** the comparison is run
+- **THEN** each arm is evaluated for at least 200 episodes
+- **AND** the report states that at 200 episodes per arm (α=.05, power=.80) differences below approximately 10 percentage points are not resolvable
+- **AND** every reported success rate carries a 95% Wilson interval
+
+#### Scenario: Success rate comes from episode logs
+
+- **WHEN** a success rate is computed
+- **THEN** it is derived from the harness's episode records
+- **AND** it is never inferred from saved video filenames
+
+### Requirement: Data efficiency is reported alongside final success rate
+
+Both arms may converge to the same ceiling, which is the failure mode that disqualified can-sorting. The evaluation SHALL report a second metric that measures pretraining benefit directly and remains informative under saturation.
+
+#### Scenario: Steps-to-threshold is reported for both arms
+
+- **WHEN** the comparison concludes
+- **THEN** the training steps each arm needed to first reach 90% success are reported
+- **AND** if an arm never reaches 90%, that is recorded as such rather than omitted
+- **AND** both this metric and the final success rate appear in the same table
+
+### Requirement: The change proceeds through gates that can stop it
+
+The dexterous-hand pretraining gap may dominate the result. Under identical fine-tuning conditions Dexora measured a gripper-pretrained π0 at 26.7% against GR00T N1's 51.7% on dexterous tasks. The work SHALL be staged so that this is discovered before the full cost is spent.
+
+#### Scenario: Each phase ends in a recorded decision
+
+- **WHEN** a phase completes
+- **THEN** its gate criterion is evaluated and the outcome is written into `tasks.md`
+- **AND** a failed gate stops the change rather than proceeding to the next phase
+- **AND** the gates are: pour-water shows headroom; the OpenDM pipeline trains and checkpoints on our data; the small LoRA's loss curve and rollouts are not obviously degenerate
+
+#### Scenario: A failed dexterity gate names its next move
+
+- **WHEN** the small-LoRA gate fails
+- **THEN** the recorded outcome names the grouped MLP action projector (factorised by left arm / right arm / left hand / right hand) as the next thing to try
+- **AND** it states that adding more demonstrations is not an evidence-backed remedy, because the published data-scaling ablation was measured on a dexterous-native model rather than on a transferred gripper model
+
+### Requirement: Peak VRAM is measured per component
+
+Whether this evaluation can run on the 24 GB RTX 4090 is a question the change should answer rather than assume. The RLDX-1 spike measured IsaacSim alone at 8.2 GB with three cameras at 480×640.
+
+#### Scenario: Simulator and policy server are measured separately
+
+- **WHEN** the first end-to-end rollout is performed
+- **THEN** peak GPU memory is recorded separately for the IsaacSim client and the DM0.5 policy server
+- **AND** the total is compared against 24 GB and the headroom is stated
+- **AND** if it does not fit, evaluation moves to Pegasus and the renderer domain-shift risk is re-checked first
