@@ -14,5 +14,8 @@
   "history_frames": 5,
   "timeout_s": 60.0,
   "action_split": [["left_arm", 7], ["right_arm", 7], ["left_hand", 6], ["right_hand", 6]],
-  "server_ready_string": "Running on http://"
+  "server_ready_string": "Running on http://",
+  "_notes": {
+    "robot_type": "Do NOT set a 'robot_type' key here. dm05_exp.py's _resolve_state_desc() raises for any value not in OpenDM's RobotType enum, and 'openarm_linkerhand_o6' is not a member of it. Leave this key absent; dataset_name above is how the server resolves our state_desc instead."
+  }
 }
