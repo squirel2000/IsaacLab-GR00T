@@ -2,6 +2,9 @@
 .vscode/
 .claude/
 
+# Local venv for verifying the Pegasus transport (agents/dm05-trainbot) — never committed.
+.venv-pegasus/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.pyc

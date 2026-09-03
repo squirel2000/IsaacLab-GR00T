@@ -46,6 +46,81 @@ HTTP/WebSocket — **never SSH**:
   driver kernel-panicked the host for 43 hours on 2026-08-31. Measured transfer speed is
   6.64 MB/s single-file. Every transfer must be resumable and every training run detached.
 
+## Pegasus transport, verified end-to-end
+
+Pegasus is never reached over SSH. All access goes through Jupyter's own HTTP/WebSocket
+API, wrapped by `agents/tools/common/pegasus.py` (`connect()` opens the kernel, `run()`
+executes on it). SSH is used for exactly one thing: `~/bin/oa-proxy` tunnels to
+`gallop-lab-server` and opens a SOCKS5 listener on `127.0.0.1:1080` — that listener, not
+an SSH session to Pegasus itself, is the transport `pegasus.py` rides on. The PAC file
+under `~/.config/oa-server-proxy/` is a separate thing: it's a routing rule served by
+`oa-pac.service` for Chrome's own proxying, and by itself does nothing to make Pegasus
+reachable from this codebase — only `oa-proxy` being up does that.
+
+Before calling into `pegasus.py`, export:
+
+```bash
+export ALL_PROXY=socks5h://127.0.0.1:1080
+```
+
+For TLS, prefer pointing `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` at a bundle that
+includes `agents/tools/common/asus-corpnet-ca.pem` — this gets verified TLS with no root
+access needed:
+
+```bash
+cat /etc/ssl/certs/ca-certificates.crt agents/tools/common/asus-corpnet-ca.pem \
+    > ~/.config/oa-server-proxy/ca-bundle-with-asus.pem
+export REQUESTS_CA_BUNDLE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
+export SSL_CERT_FILE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
+```
+
+`insecure=True` remains available as a fallback if no CA bundle is set up, but it's no
+longer the default path.
+
+On Linux, network switching does **not** go through `agents/tools/common/wifi_switch.py`
+— that script shells out to `netsh`/PowerShell and is Windows-only. Use
+`nmcli con up <SSID>` instead.
+
+Verified against the live box (venv built from `harness/requirements-pegasus.txt`):
+
+```
+$ ALL_PROXY=socks5h://127.0.0.1:1080 REQUESTS_CA_BUNDLE=... SSL_CERT_FILE=... python - <<'PY'
+import pegasus as pg
+s = pg.connect(); assert s._insecure is False
+pg.run(s, "hostname; nvidia-smi --query-gpu=index,utilization.gpu,memory.used --format=csv,noheader")
+PY
+pa-jp-v1
+0, 25 %, 8398 MiB
+1, 52 %, 8397 MiB
+```
+
+### Jump host reliability and what it means for later tasks
+
+`gallop-lab-server` (`gallop-lab-dt-01`) — the box `oa-proxy` SSHes through — was
+unreachable for about 43 hours, from 2026-08-31 15:13 to 2026-09-02 09:52. Per its
+journal, the `mt7925e` Wi-Fi driver hung (`driver own failed`, repeated roughly 20 times
+over 23 seconds), then a `chip reset failed`, and the host went down with a kernel page
+fault. The host is dual-homed — wired `eno1` (172.21.18.66/23, the corpnet path to
+Pegasus) and Wi-Fi `wlp7s0` (192.168.32.165/24, on `OMAP-Motion-5G`, the side this
+workspace's tunnel actually uses) — so a Wi-Fi driver crash took down the only route this
+workspace has. The wired side isn't reachable from `asus-4090`, so there's no bypass
+today. Disabling Wi-Fi power-save on `gallop-lab-server` would help but needs an
+interactive `sudo` password on that remote machine, which nothing here can supply — it
+remains a manual follow-up.
+
+That single point of failure has three consequences for every later task in this change:
+
+1. **Every long transfer must be resumable.** `pegasus.py` provides `download_resumable`
+   and a size-comparison-resumable `put` for exactly this reason. A plain copy that
+   restarts from zero on a dropped connection must not replace them.
+2. **Training runs must be launched detached and polled**, never babysat over an
+   interactive session — the tunnel can and has died mid-session, and an interactive
+   session dies with it.
+3. **Link quality is marginal even while the jump host is healthy.** Measured RTT to the
+   gateway over this path was min 0.996 / avg 38.6 / max 122.5 ms with 37.4 ms jitter,
+   versus 0.27 / 0.41 / 0.58 ms for a wired host on the same network segment. Design
+   around latency and jitter, not just outright downtime.
+
 ## Launch
 
 ```bash

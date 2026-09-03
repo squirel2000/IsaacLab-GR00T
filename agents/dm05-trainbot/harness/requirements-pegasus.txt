@@ -1,0 +1,4 @@
+requests>=2.32
+PySocks>=1.7          # SOCKS support for requests
+websocket-client>=1.8 # Jupyter kernel channel transport
+python-socks>=2.4     # SOCKS support for websocket-client (NOT the same as PySocks)
