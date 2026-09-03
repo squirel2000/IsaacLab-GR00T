@@ -61,6 +61,26 @@ Not yet implemented — added incrementally by
 `openspec/changes/add-dm05-pourwater-eval/tasks.md` sections 3 (converter) and 7 (LoRA
 pair). This README documents the runbook as it will operate once those land.
 
+### `--data-config.image-dir` must point at the original dataset, not the JSONL tree
+
+The converter writes each episode's JSONL referencing its video by a `../videos/...`
+relative URL (e.g. `../videos/chunk-000/observation.images.head/episode_000000.mp4`).
+OpenDM's `LoadImages` transform resolves that with
+`os.path.join(image_dir, url.lstrip("./"))` — `lstrip("./")` strips the leading `../`
+down to `videos/...`, so `image_dir` must be a directory that itself contains a
+`videos/` subdirectory in that layout. That is the **original LeRobot dataset root**,
+not the JSONL output directory the converter writes to (which is a *sibling* tree with
+no `videos/` folder of its own — `datasets/OpenArm_O6_PourWater_OpenDM_JSONL/` sits
+next to `datasets/OpenArm_O6_PourWater_Sim_Dataset_0519/`, not inside it).
+
+```bash
+--data-config.jsonl-dir datasets/OpenArm_O6_PourWater_OpenDM_JSONL \
+--data-config.image-dir datasets/OpenArm_O6_PourWater_Sim_Dataset_0519
+```
+
+Getting `image-dir` wrong doesn't raise at startup — every image load fails at the
+first training/inference batch instead.
+
 ## Tuning method
 
 LoRA on both arms, same data, same camera set, same step budget as the GR00T N1.7
