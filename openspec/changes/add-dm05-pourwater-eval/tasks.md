@@ -1307,7 +1307,7 @@ If the gate fails, record that the next move is a **grouped MLP action projector
   - tag: dm05_pourwater_lora_3cam
     config: dm05_openarm_o6.json
     policy: dm05
-    checkpoint: artifacts/checkpoints/dm05/pourwater_lora_3cam/final
+    checkpoint: artifacts/checkpoints/dm05/pourwater_lora_3cam
     save_id: dm05_pourwater_lora_3cam
     target: 200
     pov_list: [head, wrist_L, wrist_R]
