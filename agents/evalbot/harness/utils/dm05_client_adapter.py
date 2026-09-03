@@ -61,11 +61,14 @@ class Dm05ClientAdapter:
         self._history_frames = int(history_frames)
         self._timeout = timeout_s
         self._history: list[str] = []
-        # Server-reported model-side latency for the most recent get_action() call, in ms.
-        # None before the first call and whenever the response carries no metadata.latency_ms
-        # (e.g. an older server build). The harness's own wall-clock get_action_time already
-        # covers HTTP + serialization; this is the model-only figure, read back via getattr()
-        # so gr00t/starvla/rldx clients (which have no such attribute) are unaffected.
+        # Server-reported latency for the most recent get_action() call, in ms. None
+        # before the first call and whenever the response carries no metadata.latency_ms
+        # (e.g. an older server build). This is dm05_exp.py's own server-side timer,
+        # which starts before _prepare_input (base64 decode, image conversion, resize)
+        # and stops after prediction -- so it covers preprocessing, inference and
+        # denormalisation, but not HTTP transport or wire time (those are only in the
+        # harness's own wall-clock get_action_time). Read back via getattr() so
+        # gr00t/starvla/rldx clients (which have no such attribute) are unaffected.
         self.last_latency_ms: float | None = None
         if _post is not None:
             self._post = _post

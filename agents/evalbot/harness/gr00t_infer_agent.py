@@ -262,10 +262,13 @@ def main():
     MAX_EPS_NUM = args_cli.max_eps_num
     infer_time_per_epi = []
     all_inference_times = []
-    # DM0.5's own reported model-side latency (metadata.latency_ms), when the policy
-    # client exposes it via last_latency_ms. Wall-clock get_action_time above already
-    # covers HTTP + serialization; this is the model-only figure. Empty for every other
-    # backend (gr00t/starvla/rldx have no such attribute), so nothing else changes.
+    # DM0.5's own reported server-side latency (metadata.latency_ms), when the policy
+    # client exposes it via last_latency_ms. This is dm05_exp.py's server-side timer:
+    # it starts before request preprocessing (base64 decode, image conversion, resize)
+    # and stops after prediction, so it covers that plus inference and denormalisation
+    # -- but not HTTP transport or wire time (only the wall-clock get_action_time above
+    # covers those). Empty for every other backend (gr00t/starvla/rldx have no such
+    # attribute), so nothing else changes.
     server_latency_per_epi = []
 
     filter = LowPassFilter(alpha=0.3)
