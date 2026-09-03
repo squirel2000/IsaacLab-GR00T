@@ -1305,15 +1305,38 @@ If the gate fails, record that the next move is a **grouped MLP action projector
 
 - [ ] 9.1 Add the DM0.5 run to the eval plan at 200 episodes and three cameras
 
+`target` and `pov_list` are read only from the config's top-level `defaults:` block
+(`run_eval.py`'s `main()`/`client_cmd()`) — `load_run()` never reads them off a run
+entry, so putting them there (as an earlier draft of this task did) is silently
+ignored: the run would execute at whatever `defaults.target` and `defaults.pov_list`
+already are (100 episodes, `[head]` in the shared `eval_config.yaml`), not the 200
+episodes / three cameras this section's whole comparison depends on. The run entry
+itself carries none of these two keys:
+
 ```yaml
   - tag: dm05_pourwater_lora_3cam
     config: dm05_openarm_o6.json
     policy: dm05
     checkpoint: artifacts/checkpoints/dm05/pourwater_lora_3cam
     save_id: dm05_pourwater_lora_3cam
-    target: 200
-    pov_list: [head, wrist_L, wrist_R]
 ```
+
+`target: 200` can be supplied on the CLI instead (`--target 200`, as 9.2 already
+does), but `pov_list` has no CLI override, so it must be set at `defaults:` level in
+whichever eval config file this run is added to:
+
+```yaml
+defaults:
+  target: 200
+  pov_list: [head, wrist_L, wrist_R]
+```
+
+Setting `defaults.pov_list` in the shared `eval_config.yaml` changes every run
+evaluated in the same invocation, not just this one — if `eval_config.yaml`'s
+existing can-sorting runs need to stay at `pov_list: [head]`, run this comparison
+from its own eval config instead (mirroring the pattern
+`configs/pegasus/eval_config_phase1_comparison.yaml` already uses for exactly this
+reason).
 
 - [ ] 9.2 Run both arms on the 4090
 
