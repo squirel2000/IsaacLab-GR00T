@@ -233,6 +233,19 @@ def kill_server(proc) -> None:
         pass
 
 
+def resolve_ready_string(cfg: dict, defaults: dict) -> str:
+    """Per-run server_ready_string, falling back to the global default.
+
+    A single global default can't work once the schedule mixes transports: GR00T's ZMQ
+    PolicyServer (shared by starvla/rldx) prints "Server is ready and listening", but
+    DM0.5's Flask/Werkzeug server never does -- it prints "* Running on http://...".
+    Backend configs that need a different string (dm05) set their own "server_ready_string"
+    key; configs that don't set it (gr00t/starvla/rldx) are unaffected and keep using
+    defaults["server_ready_string"].
+    """
+    return cfg.get("server_ready_string", defaults["server_ready_string"])
+
+
 def wait_ready(server_log: Path, proc, ready: str, timeout: int) -> int:
     waited = 0
     while waited < timeout:
@@ -275,9 +288,10 @@ def run_batch(r: dict, d: dict, env: dict, isaaclab: Path, isaaclab_act: str, lo
                                 stderr=subprocess.STDOUT, env=env, start_new_session=True)
 
     log(f"=== {tag}: launching server ({r['cfg'].get('embodiment_tag', '?')}) on :{r['cfg']['port']} — ckpt {r['ckpt'].name} ===")
+    ready_string = resolve_ready_string(r["cfg"], d)
     proc = launch_server()
     try:
-        if wait_ready(server_log, proc, d["server_ready_string"], d["server_ready_timeout_s"]) != 0:
+        if wait_ready(server_log, proc, ready_string, d["server_ready_timeout_s"]) != 0:
             log(f"=== {tag}: SERVER NOT READY{server_error_hint(server_log)} -- skipping ===")
             return
         log(f"=== {tag}: server ready (pid {proc.pid}) ===")
@@ -290,7 +304,7 @@ def run_batch(r: dict, d: dict, env: dict, isaaclab: Path, isaaclab_act: str, lo
             if proc.poll() is not None:
                 log(f"=== {tag}: server died; restarting ===")
                 proc = launch_server()
-                if wait_ready(server_log, proc, d["server_ready_string"], d["server_ready_timeout_s"]) != 0:
+                if wait_ready(server_log, proc, ready_string, d["server_ready_timeout_s"]) != 0:
                     log(f"=== {tag}: server restart failed -- abort ===")
                     break
             clog = logdir / f"{tag}_client_attempt{attempt}.log"

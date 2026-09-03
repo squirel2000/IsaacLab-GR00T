@@ -13,5 +13,6 @@
   "image_prompts": ["Head", "Left wrist", "Right wrist"],
   "history_frames": 5,
   "timeout_s": 60.0,
-  "action_split": [["left_arm", 7], ["right_arm", 7], ["left_hand", 6], ["right_hand", 6]]
+  "action_split": [["left_arm", 7], ["right_arm", 7], ["left_hand", 6], ["right_hand", 6]],
+  "server_ready_string": "Running on http://"
 }

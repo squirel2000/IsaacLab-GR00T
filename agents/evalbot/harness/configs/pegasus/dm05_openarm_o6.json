@@ -14,6 +14,7 @@
   "history_frames": 5,
   "timeout_s": 60.0,
   "action_split": [["left_arm", 7], ["right_arm", 7], ["left_hand", 6], ["right_hand", 6]],
+  "server_ready_string": "Running on http://",
   "_notes": {
     "why_absolute_paths": "Unlike Isaac-GR00T_n1d7 (nested under IsaacLab-GR00T/ on Pegasus, so a relative server_repo just drops the engines/vla/ prefix), opendm on Pegasus is a SIBLING checkout at /data/VLA/tingying/opendm, one level up from IsaacLab-GR00T/ — same situation as RLDX-1. A ROOT-relative 'opendm_repo' would resolve to <root>/opendm, which doesn't exist, so this uses an absolute path like the RLDX-1 pegasus config does, per PEGASUS.md 'Path layout: Pegasus is flat, this repo is not'.",
     "model_path": "OpenDM writes its own checkpoints under <opendm_repo>/user_checkpoints/<run>/ (see openspec/changes/add-dm05-pourwater-eval/tasks.md task 7.3-7.4, which lands the pour-water LoRA smoke checkpoint at /data/VLA/tingying/opendm/user_checkpoints/pourwater_smoke). This mirrors that convention for the full run under the same 'pourwater_lora_3cam' tag used by the local artifacts/checkpoints/dm05/ config, rather than artifacts/checkpoints/dm05/... which is this repo's own local mirroring path, not where OpenDM training on Pegasus actually writes. Whichever agent runs the real Pegasus LoRA training (task 7/8) should confirm/adjust this path against the actual --trainer-config.output-dir used.",

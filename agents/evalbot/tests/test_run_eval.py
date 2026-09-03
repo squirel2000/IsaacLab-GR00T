@@ -1,7 +1,8 @@
 """Tests for the cross-backend wiring in run_eval.py that a dm05 (HTTP/Flask) run needs
 alongside the incumbent ZMQ backends (gr00t/starvla/rldx): the dataset-name flag DM0.5
-needs to serve our state_desc instead of its own "demo" default, and the OPENDM_DATA_PATH
-export that makes that dataset importable at all.
+needs to serve our state_desc instead of its own "demo" default, the OPENDM_DATA_PATH
+export that makes that dataset importable at all, and the per-backend server_ready_string
+override (a Flask server never prints GR00T's ready string).
 
 Same convention as test_dm05_client_adapter.py: unittest, explicit sys.path setup
 (run_eval.py imports numpy-free stdlib + yaml + the local `analysis` package, all
@@ -57,6 +58,27 @@ class ServerWorkdirActivateDm05Test(unittest.TestCase):
         env = {"conda_sh": "/opt/conda/etc/profile.d/conda.sh"}
         _, activate = run_eval.server_workdir_activate("gr00t", {}, env)
         self.assertNotIn("OPENDM_DATA_PATH", activate)
+
+
+class ResolveReadyStringTest(unittest.TestCase):
+    """C3: server_ready_string must be overridable per backend config, because a Flask/
+    Werkzeug server (DM0.5) never prints GR00T ZMQ's "Server is ready and listening". A
+    global-only default would make wait_ready() poll the full server_ready_timeout_s for
+    every dm05 run while the server is healthy, and log "SERVER NOT READY -- skipping"
+    -- zero episodes collected, no exception raised. Pinned in a test so the next edit to
+    this code path can't silently revert the per-backend override."""
+
+    def test_config_value_wins_over_the_global_default(self):
+        defaults = {"server_ready_string": "Server is ready and listening"}
+        cfg = {"server_ready_string": "Running on http://"}
+        self.assertEqual(run_eval.resolve_ready_string(cfg, defaults), "Running on http://")
+
+    def test_config_without_the_key_falls_back_to_the_global_default(self):
+        defaults = {"server_ready_string": "Server is ready and listening"}
+        cfg = {"port": 5555}  # a gr00t/starvla/rldx-shaped config: no override key at all
+        self.assertEqual(
+            run_eval.resolve_ready_string(cfg, defaults), "Server is ready and listening"
+        )
 
 
 if __name__ == "__main__":
