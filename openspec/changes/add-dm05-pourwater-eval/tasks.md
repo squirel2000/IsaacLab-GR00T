@@ -1282,7 +1282,7 @@ If 6.1 produced a full fine-tune, train a LoRA now. The measured pair must be Lo
 
 - [ ] 8.3 Record both runs' hyper-parameters side by side in `agents/dm05-trainbot/README.md`
 
-Include: dataset, episode count, camera set, LoRA rank and alpha, learning rate, warmup, batch size per device, GPU count, total steps, and — for DM0.5 — `chunk_size`, `output_action_dim` and whether `action_mode` was absolute or relative. Our own logs show action mode is worth ~13 pp on can-sorting (`n17_lr1e4_150k_0614` relative 89% vs `n17_lr1e4_150k_0615` absolute 76%) and learning rate ~10 pp, so an unrecorded difference here would be indistinguishable from a model difference.
+Include: dataset, episode count, camera set, LoRA rank and alpha, learning rate, warmup, batch size per device, GPU count, total steps, and — for DM0.5 — `chunk_size`, `output_action_dim`, whether `action_mode` was absolute or relative, and whether `is_history` was set. Our own logs show action mode is worth ~13 pp on can-sorting (`n17_lr1e4_150k_0614` relative 89% vs `n17_lr1e4_150k_0615` absolute 76%) and learning rate ~10 pp, so an unrecorded difference here would be indistinguishable from a model difference. `is_history` matters for the same reason: training (`DM05DataConfig.build_dataset()`) never passes it to `ChatTokenization`, so the LoRA is always trained without history regardless of this flag — only `--data-config.is-history` at serve time changes what the model sees (design.md decision 7 records the resulting train/serve mismatch this leaves in place).
 
 - [ ] 8.4 **Gate.** Compare the two loss curves and run 10 rollouts per arm
 
