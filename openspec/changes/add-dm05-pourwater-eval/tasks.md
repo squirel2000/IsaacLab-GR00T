@@ -568,7 +568,7 @@ def _b64(img: np.ndarray) -> str:
     bgr = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_RGB2BGR)
     ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
     if not ok:
-        raise RuntimeError("cv2.imencode failed to encode the observation frame as JPEG")
+        raise ValueError("cv2.imencode failed to encode observation frame as JPEG")
     return base64.b64encode(buf.tobytes()).decode("ascii")
 
 
@@ -655,7 +655,7 @@ class Dm05ClientAdapter:
 cd /home/asus/Gits/IsaacLab-GR00T
 /home/asus/miniforge3/envs/env_isaaclab/bin/python -m unittest discover -s agents/evalbot/tests -v
 ```
-Expected: all four tests PASS.
+Expected: all six tests PASS.
 
 - [ ] 4.5 Register the backend in the factory
 
