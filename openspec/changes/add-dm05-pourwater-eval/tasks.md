@@ -1074,25 +1074,66 @@ Use `agents/vla-trainbot/`, which already drives N1.7 fine-tuning on Pegasus. De
 
 The training data comes from the existing `OpenArm_O6_PourWater_Sim_Dataset_0519` demonstrations; randomization applies at evaluation time. If the baseline turns out to generalize poorly to the randomized tier, that is a finding to record, not a defect to patch — both arms face the same tier.
 
-- [ ] 6.5 Add both evaluation runs at 200 episodes
+- [ ] 6.5 Give each tier its own backend config, then add both runs
+
+**A per-run `task:` key is silently discarded.** `load_run()` (`run_eval.py`) builds its
+result from only `tag`, `policy`, `config`, `checkpoint` and `save_id`; it never reads
+`run["task"]`. The task actually reaches the client through `client_cmd()`, which does
+`cfg.get("task", d["task"])` — that is the **backend JSON config**, falling back to the global
+`defaults:` block. An earlier draft of this task put a distinct `task:` on each run entry while
+both shared one config, which would have run **the same task twice** with no error: the clean
+and randomized numbers would have come out nearly identical, and Phase 0's gate would have read
+that as "randomization did not make the task harder". Same failure shape as `target`/`pov_list`
+in 9.1.
+
+So the two tiers need two configs. Copy the three-camera config once per tier and set `task`
+in each:
+
+```bash
+cd /home/asus/Gits/IsaacLab-GR00T/agents/evalbot/harness/configs
+python3 - <<'PY'
+import json, pathlib
+base = json.loads(pathlib.Path("gr00t_n17_openarm_o6_pourwater_3cam.json").read_text())
+for suffix, task in (("clean", "Isaac-Pour-Water-OpenArm-DexHand-v0"),
+                     ("rand",  "Isaac-Pour-Water-Rand-OpenArm-DexHand-v0")):
+    cfg = dict(base, task=task)
+    pathlib.Path(f"gr00t_n17_openarm_o6_pourwater_3cam_{suffix}.json").write_text(
+        json.dumps(cfg, indent=2) + "\n")
+    print(f"wrote gr00t_n17_openarm_o6_pourwater_3cam_{suffix}.json  task={task}")
+PY
+```
+
+Then the run entries, carrying no `task`, `target` or `pov_list` — all three are ignored there:
 
 ```yaml
   - tag: n17_pourwater_lora_3cam_clean
-    config: gr00t_n17_openarm_o6_pourwater_3cam.json
+    config: gr00t_n17_openarm_o6_pourwater_3cam_clean.json
     checkpoint: artifacts/checkpoints/gr00t/n17_pourwater_lora_3cam
     save_id: n17_pourwater_lora_3cam_clean
-    task: Isaac-Pour-Water-OpenArm-DexHand-v0
-    target: 200
-    pov_list: [head, wrist_L, wrist_R]
 
   - tag: n17_pourwater_lora_3cam_rand
-    config: gr00t_n17_openarm_o6_pourwater_3cam.json
+    config: gr00t_n17_openarm_o6_pourwater_3cam_rand.json
     checkpoint: artifacts/checkpoints/gr00t/n17_pourwater_lora_3cam
     save_id: n17_pourwater_lora_3cam_rand
-    task: Isaac-Pour-Water-Rand-OpenArm-DexHand-v0
-    target: 200
-    pov_list: [head, wrist_L, wrist_R]
 ```
+
+`pov_list` is global, so set `defaults.pov_list` to `[head, wrist_L, wrist_R]` in
+`eval_config.yaml` for this comparison — every run in this change uses three cameras, including
+the DM0.5 arm in 9.1. `target` comes from `--target 200` on the command line (6.6).
+
+**Before running, verify the two tiers really differ**, since the whole point of this step is
+that a silently-shared task would be invisible:
+
+```bash
+cd /home/asus/Gits/IsaacLab-GR00T
+python3 - <<'PY'
+import json, pathlib
+d = pathlib.Path("agents/evalbot/harness/configs")
+for f in sorted(d.glob("gr00t_n17_openarm_o6_pourwater_3cam_*.json")):
+    print(f"{f.name}: task={json.loads(f.read_text())['task']}")
+PY
+```
+The two lines must name different tasks. If they match, the gate that follows measures nothing.
 
 - [ ] 6.6 Run both tiers on the 4090
 
