@@ -1,6 +1,14 @@
-"""Self-registering OpenDM dataset entry. OpenDM's loader imports this file and
-the register_dataset call runs at module scope, the same mechanism
-opendm/dataset/libero.py uses.
+"""Self-registering OpenDM dataset entry.
+
+This file does NOT sit inside opendm/dataset/ (unlike opendm/dataset/libero.py,
+which is auto-imported just by living there), so opendm/dataset/register.py's
+own directory scan will never find it. The only other place register.py looks
+is the single extra directory named by the OPENDM_DATA_PATH environment
+variable, imported the same way (module-scope register_dataset() call, run
+once). run_eval.py's server_workdir_activate() exports OPENDM_DATA_PATH as
+this file's directory before launching the dm05 server, which is what makes
+this registration actually run. Without that export "openarm_o6_pourwater" is
+never registered.
 
 All 26 dims are tagged JOINT: RobotStateDesc offers only JOINT / EEF / GRIPPER,
 and a 6-DoF LinkerHand is none of those. GRIPPER would be wrong — it means a

@@ -114,7 +114,15 @@ def server_workdir_activate(policy: str, cfg: dict, env: dict) -> tuple[Path, st
     if policy == "starvla":
         return resolve_path(cfg["starvla_repo"]), f"source {shlex.quote(conda_sh)} && conda activate starVLA"
     if policy == "dm05":
-        return resolve_path(cfg["opendm_repo"]), f"source {shlex.quote(conda_sh)} && conda activate {cfg.get('server_conda_env', 'opendm')}"
+        # OPENDM_DATA_PATH is the one extra directory opendm/dataset/register.py auto-imports
+        # besides its own opendm/dataset/ — our registration file (openarm_o6_dataset.py) lives
+        # outside that package, so without this export "openarm_o6_pourwater" is never
+        # registered and the server falls back to the "demo" dataset's 14-dim ALOHA state_desc.
+        data_path = resolve_path("agents/dm05-trainbot/harness/configs")
+        return resolve_path(cfg["opendm_repo"]), (
+            f"source {shlex.quote(conda_sh)} && conda activate {cfg.get('server_conda_env', 'opendm')} "
+            f"&& export OPENDM_DATA_PATH={shlex.quote(str(data_path))}"
+        )
     workdir = resolve_path(cfg.get("server_repo", "engines/vla/Isaac-GR00T"))
     if cfg.get("server_venv"):  # N1.7 and RLDX-1 both live in a uv/.venv, not conda
         return workdir, f"source {shlex.quote(str(workdir / cfg['server_venv']))}/bin/activate"
@@ -140,6 +148,14 @@ def server_cmd(policy: str, cfg: dict, ckpt: Path) -> list[str]:
     if policy == "dm05":
         # Dexmal DM0.5 (OpenDM). --data-config.is-history is required for the service to
         # accept observation.history_images at all — omitting it silently drops history.
+        # --data-config.dataset-name is required too: it is how dm05_exp.py resolves
+        # default_state_desc (see DM05DataConfig._dataset_info() / _initialize_inference_
+        # runtime()). Without it the config's own default ("demo") is registered and used
+        # with no error, silently serving our 26-dim OpenArm layout under a 14-dim ALOHA
+        # state_desc whose GRIPPER indices (6, 13) then get the raw relative-action model
+        # output written back as an absolute target (ActionAbsolute in
+        # opendm/data/transforms.py). Must be paired with the OPENDM_DATA_PATH export in
+        # server_workdir_activate() or the named dataset can't be found at all.
         return ["script/dm05_launcher.sh",
                 "--exp", cfg.get("exp", "opendm/exp/dm05_exp.py"),
                 "--task", "inference",
@@ -149,7 +165,8 @@ def server_cmd(policy: str, cfg: dict, ckpt: Path) -> list[str]:
                 "--inference-config.image-prompts", *cfg.get("image_prompts", ["Head", "Left wrist", "Right wrist"]),
                 "--inference-config.port", str(cfg.get("port", 7891)),
                 "--data-config.is-history",
-                "--inference-config.max-history-images", str(cfg.get("history_frames", 5))]
+                "--inference-config.max-history-images", str(cfg.get("history_frames", 5)),
+                "--data-config.dataset-name", cfg.get("dataset_name", "openarm_o6_pourwater")]
     # GR00T N1.6 tyro parses the enum NAME (NEW_EMBODIMENT); N1.7 takes the value.
     ver = cfg.get("version", "N1.5")
     emb = cfg["embodiment_tag"].upper() if ver == "N1.6" else cfg["embodiment_tag"]

@@ -7,6 +7,7 @@
   "server_conda_env": "opendm",
   "exp": "opendm/exp/dm05_exp.py",
   "model_path": "/data/VLA/tingying/opendm/user_checkpoints/pourwater_lora_3cam/final",
+  "dataset_name": "openarm_o6_pourwater",
   "chunk_size": 50,
   "output_action_dim": 26,
   "image_prompts": ["Head", "Left wrist", "Right wrist"],
