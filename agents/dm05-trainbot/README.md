@@ -38,8 +38,8 @@ HTTP/WebSocket — **never SSH**:
 - The PAC file under `~/.config/oa-server-proxy/` is a routing rule served by
   `oa-pac.service` — it is **not** the tunnel itself and does not substitute for
   `oa-proxy` being up.
-- TLS to Pegasus needs `insecure=True` from this machine (the server's certificate lives
-  in the Windows trust store, which this host doesn't have).
+- TLS: see "Pegasus transport, verified end-to-end" below — the CA-bundle path is
+  preferred (verified TLS, no root needed), `insecure=True` is the fallback.
 - To switch networks on Linux, use `nmcli con up CJ86GJI4_5G` —
   `agents/tools/common/wifi_switch.py` is netsh/PowerShell-only and does not work here.
 - The tunnel's jump host (`gallop-lab-server`) is a single point of failure: its Wi-Fi
