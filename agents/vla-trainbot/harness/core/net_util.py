@@ -53,11 +53,20 @@ def ensure_reachable(config: dict) -> bool:
     The external SSID (CJ86GJI4_5G) auto-connects at the system level, and a manual
     ``netsh wlan connect`` to it needs elevation (``netsh`` also can't read the SSID
     without Location access). So we DON'T force a switch when already online — we only
-    fall back to an explicit switch if the internet is actually down.
+    fall back to an explicit switch if the internet is actually down, and only on
+    Windows: ``wifi_switch.py`` shells out to ``netsh``/``powershell``, which don't exist
+    elsewhere. On other platforms there is no Wi-Fi to switch (this runs on a box with a
+    single, permanent network connection), so a failed ping is retried instead of
+    crashing on a missing ``netsh`` -- one 1s-timeout ping is fragile against ordinary
+    latency variance.
     """
     ip = str(config["wifi"]["internet_check_ip"])
     if ping(ip):
         return True                              # already online — don't disturb Wi-Fi
+    if not _IS_WINDOWS:
+        log.info("Ping %s failed once; retrying before concluding offline "
+                  "(non-Windows, no Wi-Fi switch available here).", ip)
+        return wait_for_host(ip, timeout_sec=15, interval=3)
     log.info("Internet unreachable (ping %s failed); switching Wi-Fi to external.", ip)
     switch_wifi(config["wifi"]["external"])
     return ping(ip)
@@ -100,13 +109,19 @@ def ensure_external(config: dict) -> bool:
     if _online_stable(ip):
         log.info("Already online (stable ping %s); external Wi-Fi is up.", ip)
         return True
-    ext = config["wifi"]["external"]
-    log.info("Offline/unstable after deploy; restoring internet (drop LAN + try switch to %s).", ext)
-    disconnect_wifi()                                # let an auto-connect SSID take over
-    try:
-        switch_wifi(ext, retries=2)                  # best-effort explicit connect
-    except Exception as e:                           # noqa: BLE001
-        log.warning("explicit switch to %s failed (%s); relying on auto-reconnect.", ext, e)
+    if not _IS_WINDOWS:
+        # No LAN-vs-external Wi-Fi to juggle on this platform (single, permanent network;
+        # see ensure_reachable) -- disconnect_wifi()/switch_wifi() would just crash on the
+        # missing `netsh`. Fall through to the stable-connectivity retry loop below instead.
+        log.info("Unstable ping %s after deploy; retrying (non-Windows, no Wi-Fi switch here).", ip)
+    else:
+        ext = config["wifi"]["external"]
+        log.info("Offline/unstable after deploy; restoring internet (drop LAN + try switch to %s).", ext)
+        disconnect_wifi()                                # let an auto-connect SSID take over
+        try:
+            switch_wifi(ext, retries=2)                  # best-effort explicit connect
+        except Exception as e:                           # noqa: BLE001
+            log.warning("explicit switch to %s failed (%s); relying on auto-reconnect.", ext, e)
     # Wait for STABLE connectivity, not just one ping that might be a re-association blip.
     deadline = time.time() + int(config["wifi"].get("net_ready_timeout_sec", 60))
     while time.time() < deadline:
