@@ -16,7 +16,7 @@
 - **Dataset:** `datasets/OpenArm_O6_PourWater_Sim_Dataset_0519` — 1000 episodes, 989,990 frames, 30 fps, 6.7 GB, `robot_type: openarm_linkerhand_o6`.
 - **Dimensions:** 26 (`left_arm` 0:7, `right_arm` 7:14, `left_hand` 14:20, `right_hand` 20:26). `output_action_dim: 26`, inside OpenDM's fixed 32-dim padded action space.
 - **Cameras:** `pov_list: [head, wrist_L, wrist_R]` on **both** arms. Image prompt order is exactly `Head`, `Left wrist`, `Right wrist`.
-- **Tuning method:** LoRA on both arms, same data, same camera set, same step budget. Full fine-tunes are reference only.
+- **Tuning method:** DM0.5 is LoRA. N1.7 has no LoRA on this codebase's current `develop` (confirmed by git-history investigation, design.md decision 3) — Phase 1 uses its default partial tune (`tune_projector`+`tune_diffusion_model` only) as an interim baseline, matched to DM0.5's step budget; §11 ports N1.7 LoRA in parallel and Phase 2 reports it alongside Phase 1. Full/default fine-tunes are reference only, never the sole comparison arm.
 - **Episodes:** ≥200 per arm. State in every report that below ~10 pp is unresolvable at that count (α=.05, power=.80).
 - **Metrics:** final success rate with 95% Wilson interval, **and** training steps to first reach 90%. Success comes from episode logs, never from video filenames.
 - **Checkpoint root:** `artifacts/checkpoints/dm05/`. Never `artifacts/checkpoints/gr00t/`.
@@ -105,7 +105,7 @@ a primary source.
 
 - [ ] 2.2 Write `agents/dm05-trainbot/charter.md`
 
-Follow `agents/rldx-trainbot/charter.md` in structure. It must state: the mission (research comparison of DM0.5 against the N1.7 baseline on OpenArm pour-water); the licence finding from 2.1 verbatim with its URL, and — if non-commercial — the same path boundary RLDX-1 uses; the engines used, resolved via `workspace.yaml` keys (`opendm`, `isaac_gr00t_n1d7`, `isaaclab`); what the agent owns (the converter, the LoRA launcher, the modality registration); and the measurement rules from the Global Constraints above.
+Follow `agents/rldx-trainbot/charter.md` in structure. It must state: the mission (research comparison of DM0.5 against the N1.7 baseline on OpenArm pour-water); the licence finding from 2.1 verbatim with its URL, and — if non-commercial — the same path boundary RLDX-1 uses; the engines used, resolved via `workspace.yaml` keys (`opendm`, `isaac_gr00t_n1d7`, `isaaclab`); what the agent owns (the converter, the DM0.5 LoRA launcher, the modality registration); and the measurement rules from the Global Constraints above.
 
 - [ ] 2.3 Write `agents/dm05-trainbot/config.yaml` following `agents/vla-trainbot/config.yaml`
 
@@ -957,7 +957,7 @@ git commit -m "fix: make the Pegasus WebSocket transport work through a SOCKS pr
 
 **Interfaces:**
 - Consumes: Pegasus access from section 5.
-- Produces: the `Isaac-Pour-Water-Rand-OpenArm-DexHand-v0` task and the three-camera N1.7 LoRA baseline that sections 8 and 9 compare against.
+- Produces: the `Isaac-Pour-Water-Rand-OpenArm-DexHand-v0` task and the three-camera N1.7 interim baseline (default tune, not LoRA — see §11) that sections 8 and 9 compare against.
 
 Pour-water is expected to be saturated as shipped, so randomization is built up front rather than kept as a fallback. The base task already randomizes: bottle pose x [-0.04, 0.06] / y [-0.05, 0.05], mug pose x/y [-0.05, 0.05] with yaw [0, 1.57], mug-mat pose, and bottle colour over r/g with b pinned to 0. That is evidently not enough. The randomized tier widens it and adds the lighting term the task does not currently use.
 
@@ -1068,9 +1068,9 @@ python engines/sim/IsaacLab/scripts/environments/random_agent.py   --task Isaac-
 ```
 Then confirm across 5 resets that bottle and mug positions differ by more than the clean tier's ranges, and that the rendered frames show different lighting. A variant that registers but does not vary is worse than none — it would look like a fair harder task while being the same one.
 
-- [ ] 6.4 Train the GR00T N1.7 three-camera LoRA baseline
+- [ ] 6.4 Train the GR00T N1.7 three-camera interim baseline (default tune — N1.7 has no LoRA today, see §11)
 
-Use `agents/vla-trainbot/`, which already drives N1.7 fine-tuning on Pegasus. Departures from the existing can-sorting runs: the pour-water dataset, all three cameras, and **LoRA rather than full fine-tune**. Record the step budget — section 8 must match it exactly.
+Use `agents/vla-trainbot/`, which already drives N1.7 fine-tuning on Pegasus. Departures from the existing can-sorting runs: the pour-water dataset and all three cameras. **Not LoRA** — investigated mid-execution (design.md decision 3): N1.7's current pipeline (`launch_finetune.py`/`FinetuneConfig`) has no LoRA wiring, and the repo's one working LoRA implementation is hard-bound to the N1.5 model class. Use N1.7's default tune (`tune_llm=False`, `tune_visual=False`, `tune_projector=True`, `tune_diffusion_model=True` — the `n1d7` profile's own defaults, matching every prior can-sorting baseline). Record the step budget — section 8 must match it exactly. Section 11 ports N1.7 LoRA in parallel; once verified, it is trained and reported *alongside* this run, not instead of it.
 
 The training data comes from the existing `OpenArm_O6_PourWater_Sim_Dataset_0519` demonstrations; randomization applies at evaluation time. If the baseline turns out to generalize poorly to the randomized tier, that is a finding to record, not a defect to patch — both arms face the same tier.
 
@@ -1297,7 +1297,7 @@ git add agents/dm05-trainbot/harness/launch_lora.sh
 git commit -m "feat: add the verified DM0.5 LoRA launch wrapper"
 ```
 
-## 8. Phase 2 — the symmetric LoRA pair — GATE
+## 8. Phase 2 — DM0.5 LoRA vs the N1.7 interim baseline — GATE
 
 **Files:**
 - Modify: `agents/dm05-trainbot/README.md` (record both runs' hyper-parameters)
@@ -1317,9 +1317,12 @@ bash agents/dm05-trainbot/harness/launch_lora.sh \
   --out artifacts/checkpoints/dm05/pourwater_lora_3cam
 ```
 
-- [ ] 8.2 Confirm the GR00T N1.7 arm from section 6 is a LoRA at the same step budget and camera set
+- [ ] 8.2 Confirm the GR00T N1.7 arm from section 6.4 used the same step budget and camera set as DM0.5's LoRA
 
-If 6.1 produced a full fine-tune, train a LoRA now. The measured pair must be LoRA-vs-LoRA; a full fine-tune may only be reported as an upper-bound reference. This is the correction the RLDX-1 change had to make for exactly the same reason.
+Not a LoRA-vs-LoRA pair — see design.md decision 3 for why, and the required disclosure this
+carries in 8.3/8.5's report. If step counts diverge, retrain whichever arm is short rather than
+comparing mismatched budgets. Section 11 supplies the true LoRA-vs-LoRA pair once ported; this
+step's output is reported alongside that, never silently dropped once §11 lands.
 
 - [ ] 8.3 Record both runs' hyper-parameters side by side in `agents/dm05-trainbot/README.md`
 
@@ -1427,3 +1430,104 @@ git commit -m "feat: run the DM0.5 vs GR00T N1.7 pour-water comparison at n=200"
 git add agents/docs/eval-reports agents/docs/README.md
 git commit -m "docs: report the DM0.5 vs GR00T N1.7 pour-water comparison"
 ```
+
+## 11. Port GR00T N1.7 LoRA support (parallel track — local work, runs alongside section 6's Pegasus training)
+
+**Files:**
+- Create: `engines/vla/Isaac-GR00T/gr00t/utils/peft.py`
+- Modify: `engines/vla/Isaac-GR00T/gr00t/configs/finetune_config.py` (add `lora_rank`, `lora_alpha`, `lora_dropout`, `lora_action_head_only` fields, default `lora_rank: int = 0` meaning "no LoRA", matching the revived script's own convention)
+- Modify: `engines/vla/Isaac-GR00T/gr00t/experiment/launch_finetune.py` (wire LoRA in when `lora_rank > 0`)
+- Test: a local, GPU-optional smoke test that the wiring constructs without error
+
+**Interfaces:**
+- Consumes: nothing from other sections — this is a pure `engines/vla/Isaac-GR00T` change, independent of the DM0.5/OpenDM work in sections 1-10.
+- Produces: a `lora_rank` (and friends) config surface on `FinetuneConfig` that `agents/vla-trainbot/harness/config/config.yaml`'s `n1d7` profile can pass through, and a real N1.7 LoRA checkpoint once run.
+
+Why this exists: `engines/vla/Isaac-GR00T`'s current `develop` (the branch this repo pins) has no LoRA path — confirmed by reading git history (design.md decision 3). A colleague's LoRA work on `feature/model_visual_interpretation` (2026-05-04, 124 commits behind `develop`) is real and functional in isolation, but its entrypoint (`scripts/gr00t_finetune.py`) hard-imports `GR00T_N1_5`, a class that does not exist on `develop` — N1.7 lives in `gr00t/model/gr00t_n1d7/`. This section ports the *reusable* half (the PEFT wiring logic) onto the *current* pipeline, rather than reviving the old N1.5-bound script.
+
+- [ ] 11.1 Read the reference implementation without checking out the branch
+
+```bash
+cd /home/asus/Gits/IsaacLab-GR00T/engines/vla/Isaac-GR00T
+git show remotes/origin/feature/model_visual_interpretation:gr00t/utils/peft.py
+git show remotes/origin/feature/model_visual_interpretation:scripts/gr00t_finetune.py | sed -n '1,160p'
+```
+
+The reference `get_lora_model()` is architecture-agnostic: it walks `model.named_modules()`, collects `torch.nn.Linear` layers whose name contains `q_proj`/`v_proj`/`to_q`/`to_v`/`k_proj`/`to_k` and (when `action_head_only=True`, the default) whose parent path contains `"action_head"`, then wraps the model with `peft.LoraConfig(r=rank, lora_alpha=..., target_modules=..., modules_to_save=[...state/action encoder/decoder names if tune_projector...], lora_dropout=..., bias="none", task_type="CAUSAL_LM")` + `get_peft_model(...)`, then monkeypatches `model.forward` to call the underlying model's `prepare_input`/`backbone`/`action_head` pipeline directly (bypassing PEFT's own generate-style forward wrapping, which does not apply to a diffusion action head).
+
+- [ ] 11.2 Find N1.7's actual Linear-layer names inside `action_head`
+
+```bash
+cd /home/asus/Gits/IsaacLab-GR00T/engines/vla/Isaac-GR00T
+python3 - <<'PY'
+import sys; sys.path.insert(0, ".")
+# Import only the action-head module, not the full model -- avoids requiring GPU/weights for this inspection.
+from gr00t.model.gr00t_n1d7.gr00t_n1d7 import Gr00tN1d7ActionHead
+import inspect
+print(inspect.getsource(Gr00tN1d7ActionHead.__init__)[:4000])
+PY
+```
+
+The reference's `q_proj`/`v_proj`/`k_proj`/`to_q`/`to_v`/`to_k` name-matching was written for N1.5's attention module naming. Confirm N1.7's `Gr00tN1d7ActionHead` uses the same or overlapping names for its attention projections; if the names differ, list what N1.7 actually uses and update the target-module matcher's name list accordingly (do not guess — read the module tree, e.g. `for name, m in model.action_head.named_modules(): print(name, type(m))` filtered to `torch.nn.Linear`, which needs a constructed module but not loaded weights).
+
+- [ ] 11.3 Port `get_lora_model()` verbatim into `gr00t/utils/peft.py`, adjusted per 11.2's findings
+
+Keep the function signature and defaults matching the reference (`rank=32, lora_alpha=16, lora_dropout=0.1, action_head_only=True, tune_projector=True`) so the two implementations stay comparable in spirit. Update only the `target_modules` name-matching list and the `modules_to_save` name list if 11.2 found N1.7 uses different attribute names for its state/action encoder/decoder than the reference's `action_head.state_encoder`/`action_head.action_encoder`/`action_head.action_decoder`.
+
+- [ ] 11.4 Add the four LoRA fields to `FinetuneConfig`
+
+```python
+    lora_rank: int = 0
+    """Rank for the LoRA model. If 0, no LoRA is used (full/default tune, unchanged behaviour)."""
+
+    lora_alpha: int = 16
+    """Alpha value for the LoRA model."""
+
+    lora_dropout: float = 0.1
+    """Dropout rate for the LoRA model."""
+
+    lora_action_head_only: bool = True
+    """If True, only adapt Linear layers inside the action head. If False, adapt the full model."""
+```
+
+`lora_rank: int = 0` as the default is load-bearing: every existing call site (vla-trainbot's `n1d7` profile, any manual `finetune.sh` invocation) must keep training exactly as it does today when this field is left unset.
+
+- [ ] 11.5 Wire LoRA into `launch_finetune.py`, gated on `lora_rank > 0`
+
+Find where `launch_finetune.py` constructs or loads the model (trace from the `config.model.tune_diffusion_model = ft_config.tune_diffusion_model`-style field assignments already read during investigation, forward into wherever that config object is consumed to build the actual `torch.nn.Module`). Immediately after the model is constructed and before it is handed to the trainer, add:
+
+```python
+if ft_config.lora_rank > 0:
+    from gr00t.utils.peft import get_lora_model
+    model = get_lora_model(
+        model,
+        rank=ft_config.lora_rank,
+        lora_alpha=ft_config.lora_alpha,
+        lora_dropout=ft_config.lora_dropout,
+        action_head_only=ft_config.lora_action_head_only,
+        tune_projector=ft_config.tune_projector,
+    )
+```
+
+When `lora_rank == 0` (the default), this branch never executes and the training path is provably unchanged — confirm this with 11.6's smoke test rather than by inspection alone.
+
+- [ ] 11.6 Local smoke test — model construction only, no training, no GPU required if a CPU-constructible path exists
+
+```bash
+cd /home/asus/Gits/IsaacLab-GR00T/engines/vla/Isaac-GR00T
+python3 -m unittest discover -s tests -v -k lora 2>&1 | tail -30
+```
+
+If no existing test harness covers model construction cheaply, write a minimal one: construct the N1.7 model config (not full pretrained weights, if a random-init path exists for this purpose — check how existing tests in `tests/` construct a model instance), call `get_lora_model()` on it with `rank=8` (small, fast), and assert `model.print_trainable_parameters()` reports a trainable fraction under, say, 5% (a real LoRA adapter, not an accidental full-unfreeze). Report the exact assertion and its output — a smoke test that never actually exercises `get_lora_model()` is worse than none.
+
+- [ ] 11.7 Local dry-run on a tiny slice of real data (still local, still no Pegasus)
+
+Using a handful of episodes from the already-local `OpenArm_O6_PourWater_Sim_Dataset_0519` (or `OpenArm_O6_CanSorting_dataset_0408`, whichever is faster to point at), run `finetune_openarm_o6.sh`-equivalent with `MAX_STEPS=10 lora_rank=8` and confirm training steps execute and loss is logged, without needing Pegasus. This is the local-verification gate before spending any H100 time — if it fails here, section 6's Pegasus training is unaffected and keeps running.
+
+- [ ] 11.8 **Gate.** Only after section 6.4's interim baseline training is far enough along (or complete) that GPU-hours are not double-booked: move the ported LoRA code to Pegasus and run a real N1.7 LoRA training at the same step budget recorded in 6.4/8.1, same three cameras, same pour-water dataset.
+
+- [ ] 11.9 Evaluate the N1.7 LoRA checkpoint the same way as section 9 (≥200 episodes, both tiers, Wilson intervals), and add its row to the results table from 9.5 — alongside, not instead of, the Phase 1 interim baseline's row.
+
+- [ ] 11.10 Update `agents/dm05-trainbot/README.md`'s hyper-parameter table (from 8.3) with the LoRA run's rank/alpha/dropout/`lora_action_head_only`, and update the final report (section 10) to present three GR00T rows where relevant: interim default-tune baseline, LoRA (the true comparison arm against DM0.5), and the existing full/default fine-tune upper bound — never silently dropping the interim baseline once LoRA exists, since the delta between the two is itself informative about how much N1.7 benefits from parameter-efficient tuning on this task.
+
+- [ ] 11.11 Commit (one commit per this task's actual completion point — the port, and separately the Pegasus LoRA run's results, are two different tasks' worth of work and should not be forced into one commit if they land on different days)

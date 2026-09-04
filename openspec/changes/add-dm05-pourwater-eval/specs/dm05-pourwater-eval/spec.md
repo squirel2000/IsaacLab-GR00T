@@ -23,16 +23,25 @@ Pour-water as shipped is also expected to saturate, so a randomized tier is buil
 - **AND** above 95% the randomization is widened and re-measured; below 40% it is pulled back
 - **AND** the measured numbers and the resulting choice of arena are recorded in `tasks.md`
 
-### Requirement: The comparison is symmetric in tuning method and camera count
+### Requirement: The comparison is symmetric in what it can control, and honest about what it cannot
 
-A difference in outcome must be attributable to the model. Two asymmetries are known to exist and SHALL be eliminated: the existing GR00T N1.7 baselines are full fine-tunes, and they are all single-camera (`pov_list: [head]`) while DM0.5's base checkpoint expects three images.
+A difference in outcome must be attributable to the model. Three asymmetries were identified; two SHALL be eliminated directly, one SHALL be closed in a staged follow-up because it turned out not to be available on demand.
 
-#### Scenario: Both arms are LoRA on identical data
+**Camera count and tuning-method history:** the existing GR00T N1.7 baselines are single-camera (`pov_list: [head]`) while DM0.5's base checkpoint expects three images — this SHALL be eliminated. The original intent was also for both arms to be LoRA fine-tunes; investigation (mid-execution, recorded in `tasks.md` §6.4) found that `engines/vla/Isaac-GR00T`'s current N1.7 pipeline (`gr00t/experiment/launch_finetune.py` / `FinetuneConfig`) has no LoRA wiring — the repo's only working LoRA implementation targets the N1.5 model class, which does not exist on N1.7's code path. Porting it is real, separate engineering work, not a training-launch config choice.
 
-- **WHEN** the two comparison checkpoints are produced
-- **THEN** both are LoRA fine-tunes of their respective base models
-- **AND** both use the same pour-water dataset, the same camera set, and the same step budget
+#### Scenario: An interim baseline is trained now, camera-symmetric but not LoRA
+
+- **WHEN** the two comparison checkpoints are first produced
+- **THEN** DM0.5 is a LoRA fine-tune and the GR00T N1.7 baseline uses N1.7's only currently-available tuning method (`tune_llm=False`, `tune_visual=False`, `tune_projector=True`, `tune_diffusion_model=True`)
+- **AND** both use the same pour-water dataset, the same three-camera set, and a step budget chosen so the comparison is not obviously unfair in either direction
+- **AND** the report states plainly that this comparison cannot separate "N1.7's tuning method adapts differently than DM0.5's LoRA" from "the two models' architecture/pretraining differ" — the same limitation the RLDX-1 evaluation recorded when it hit the identical gap
 - **AND** an existing full fine-tune may be reported alongside as an upper-bound reference, but never as the comparison arm
+
+#### Scenario: N1.7 LoRA is ported and compared once it exists
+
+- **WHEN** N1.7 LoRA support is ported locally (adapting `get_lora_model()`'s architecture-agnostic PEFT logic — `LoraConfig` + `get_peft_model` targeting `action_head`-adjacent Linear layers — onto the current `launch_finetune.py` / `FinetuneConfig` path, since the existing revived implementation is hard-bound to the N1.5 model class) and smoke-tested locally
+- **THEN** it is moved to Pegasus for a real training run, evaluated the same way as the interim baseline, and reported alongside it
+- **AND** the interim baseline's numbers are kept in the report rather than discarded, so the delta between "N1.7's default tuning" and "N1.7 LoRA" is itself visible
 
 #### Scenario: Both arms see three cameras
 
