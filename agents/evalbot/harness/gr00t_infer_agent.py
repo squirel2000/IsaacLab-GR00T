@@ -36,7 +36,7 @@ parser.add_argument("--filter", action="store_true", default=False, help="Use fi
 parser.add_argument("--g1_hand_type", default="inspire", choices=["trihand", "inspire"], help="DexHands type of G1.")
 parser.add_argument("--openarm_hand_type", default="linkerhand_o6", choices=["leaphand_right", "linkerhand_o6"], help="DexHands type of OpenArm.")
 parser.add_argument("--pov_list", nargs="+", type=str, default=["head"], choices=["head", "wrist_R", "wrist_L"], help="Camera perspective list.")
-parser.add_argument("--multitask", action="store_true", default=True, help="Whether to use the multitask version of the environment (only for can sorting task).")
+parser.add_argument("--multitask", action="store_true", default=False, help="Whether to use the multitask version of the environment (only for can sorting task; reads a can-sorting-only scene_obs key, so leave unset for other tasks).")
 
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
@@ -327,8 +327,20 @@ def main():
             }
             # Add all selected cameras to GR00T obs (N1.5 format)
             for camera_name, camera_image in camera_images.items():
-                if camera_name == "head":   # For backward compatibility with N1.5, keep the original key "video.camera" for the head camera
+                if camera_name == "head" and len(selected_cameras) == 1:
+                    # Backward compatibility with N1.5/single-camera can-sorting checkpoints,
+                    # whose modality config registers the head camera as bare "camera" (wire key
+                    # "video.camera"). Only apply this when head is the ONLY selected camera --
+                    # every multi-camera checkpoint (e.g. the 3-camera bimanual pour-water preset)
+                    # registers it as "camera_head" instead (wire key "video.camera_head"), and
+                    # sending "video.camera" there fails server-side with "Video key 'camera_head'
+                    # must be in observation" (Isaac-GR00T_n1d7/gr00t/policy/gr00t_policy.py).
+                    # Confirmed via the checkpoint's own processor_config.json, which lists
+                    # "camera_head"/"camera_wrist_L"/"camera_wrist_R", never bare "camera", for
+                    # any checkpoint trained with more than one camera.
                     gr00t_obs["video.camera"] = camera_image
+                elif camera_name == "head":
+                    gr00t_obs["video.camera_head"] = camera_image
                 else:
                     gr00t_obs[f"video.camera_{camera_name}"] = camera_image
 

@@ -1,0 +1,69 @@
+# Task 11.9 — GR00T N1.7 interim (full fine-tune) baseline vs LoRA r32, on bimanual pour-water,
+# both tiers (clean / randomized). Isolated from the shared configs/eval_config.yaml because that
+# file's `defaults.pov_list: [head]` (can-sorting's convention) must not change for other runs
+# still using it — same principle as configs/pegasus/eval_config_phase1_comparison.yaml.
+#
+# Per-run `task:` overrides are silently dropped by run_eval.py's load_run()/client_cmd() (verified
+# by reading the source: load_run() only reads tag/policy/config/checkpoint/save_id off a run
+# entry; client_cmd() takes task from cfg.get("task", d["task"]) where cfg is the run's backend
+# JSON, not the YAML run entry itself). So the two tiers are expressed as two backend JSON files
+# (gr00t_n17_openarm_o6_pourwater_3cam_{clean,rand}.json, identical except for "task"), not as a
+# task: key here. defaults.pov_list/target below DO apply globally to every run in this file,
+# which is fine since all four runs share the same three cameras and episode target.
+
+defaults:
+  task: Isaac-Pour-Water-OpenArm-DexHand-v0   # fallback only; every run's backend JSON sets its own
+  target: 200                 # episodes per (checkpoint x tier) combination
+  max_attempts: 12
+  jobs: 1                     # sequential on the 4090 -- one IsaacSim + one policy server at a time
+  headless: true
+  save_video: true
+  filter: true
+  # multitask MUST be false here. gr00t_infer_agent.py's --multitask branch reads
+  # obs["scene_obs"]["target_object_color"] every step -- a can-sorting-only scene key
+  # (per-color plate prompt switching for dataset 0403). Pour-water's scene_obs has no such
+  # key, so multitask: true would KeyError on the very first inference step. With this false,
+  # the client still gets the correct per-task prompt ("take the mug on the mug mat, and pour
+  # water from the bottle into the mug.") because gr00t_infer_agent.py derives TASK_DESCRIPTION
+  # from --task at import time, independent of this flag -- confirmed by reading the source
+  # (agents/evalbot/harness/gr00t_infer_agent.py lines ~94-123, 314-321).
+  multitask: false
+  pov_list: [head, wrist_L, wrist_R]   # three cameras, required for this comparison
+  openarm_hand_type: linkerhand_o6
+  client_timeout_s: 14400
+  server_ready_timeout_s: 900
+  server_ready_string: "Server is ready and listening"
+  logdir: agents/evalbot/var/eval/logs
+
+env:
+  isaaclab_repo: engines/sim/IsaacLab
+  isaaclab_conda_env: env_isaaclab
+  conda_sh:
+
+runs:
+  # GR00T N1.7 interim baseline -- full fine-tune (tune_projector+tune_diffusion_model), 30k
+  # steps, final train loss 0.0042. Trained + evaluated via engines/vla/Isaac-GR00T_n1d7.
+  - tag: n17_pourwater_interim_30k_clean
+    config: gr00t_n17_openarm_o6_pourwater_3cam_clean.json
+    checkpoint: artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_interim_30k_lr1e4_0904
+    save_id: n17_pourwater_interim_30k_clean
+
+  - tag: n17_pourwater_interim_30k_rand
+    config: gr00t_n17_openarm_o6_pourwater_3cam_rand.json
+    checkpoint: artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_interim_30k_lr1e4_0904
+    save_id: n17_pourwater_interim_30k_rand
+
+  # GR00T N1.7 LoRA r32 -- trained via a different codebase snapshot (Isaac-GR00T develop,
+  # scratch checkout on Pegasus), already merged into a full standalone checkpoint. 30k steps,
+  # final train loss 0.0685. Compatibility-smoke-test this checkpoint against
+  # Isaac-GR00T_n1d7's local venv (AutoModel.from_pretrained) BEFORE running this config's
+  # lora runs for real -- see task-11-9-report.md for the smoke test result.
+  - tag: n17_pourwater_lora_r32_30k_clean
+    config: gr00t_n17_openarm_o6_pourwater_3cam_clean.json
+    checkpoint: artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_lora_r32_30k_lr1e4_0904_merged
+    save_id: n17_pourwater_lora_r32_30k_clean
+
+  - tag: n17_pourwater_lora_r32_30k_rand
+    config: gr00t_n17_openarm_o6_pourwater_3cam_rand.json
+    checkpoint: artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_lora_r32_30k_lr1e4_0904_merged
+    save_id: n17_pourwater_lora_r32_30k_rand
