@@ -24,8 +24,16 @@ import cv2
 import numpy as np
 
 DEFAULT_IMAGE_PROMPTS = ("Head", "Left wrist", "Right wrist")
-# rollout-loop obs keys, in the same order as DEFAULT_IMAGE_PROMPTS
-OBS_CAMERA_KEYS = ("video.camera", "video.camera_wrist_L", "video.camera_wrist_R")
+# rollout-loop obs keys, in the same order as DEFAULT_IMAGE_PROMPTS.
+# "video.camera_head", not bare "video.camera": gr00t_infer_agent.py's own obs-building
+# (main(), ~line 341) only emits bare "video.camera" for the single-camera N1.5
+# backward-compat case (pov_list == ["head"]); for any multi-camera pov_list -- which is
+# every DM0.5 run in this project, always 3 cameras -- it emits "video.camera_head"
+# instead. Found by running the real harness end-to-end for the first time: the client
+# raised "camera/image prompt count mismatch: rollout supplied 2 cameras" because bare
+# "video.camera" was never present in a 3-camera obs dict, silently dropping the head
+# camera rather than erroring at the point the mismatch actually originates.
+OBS_CAMERA_KEYS = ("video.camera_head", "video.camera_wrist_L", "video.camera_wrist_R")
 DEFAULT_ACTION_SPLIT = (("left_arm", 7), ("right_arm", 7), ("left_hand", 6), ("right_hand", 6))
 STATE_ORDER = ("state.left_arm", "state.right_arm", "state.left_hand", "state.right_hand")
 

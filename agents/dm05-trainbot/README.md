@@ -176,12 +176,124 @@ count (α=.05, power=.80).
 
 | Phase | What | Result |
 |---|---|---|
-| 0 | Build a randomized pour-water tier, then baseline it | not started |
-| 1 | Smoke-test the OpenDM pipeline on our data | not started (**gate**) |
-| 2 | The symmetric LoRA pair (DM0.5 vs GR00T N1.7) | not started (**gate**) |
-| 3 | The measured comparison | not started |
+| 0 | Build a randomized pour-water tier, then baseline it | done |
+| 1 | Smoke-test the OpenDM pipeline on our data | done (**gate passed**) |
+| 2 | The symmetric LoRA pair (DM0.5 vs GR00T N1.7) | trained, 30k/30k steps; loss-curve gate passed; **rollout gate FAILED** — see below |
+| 3 | The measured comparison | DM0.5 not run at n=200 (gate failed); GR00T's own numbers (section 11) stand as the final comparison |
 
 Fully specified in `openspec/changes/add-dm05-pourwater-eval/`.
+
+## 8.4 gate verdict: FAILED — right-hand control not learned
+
+10 real closed-loop rollouts of the trained LoRA checkpoint (clean tier): 0/10 success, but
+that count alone is not diagnostic at n=10. Analyzing the saved per-step state/action data found
+a specific, reproducible deficiency: **left arm and left hand move substantially and vary with
+observation (0.4-2.1 rad joint ranges) — not a frozen or degenerate policy — but the right hand
+is essentially inert (0.02-0.12 rad range over a full 1495-step episode) and the right arm is
+substantially suppressed (0.15-0.5 rad).** Checked against two independent ground truths — the
+raw training demonstrations and real GR00T N1.7 successes on the same task — both show
+symmetric, full-magnitude bimanual engagement is normal and required (right-hand range 0.85-0.95
+in both). DM0.5's LoRA produces right-hand motion 7-40x smaller than its own training data
+demonstrates, despite that data containing it in abundance (989,990 frames). This is the
+dexterous-hand-transfer gap design.md's own text anticipated (citing Dexora's π0 result), not an
+artifact of task difficulty or small n. Full evidence in `task-8-9-report.md`.
+
+Per design.md's own instruction for this outcome: the next move is a **grouped MLP action
+projector** (factorised by `left_arm`/`right_arm`/`left_hand`/`right_hand`) rather than more
+LoRA training or more data — the training data already contains full right-hand motion in
+effectively unlimited supply, so the gap is architectural/transfer, not data volume.
+
+## Final comparison (section 9)
+
+| Arm | Tuning | Cameras | Tier | Final SR (n=200) | 95% CI | Steps to 90% |
+|---|---|---|---|---|---|---|
+| GR00T N1.7 | LoRA r32 | 3 | clean | 0.0% (0/200) | [0.0%, 1.9%] | never reaches 90% |
+| GR00T N1.7 | LoRA r32 | 3 | randomized | 0.0% (0/200) | [0.0%, 1.9%] | never reaches 90% |
+| DM0.5 | LoRA r32 | 3 | clean | not evaluated — 8.4 gate failed | n/a | n/a |
+| DM0.5 | LoRA r32 | 3 | randomized | not evaluated — gate failed before this tier | n/a | n/a |
+| GR00T N1.7 interim (reference, full FT) | full FT | 3 | clean | 13.0% (26/200) | [9.0%, 18.4%] | never reaches 90% |
+| GR00T N1.7 interim (reference, full FT) | full FT | 3 | randomized | 2.0% (4/200) | [0.8%, 5.0%] | never reaches 90% |
+
+*At 200 episodes per arm (α=.05, power=.80), differences below approximately 10 percentage
+points are not resolvable by this measurement* (does not apply to DM0.5's rows, which carry a
+qualitative gate finding from n=10, not a success-rate estimate).
+
+**Bottom line**: neither tested parameter-efficient fine-tuning approach (GR00T N1.7 LoRA r32,
+DM0.5 LoRA r32) transfers dexterous bimanual manipulation to this embodiment within the tested
+budget (30k steps). GR00T's full fine-tune reaches a modest 13%/2%; both LoRA arms fail
+outright, for reasons now independently diagnosed in DM0.5's case (right-hand control absent)
+and still open in GR00T LoRA's case. A real, negative, useful answer to this project's question.
+
+## 8.3 — hyper-parameters, both arms side by side
+
+Both trained on Pegasus (2x H100 PCIe 80GB), one GPU each, same dataset
+(`OpenArm_O6_PourWater_Sim_Dataset_0519`, 1000 episodes, 989,990 frames, 30fps) and the same
+three cameras (`pov_list: [head, wrist_L, wrist_R]`). Neither pair is a true LoRA-vs-LoRA
+comparison against a common baseline architecture — see design.md decision 3 for why (N1.7's
+"interim" arm is its default partial-tune, `tune_projector=True, tune_diffusion_model=True`,
+not a from-scratch full fine-tune; the true LoRA-vs-LoRA pair is GR00T N1.7 LoRA r32, reported
+separately in section 11).
+
+| | GR00T N1.7 interim (§6.4) | DM0.5 LoRA (§8.1) |
+|---|---|---|
+| Dataset | OpenArm_O6_PourWater_Sim_Dataset_0519 | same |
+| Episodes | 1000 (989,990 frames) | same |
+| Cameras | head, wrist_L, wrist_R (3) | same |
+| Tuning method | default partial-tune (`tune_projector=True, tune_diffusion_model=True`; backbone + visual encoder frozen) | LoRA (`DM05LoraConfig` defaults) |
+| LoRA rank | n/a (not a LoRA run) | r=32 |
+| LoRA alpha | n/a | 16 |
+| LoRA dropout | n/a | 0.0 |
+| Learning rate | 1e-4 | 1e-4 (`--optimizer-config.base-lr`) |
+| Warmup steps | (n1d7 profile default) | 1000 |
+| Batch size / device | (n1d7 profile default) | 8 |
+| GPU count | 1 (single H100) | 1 (single H100) |
+| Total steps | 30,000 | 30,000 |
+| Trainable params | 51.54% (see task-11-9-report.md) | 5.27% (324,281,376 / 6,153,393,584 — `lora_trainable_summary.json`'s own `trainable_ratio`) |
+| Final loss | 0.0042 | 0.0169 (HF running avg) / fm_loss 0.006085 at step 30000 (see loss curve below) |
+
+DM0.5-specific parameters (from the executed launch command, `--use-lora True
+--trainer-config.fsdp1 False --model-config.precision-policy bf16_mixed
+--nproc_per_node 1`):
+
+| Parameter | Value | Source |
+|---|---|---|
+| `chunk_size` | 50 (OpenDM default, unchanged) | `--model-config.chunk-size` not passed at train time; serve-time config (`dm05_openarm_o6.json`) sets 50 explicitly |
+| `output_action_dim` | 26 | inference-time only (`--inference-config.output-action-dim`); not a training-time parameter — OpenDM's internal action width is fixed, and the dataset's registered 26-dim all-JOINT `state_desc` (`CONVERSATION_DATA['openarm_o6_pourwater']`) is what actually drove training |
+| `action_mode` | **RELATIVE, for all 26 dims** (arms AND hands) | `DM05DataConfig.action_mode` defaults to `ActionMode.RELATIVE` (`opendm/exp/dm05_exp.py` line 283) — **not overridden** by the executed training command. `BuildAction`'s `ActionRelative` step exempts only dims tagged `RobotStateDesc.GRIPPER` from delta-encoding (its own default `non_delta_ids=(GRIPPER,)`); our dataset's `state_desc` tags all 26 dims `JOINT` (`openarm_o6_dataset.py`'s own registration, and its comment: "a 6-DoF LinkerHand is none of those [EEF/GRIPPER] ... in relative action mode GRIPPER dims are kept absolute while JOINT dims are not"), so **nothing is exempted** — every dim, including both hands, is delta-from-state. Verified two ways: read `_action_transform()`'s call site directly (no override), and independently confirmed the registration file's own comment says the same thing. (An earlier pass at this check mistakenly inferred ABSOLUTE from the *raw* LeRobot parquet's `action` column looking numerically close to `observation.state` — that's a property of the raw dataset before OpenDM's own `BuildAction`/`ActionRelative` transform runs at load time, not of what the model actually trained on. Corrected before writing this table.) |
+| `is_history` | trained **without** history regardless of the flag | design.md decision 7: `DM05DataConfig.build_dataset()` never passes `is_history` to `ChatTokenization` — only `--data-config.is-history` at *serve* time changes what the model sees. The LoRA is always trained history-free; serving decides separately whether to present history the fine-tune never saw. |
+
+**Action-mode asymmetry vs GR00T, disclosed per this project's own precedent that an
+unrecorded difference here is indistinguishable from a model difference** (this project's
+memory: action mode was worth ~13pp on a related can-sorting ablation, `n17_lr1e4_150k_0614`
+relative 89% vs `n17_lr1e4_150k_0615` absolute 76%): GR00T's `openarm_o6_modalities.py` uses a
+**mixed** representation — arms RELATIVE, hands ABSOLUTE (`_ARM_ACTION`/`_HAND_ACTION` in that
+file). DM0.5 (above) is **fully RELATIVE** — arms match GR00T, but hands do not. This is a real,
+unresolved confound for the hands dimension specifically, not something this task normalizes
+away.
+
+**Open-loop chunk-length asymmetry (design.md decision 3's third named asymmetry), disclosed
+per the plan's own instruction:** GR00T's `gr00t_infer_agent.py` steps every action of its
+returned `(16, 1, 28)` tensor before the next observation — 16 actions, ~0.5s open-loop at 30Hz.
+DM0.5 is configured at `chunk_size: 50` — ~1.7s open-loop at 30Hz, roughly 3x longer before its
+next observation. Not equalized in this comparison; reported here so it isn't mistaken for a
+model-quality difference.
+
+### 8.4 — gate: loss curve (see task-8-9-report.md for the rollout half and the verdict)
+
+DM0.5 LoRA's fm_loss, windowed ±100-step average from the locally-pulled `trainer_state.json`:
+
+| Step | fm_loss (windowed avg) |
+|---|---|
+| 1 | 0.637 |
+| 5,000 | 0.0160 |
+| 10,000 | 0.0108 |
+| 15,000 | 0.0090 |
+| 20,000 | 0.0072 |
+| 25,000 | 0.0072 |
+| 30,000 | 0.0067 |
+
+Monotonically descending (one 20k-25k flat span, not a reversal), no plateau — this half of the
+gate passes. See task-8-9-report.md for the rollout-degeneracy half and the combined verdict.
 
 ## Layout
 

@@ -3,6 +3,12 @@
 # file's `defaults.pov_list: [head]` (can-sorting's convention) must not change for other runs
 # still using it — same principle as configs/pegasus/eval_config_phase1_comparison.yaml.
 #
+# Task 8-9 — extended with DM0.5 LoRA's own clean + randomized runs (section 9 of
+# add-dm05-pourwater-eval/tasks.md), same three cameras and 200-episode target as the GR00T
+# runs below, added to this file rather than a sibling one so `run_eval.py` (invoked once, no
+# extra config flag) evaluates all six runs and produces one combined comparison in a single
+# `--target 200` invocation.
+#
 # Per-run `task:` overrides are silently dropped by run_eval.py's load_run()/client_cmd() (verified
 # by reading the source: load_run() only reads tag/policy/config/checkpoint/save_id off a run
 # entry; client_cmd() takes task from cfg.get("task", d["task"]) where cfg is the run's backend
@@ -67,3 +73,21 @@ runs:
     config: gr00t_n17_openarm_o6_pourwater_3cam_rand.json
     checkpoint: artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_lora_r32_30k_lr1e4_0904_merged
     save_id: n17_pourwater_lora_r32_30k_rand
+
+  # DM0.5 LoRA r32 -- OpenDM's own LoRA (adapter_config.json + adapter_model.safetensors at the
+  # top level, loaded natively by dm05_exp.py's build_model(), no merge step). 30k steps, same
+  # data/cameras/step-budget as the GR00T interim arm above (section 8.2); its own LoRA-vs-LoRA
+  # pair against n17_pourwater_lora_r32_30k_* above. Final train_loss=0.0169 (HF running avg),
+  # fm_loss=0.006085 at step 30000 -- see task-8-9-report.md for the full loss curve and the 8.4
+  # gate rollout evidence this run depends on having already passed.
+  - tag: dm05_pourwater_lora_3cam_clean
+    config: dm05_openarm_o6.json
+    policy: dm05
+    checkpoint: artifacts/checkpoints/dm05/pourwater_lora_3cam
+    save_id: dm05_pourwater_lora_3cam_clean
+
+  - tag: dm05_pourwater_lora_3cam_rand
+    config: dm05_openarm_o6_rand.json
+    policy: dm05
+    checkpoint: artifacts/checkpoints/dm05/pourwater_lora_3cam
+    save_id: dm05_pourwater_lora_3cam_rand

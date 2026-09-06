@@ -295,9 +295,23 @@ class JointMapper:
         Args:
             gr00t_action_dict: Action dictionary from GR00T server.
         Returns:
-            A 2D numpy array of sixteen time steps for IsaacSim environment.
+            A 2D numpy array of `chunk_len` time steps for IsaacSim environment, where
+            `chunk_len` is whatever the policy actually returned per limb (16 for GR00T's own
+            convention, but not universal -- DM0.5 returns 50-step chunks per its own
+            `chunk_size` config, and hardcoding 16 here made every DM0.5 rollout crash with
+            "could not broadcast input array from shape (50,) into shape (16,)" the first time
+            this path was ever exercised end-to-end. Every `action.<limb>` entry in
+            `gr00t_action_dict` already carries this length as its own first dimension
+            (both gr00t_client_adapter.py and dm05_client_adapter.py return
+            {"action.<limb>": (chunk_len, width)} -- only the number differs), so deriving it
+            from the data is a no-op for GR00T/StarVLA/RLDX-1 (still 16) and simply correct
+            for DM0.5.
         """
-        env_action_values_fully_step = np.zeros((16, self.num_isaacsim_action_joints), dtype=np.float32)
+        chunk_len = 16
+        for _value in gr00t_action_dict.values():
+            chunk_len = _value.shape[0]
+            break
+        env_action_values_fully_step = np.zeros((chunk_len, self.num_isaacsim_action_joints), dtype=np.float32)
         if not self.isaacsim_env_action_joint_names:
             print("ERROR CRITICAL: isaacsim_env_action_joint_names is empty. Cannot map actions. Returning zero actions.")
             return env_action_values_fully_step
@@ -308,7 +322,7 @@ class JointMapper:
                 # print(f"Warning: Action key '{gr00t_action_key}' not in GR00T action dict. Skipping.")
                 continue
 
-            # Take predicted action from the 16 (default) sequences
+            # Take predicted action from the chunk_len (16 for GR00T, 50 for DM0.5) sequences
             action_values_for_limb_step = gr00t_action_dict[gr00t_action_key]
 
             for i, gr00t_joint_name in enumerate(gr00t_limb_joint_names_list):

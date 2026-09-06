@@ -5,6 +5,7 @@
   "policy": "dm05",
   "opendm_repo": "engines/vla/opendm",
   "server_conda_env": "opendm",
+  "server_venv": ".venv",
   "exp": "opendm/exp/dm05_exp.py",
   "model_path": "artifacts/checkpoints/dm05/pourwater_lora_3cam",
   "dataset_name": "openarm_o6_pourwater",

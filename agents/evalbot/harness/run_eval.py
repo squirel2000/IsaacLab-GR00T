@@ -119,10 +119,19 @@ def server_workdir_activate(policy: str, cfg: dict, env: dict) -> tuple[Path, st
         # outside that package, so without this export "openarm_o6_pourwater" is never
         # registered and the server falls back to the "demo" dataset's 14-dim ALOHA state_desc.
         data_path = resolve_path("agents/dm05-trainbot/harness/configs")
-        return resolve_path(cfg["opendm_repo"]), (
-            f"source {shlex.quote(conda_sh)} && conda activate {cfg.get('server_conda_env', 'opendm')} "
-            f"&& export OPENDM_DATA_PATH={shlex.quote(str(data_path))}"
-        )
+        workdir = resolve_path(cfg["opendm_repo"])
+        # Pegasus built OpenDM into a conda env named "opendm" (no working conda on that box
+        # historically forced other choices, but this project's dm05-trainbot README documents
+        # conda as what Pegasus actually used for OpenDM specifically). This machine has a real
+        # conda, but section 7/8's local env build follows the OpenDM README's own recipe via
+        # `uv venv .venv` (matching the exact, already-verified Pegasus build steps) rather than
+        # provisioning a second conda env — so a uv-built venv needs the same "server_venv"
+        # escape hatch the GR00T/RLDX-1 branch below already has, not a second code path.
+        if cfg.get("server_venv"):
+            activate = f"source {shlex.quote(str(workdir / cfg['server_venv']))}/bin/activate"
+        else:
+            activate = f"source {shlex.quote(conda_sh)} && conda activate {cfg.get('server_conda_env', 'opendm')}"
+        return workdir, f"{activate} && export OPENDM_DATA_PATH={shlex.quote(str(data_path))}"
     workdir = resolve_path(cfg.get("server_repo", "engines/vla/Isaac-GR00T"))
     if cfg.get("server_venv"):  # N1.7 and RLDX-1 both live in a uv/.venv, not conda
         return workdir, f"source {shlex.quote(str(workdir / cfg['server_venv']))}/bin/activate"

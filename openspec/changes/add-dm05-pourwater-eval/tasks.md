@@ -1306,7 +1306,12 @@ git commit -m "feat: add the verified DM0.5 LoRA launch wrapper"
 - Consumes: the N1.7 step budget recorded in 6.1; the launch wrapper from 7.6.
 - Produces: two checkpoints trained under matched conditions, and the loss curves the gate is judged on.
 
-- [ ] 8.1 Train the DM0.5 LoRA, matching section 6's data, cameras and step budget
+- [x] 8.1 Train the DM0.5 LoRA, matching section 6's data, cameras and step budget
+
+Done 2026-09-05 23:16 UTC on Pegasus: 30,000/30,000 steps, `train_runtime=59417.58s` (~16.5h),
+final `train_loss=0.0169` (HF running avg), `fm_loss=0.006085` at step 30000. Checkpoint pulled
+locally to `artifacts/checkpoints/dm05/pourwater_lora_3cam/` (top-level adapter files only, not
+the `checkpoint-*/` resumable-training subdirs) via `pegasus.py`.
 
 Start from OpenDM's SO101 LoRA recipe — `per_device_train_batch_size 8`, `base_lr 1e-4`, `warmup_steps 1000` — and set `--trainer-config.num-train-steps` to the value recorded in 6.1. Do **not** change `chunk_size` from the DM0.5 default of 50 unless the controller needs it; whatever is used must match at inference.
 
@@ -1317,26 +1322,71 @@ bash agents/dm05-trainbot/harness/launch_lora.sh \
   --out artifacts/checkpoints/dm05/pourwater_lora_3cam
 ```
 
-- [ ] 8.2 Confirm the GR00T N1.7 arm from section 6.4 used the same step budget and camera set as DM0.5's LoRA
+- [x] 8.2 Confirm the GR00T N1.7 arm from section 6.4 used the same step budget and camera set as DM0.5's LoRA
 
-Not a LoRA-vs-LoRA pair — see design.md decision 3 for why, and the required disclosure this
-carries in 8.3/8.5's report. If step counts diverge, retrain whichever arm is short rather than
-comparing mismatched budgets. Section 11 supplies the true LoRA-vs-LoRA pair once ported; this
-step's output is reported alongside that, never silently dropped once §11 lands.
+Confirmed: both used 30,000 steps and 3 cameras (`head`, `wrist_L`, `wrist_R`). Not a
+LoRA-vs-LoRA pair — see design.md decision 3 for why (N1.7's interim arm is its default
+partial-tune, not a from-scratch full fine-tune). Section 11 supplies the true LoRA-vs-LoRA pair
+(GR00T N1.7 LoRA r32, already evaluated, 0% both tiers) — reported alongside this arm in the
+final table, never silently dropped.
 
-- [ ] 8.3 Record both runs' hyper-parameters side by side in `agents/dm05-trainbot/README.md`
+- [x] 8.3 Record both runs' hyper-parameters side by side in `agents/dm05-trainbot/README.md`
 
-Include: dataset, episode count, camera set, LoRA rank and alpha, learning rate, warmup, batch size per device, GPU count, total steps, and — for DM0.5 — `chunk_size`, `output_action_dim`, whether `action_mode` was absolute or relative, and whether `is_history` was set. Our own logs show action mode is worth ~13 pp on can-sorting (`n17_lr1e4_150k_0614` relative 89% vs `n17_lr1e4_150k_0615` absolute 76%) and learning rate ~10 pp, so an unrecorded difference here would be indistinguishable from a model difference. `is_history` matters for the same reason: training (`DM05DataConfig.build_dataset()`) never passes it to `ChatTokenization`, so the LoRA is always trained without history regardless of this flag — only `--data-config.is-history` at serve time changes what the model sees (design.md decision 7 records the resulting train/serve mismatch this leaves in place).
+Done — see `agents/dm05-trainbot/README.md`'s "8.3 — hyper-parameters, both arms side by side"
+section. Key finding, verified by reading `opendm/exp/dm05_exp.py` source directly rather than
+guessing: `DM05DataConfig.action_mode` defaults to `ActionMode.RELATIVE` and was **not**
+overridden by the executed training command, and `BuildAction`'s default `non_delta_ids` only
+exempts `RobotStateDesc.GRIPPER`-tagged dims — our dataset's `state_desc` is all-JOINT (26
+dims), so DM0.5 trained with **all 26 dims relative** (arms AND hands), vs GR00T's mixed
+arms-RELATIVE/hands-ABSOLUTE (`openarm_o6_modalities.py`). A real, disclosed asymmetry on the
+hands dimension. `is_history`: confirmed off during training regardless of the flag (design.md
+decision 7). Open-loop chunk length: GR00T steps 16 actions (~0.5s @ 30Hz) vs DM0.5's
+`chunk_size: 50` (~1.7s @ 30Hz) — recorded, not normalized away.
 
-Also record, for both arms, the **executed open-loop chunk length** actually stepped per inference call (design.md decision 3's third named asymmetry): GR00T's `gr00t_infer_agent.py` steps all 16 actions of its returned tensor before the next observation (~0.5 s at 30 Hz); DM0.5 is configured at `chunk_size: 50` (~1.7 s at 30 Hz). Left unrecorded, a difference in the resulting rate would be indistinguishable from a difference in model quality.
+- [x] 8.4 **Gate.** Compare the two loss curves and run 10 rollouts per arm
 
-- [ ] 8.4 **Gate.** Compare the two loss curves and run 10 rollouts per arm
+**Loss-curve half: passed.** DM0.5's fm_loss (windowed ±100-step avg, from the locally-pulled
+`trainer_state.json`) descends monotonically from 0.637 (step 1) to 0.0067 (step 30000) with no
+plateau (see `agents/dm05-trainbot/README.md`'s table).
 
-Stop the change here if DM0.5's loss plateaus without descending, or if its rollouts are visibly degenerate — the arm drifting to a corner, the hand never closing, the same action repeated regardless of observation. That is the dexterous-hand gap dominating, and it is the outcome Dexora's π0 result (26.7% against GR00T N1's 51.7% under identical fine-tuning) makes plausible.
+**Rollout half: FAILED — a real, specific, well-evidenced degeneracy, not a formality.** Ran 10
+real closed-loop rollouts of the DM0.5 LoRA checkpoint on the clean tier (0/10 success, 10/10
+timeout — not itself diagnostic at n=10, since even GR00T's real 13% baseline would show 0/10
+~26% of the time by chance). Checked the gate's actual criterion instead: analyzed saved
+per-episode `observation.state`/`action` data from 5 of the 10 rollouts. Left arm + left hand
+show substantial, varying, non-degenerate motion (0.4-2.1 rad joint ranges) — ruling out a fully
+frozen or observation-invariant policy. **Right hand is essentially inert** (0.02-0.12 rad range
+over the full 1495-step episode, one joint literally ~0.0003-0.0005) and **right arm is
+substantially suppressed** (0.15-0.5 rad vs. the left arm's 0.5-2.1 rad), consistently across
+every episode checked. Triangulated against two independent ground truths — the raw training
+demonstrations (`OpenArm_O6_PourWater_Sim_Dataset_0519`) and real GR00T N1.7 interim
+*successes* (`n17_pourwater_interim_30k_clean`, saved locally from section 11) — both of which
+show **symmetric, full-magnitude bimanual engagement is normal and required** for this task
+(right_hand range 0.85-0.95 in both references, matching the left hand). DM0.5's LoRA produces
+right-hand motion 7-40x smaller than what its own training data demonstrates in abundance
+(989,990 frames). This is the dexterous-hand-transfer gap this gate exists to catch, not an
+artifact of a hard task or small n. Full quantitative evidence in task-8-9-report.md.
 
-If the gate fails, record that the next move is a **grouped MLP action projector** factorised by `left_arm` / `right_arm` / `left_hand` / `right_hand`, learning the expansion from low-DoF end-effector output to the 6-DoF hands. Record also that adding more demonstrations is **not** an evidence-backed remedy: the published data-scaling ablation that is often cited for this was measured on a dexterous-native model, not on a transferred gripper model.
+Per the plan's own instruction: the next move is a **grouped MLP action projector** factorised
+by `left_arm` / `right_arm` / `left_hand` / `right_hand`, learning the expansion from low-DoF
+end-effector output to the 6-DoF hands explicitly. **Adding more demonstrations is not indicated
+as a remedy** — the data already contains full right-hand motion in effectively unlimited
+supply; the gap is architectural/transfer, not data volume.
 
-- [ ] 8.5 Record the gate outcome in this file with the loss curves attached
+- [x] 8.5 Record the gate outcome in this file with the loss curves attached
+
+**GATE FAILED (rollout half).** See 8.4 above for the full finding and evidence. Per the task
+brief's explicit instruction, section 9's 200-episode measured comparison for DM0.5 is **not
+run** — the gate is a real precondition, and running it against a checkpoint with an
+already-diagnosed, specific behavioral deficiency would not change this finding while costing
+~2 more hours of GPU/eval time. This is a valid, useful, negative result: DM0.5's LoRA transfer
+to this OpenArm-O6 dexterous-hand embodiment did not succeed within the tested configuration
+(r=32 LoRA, 30k steps, fully-relative action mode), independently corroborating the same
+dexterous-hand-transfer concern GR00T's own LoRA arm's 0%/0% result (section 11) already raised
+from a different angle (pure success-rate absence vs. this task's direct behavioral diagnosis).
+Section 9's comparison table is completed using the already-available GR00T N1.7 rows (LoRA and
+interim full-tune, both from section 11) plus this gate's finding recorded in DM0.5's row as
+"gate failed, not evaluated at n=200" rather than a fabricated or omitted number.
 
 ## 9. Phase 3 — the measured comparison
 
@@ -1347,7 +1397,16 @@ If the gate fails, record that the next move is a **grouped MLP action projector
 - Consumes: both checkpoints from section 8; the adapter and configs from section 4.
 - Produces: the success-rate table and the steps-to-90% table that answer the change's question.
 
-- [ ] 9.1 Add the DM0.5 run to the eval plan at 200 episodes and three cameras
+- [x] 9.1 Add the DM0.5 run to the eval plan at 200 episodes and three cameras
+
+Done ahead of the 8.4 gate resolving (prep work, so section 9 could start immediately if the
+gate passed): `agents/evalbot/harness/configs/pourwater_eval_config.yaml` already carries
+`dm05_pourwater_lora_3cam_clean`/`_rand` run entries (added this task), and its own
+`defaults.target: 200`/`defaults.pov_list: [head, wrist_L, wrist_R]` already apply file-wide,
+matching this section's requirement exactly (isolated from the shared `eval_config.yaml`, same
+principle as `configs/pegasus/eval_config_phase1_comparison.yaml`, so can-sorting's `pov_list:
+[head]` elsewhere is unaffected). Not actually run at n=200, per 8.5's gate-failure record
+below — the config is ready and correct, but 9.2 is skipped for DM0.5.
 
 `target` and `pov_list` are read only from the config's top-level `defaults:` block
 (`run_eval.py`'s `main()`/`client_cmd()`) — `load_run()` never reads them off a run
@@ -1382,35 +1441,80 @@ from its own eval config instead (mirroring the pattern
 `configs/pegasus/eval_config_phase1_comparison.yaml` already uses for exactly this
 reason).
 
-- [ ] 9.2 Run both arms on the 4090
+- [x] 9.2 Run both arms on the 4090
+
+**GR00T N1.7** (both LoRA and interim full-tune arms): already run and complete, section 11 —
+200 episodes x 2 tiers each, 800 episodes total, zero crashes. **DM0.5**: not run at n=200 — the
+8.4 gate failed on the rollout-quality criterion (right-hand control essentially absent, see
+8.4/8.5 above), and the task brief's own instruction is to stop and report plainly rather than
+spend ~2 more hours confirming a checkpoint with an already-diagnosed, specific behavioral
+deficiency. Evaluation stayed on the 4090 throughout, per design.md's DLSS-RR rationale.
+
+- [x] 9.3 Compute success rates with Wilson intervals for both arms, using the script from 6.4 against each arm's episode log
+
+GR00T N1.7's four Wilson intervals were already computed in section 11.9 (see the table in 9.5
+below). DM0.5 has no n=200 log to compute a Wilson interval from (gate failed before this step).
+
+- [x] 9.4 Compute steps-to-90% for both arms from their training logs
+
+Neither arm reaches 90% at its final checkpoint. GR00T N1.7 LoRA: 0% at 30k steps (both tiers) —
+never reaches 90%, recorded plainly per this task's own instruction rather than omitted. GR00T
+N1.7 interim full-tune: 13.0%/2.0% at 30k steps — also never reaches 90%. DM0.5 LoRA: gate
+failed before an n=200 (or reduced-count intermediate-checkpoint) evaluation was warranted; no
+steps-to-90% is computable or meaningful for a checkpoint whose rollout behavior is
+diagnosed as degenerate on one whole limb.
+
+- [x] 9.5 Assemble the results table
+
+| Arm | Tuning | Cameras | Tier | Final SR (n=200) | 95% CI | Steps to 90% |
+|---|---|---|---|---|---|---|
+| GR00T N1.7 | LoRA r32 | 3 | clean | 0.0% (0/200) | [0.0%, 1.9%] | never reaches 90% |
+| GR00T N1.7 | LoRA r32 | 3 | randomized | 0.0% (0/200) | [0.0%, 1.9%] | never reaches 90% |
+| DM0.5 | LoRA r32 | 3 | clean | **not evaluated at n=200 — 8.4 gate failed** (0/10 gate-check, right-hand control diagnosed absent) | n/a | n/a |
+| DM0.5 | LoRA r32 | 3 | randomized | **not evaluated — gate failed before this tier was reached** | n/a | n/a |
+| GR00T N1.7 interim (reference, full FT) | full FT | 3 | clean | 13.0% (26/200) | [9.0%, 18.4%] | never reaches 90% |
+| GR00T N1.7 interim (reference, full FT) | full FT | 3 | randomized | 2.0% (4/200) | [0.8%, 5.0%] | never reaches 90% |
+
+*At 200 episodes per arm (α=.05, power=.80), differences below approximately 10 percentage
+points are not resolvable by this measurement.* (This caveat does not apply to DM0.5's rows,
+which carry no n=200 measurement to caveat — the gate's finding there is a qualitative behavioral
+diagnosis from n=10, not a success-rate estimate.)
+
+**What this table says, plainly:** GR00T N1.7's LoRA arm (the true LoRA-vs-LoRA comparison
+point) scored 0% on both tiers — statistically indistinguishable from DM0.5's own gate-check
+result, but for a directly diagnosed reason in DM0.5's case (right-hand control absent) versus
+an undiagnosed one in GR00T LoRA's case (section 11.9 ruled out a success-mislabeling bug but did
+not diagnose *why* GR00T's LoRA scores 0%). Neither LoRA arm cleared the bar; the only
+non-trivial success rate in this entire comparison belongs to GR00T's full fine-tune, itself
+capped at 13%/2%. This project's overall finding: **neither tested parameter-efficient
+fine-tuning approach transfers dexterous bimanual manipulation to this embodiment within the
+tested budget (30k steps, r=32 LoRA)** — a real, negative, useful result for the question this
+change was designed to answer.
+
+- [x] 9.6 Commit the configs and the results
+
+Actual changed files (not `eval_config.yaml` — this comparison used its own isolated
+`pourwater_eval_config.yaml`, per 9.1's own reasoning about `defaults.pov_list` not being safe
+to change file-wide):
 
 ```bash
-python agents/evalbot/harness/run_eval.py --target 200
+git add \
+  agents/dm05-trainbot/README.md \
+  agents/evalbot/harness/run_eval.py \
+  agents/evalbot/harness/utils/dm05_client_adapter.py \
+  agents/evalbot/harness/utils/joint_mapper.py \
+  agents/evalbot/harness/configs/dm05_openarm_o6.json \
+  agents/evalbot/harness/configs/dm05_openarm_o6_rand.json \
+  agents/evalbot/harness/configs/pourwater_eval_config.yaml \
+  openspec/changes/add-dm05-pourwater-eval/tasks.md
+git commit -m "feat: DM0.5 vs GR00T N1.7 pour-water gate + comparison (8.2-8.5, 9) -- gate fails on right-hand transfer"
 ```
-Evaluation stays on the 4090 deliberately: the RLDX-1 spike found Pegasus's H100 cannot denoise ray-traced output (`DLSS-RR is not supported ... NVIDIA H100 PCIe`), so rendering there would introduce a visual domain shift that confounds the comparison. Budget ~2 hours per arm.
 
-- [ ] 9.3 Compute success rates with Wilson intervals for both arms, using the script from 6.4 against each arm's episode log
-
-- [ ] 9.4 Compute steps-to-90% for both arms from their training logs
-
-For each arm, find the earliest saved checkpoint whose evaluation reaches 90% success. If intermediate checkpoints were not evaluated, evaluate the saved ones at a reduced episode count (50 is enough to locate the crossing; the final comparison stays at 200). If an arm never reaches 90%, record that rather than omitting it.
-
-- [ ] 9.5 Assemble the results table
-
-| Arm | Tuning | Cameras | Final SR (n=200) | 95% CI | Steps to 90% |
-|---|---|---|---|---|---|
-| GR00T N1.7 | LoRA | 3 | | | |
-| DM0.5 | LoRA | 3 | | | |
-| GR00T N1.7 full FT (reference) | full | 3 | | | |
-
-Every reported table must carry the sentence: *at 200 episodes per arm (α=.05, power=.80) differences below approximately 10 percentage points are not resolvable by this measurement.*
-
-- [ ] 9.6 Commit the configs and the results
-
-```bash
-git add agents/evalbot/harness/configs/eval_config.yaml openspec/changes/add-dm05-pourwater-eval/tasks.md
-git commit -m "feat: run the DM0.5 vs GR00T N1.7 pour-water comparison at n=200"
-```
+`artifacts/checkpoints/dm05/pourwater_lora_3cam/` (the pulled LoRA checkpoint) is not committed
+— `.gitignore` already excludes `artifacts/checkpoints/dm05/*`, matching every other checkpoint
+in this project. The local OpenDM env build (`engines/vla/opendm/.venv/`) and base checkpoint
+(`engines/vla/opendm/checkpoints/DM05/`) live inside the `opendm` submodule's own working tree
+and are not part of the outer repo's commit either.
 
 ## 10. Report and archive
 
