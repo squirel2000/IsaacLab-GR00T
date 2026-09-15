@@ -15,6 +15,7 @@ keys, never hardcoded paths.
 | [`rldx-trainbot/`](rldx-trainbot/) | Research evaluation of RLWRLD RLDX-1 vs the GR00T N1.7 baseline (**non-commercial weights** — see its charter) | charter + harness |
 | [`dm05-trainbot/`](dm05-trainbot/) | Research evaluation of Dexmal DM0.5 vs the GR00T N1.7 baseline on pour-water | charter + harness |
 | [`evalbot/`](evalbot/) | Post-training closed-loop evaluation in IsaacLab | charter + harness |
+| [`robodojo-evalbot/`](robodojo-evalbot/) | RoboDojo/XPolicyLab evaluation of existing GR00T-N1.7 / OpenDM checkpoints on RoboDojo's own benchmark | charter + harness |
 | [`rosbot/`](rosbot/) | OpenArm ROS2 bring-up (sim / RViz / controllers) | charter + runbook |
 | [`teleopbot/`](teleopbot/) | Teleoperation + demonstration data collection | charter + runbook |
 

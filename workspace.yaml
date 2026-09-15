@@ -29,6 +29,9 @@ openarm_ros2: engines/robot/openarm_ros2
 openarm_teleop: engines/robot/openarm_teleop
 gallop_teleop: engines/robot/gallop_teleop
 
+# --- benchmark engines (external eval harnesses) ---
+robodojo: engines/bench/RoboDojo
+
 # --- shared tools (inside the control plane) ---
 common_tools: agents/tools/common
 
