@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import datetime
 import os
-import re
 import shlex
 import threading
 import time
@@ -26,73 +25,14 @@ import pipeline_progress as pp
 from gpu_monitor import connect_with_retry
 from pipeline_logging import get_logger
 from pipeline_paths import LOGS_DIR
+from eval_log import build_eval_config as _build_eval_config, parse_eval_log
 
 log = get_logger("eval")
 
-# Same per-episode line as agents/evalbot/harness/analysis/aggregate.py:
-#   "Episode N finished after S steps (Success: True/False, ...)"
-_EP = re.compile(r"Success:\s*(True|False)")
-
-
-# --------------------------------------------------------------------------- #
-#  Pure helpers (unit-tested)
-# --------------------------------------------------------------------------- #
-def parse_eval_log(text: str) -> dict:
-    """Count episodes + successes in a combined-episodes log → {n, success, rate}."""
-    n = succ = 0
-    for line in text.splitlines():
-        m = _EP.search(line)
-        if m:
-            n += 1
-            succ += m.group(1) == "True"
-    return {"n": n, "success": succ, "rate": (succ / n if n else 0.0)}
-
-
 def build_eval_config(config: dict, output_dir: str, run_name: str, plugin) -> str:
-    """Render a one-run eval_config.yaml pointing at the trained checkpoint, using the
-    active plugin's own evalbot backend config and a LOW episode count — this stage is a
-    smoke check, not the scored comparison (that's LOCAL_EVAL, Task 8)."""
-    import yaml
     ev = config.get("eval", {}) or {}
-    spec = {
-        "defaults": {
-            "task": ev.get("task", "Isaac-Pour-Water-OpenArm-DexHand-v0"),
-            "target": int(ev.get("smoke_episodes", 3)),
-            "max_attempts": int(ev.get("max_attempts", 12)),
-            "jobs": 1,
-            "headless": True,
-            "save_video": bool(ev.get("save_video", False)),
-            "filter": True,
-            # Default True matches the pre-refactor can-sorting convention this was copied
-            # from -- but when True, evalbot's gr00t_infer_agent.py unconditionally reads a
-            # can-sorting-specific obs["scene_obs"]["target_object_color"] key that
-            # pour-water's scene_obs doesn't have (crashes with KeyError; found live via
-            # LOCAL_EVAL, 2026-09-19 -- same bug, this stage shares the same config shape).
-            # Set eval.multitask: false for pour-water.
-            "multitask": bool(ev.get("multitask", True)),
-            # Same fix/reasoning as local_eval.py's pov_list (found live 2026-09-19): a
-            # single "head" camera triggers gr00t_infer_agent.py's single-camera
-            # backward-compat wire key, which the pour-water checkpoint's 3-camera
-            # processor_config.json rejects. Set eval.pov_list for pour-water.
-            "pov_list": ev.get("pov_list", ["head"]),
-            "openarm_hand_type": ev.get("openarm_hand_type", "linkerhand_o6"),
-            "client_timeout_s": int(ev.get("client_timeout_s", 14400)),
-            "server_ready_timeout_s": int(ev.get("server_ready_timeout_s", 900)),
-            "server_ready_string": "Server is ready and listening",
-            "logdir": "agents/evalbot/var/eval/logs",
-        },
-        "env": {
-            "isaaclab_repo": ev.get("isaaclab_repo", "IsaacLab"),
-            "isaaclab_conda_env": ev.get("isaaclab_conda_env", "env_isaaclab"),
-            "conda_sh": ev.get("conda_sh", "") or "",
-        },
-        "runs": [{
-            "tag": run_name, "policy": plugin.name,
-            "config": str(plugin.eval_client_config()),
-            "save_id": run_name, "checkpoint": str(output_dir),
-        }],
-    }
-    return yaml.safe_dump(spec, sort_keys=False)
+    return _build_eval_config(config, output_dir, run_name, plugin,
+                              episodes=int(ev.get("smoke_episodes", 3)), headless=True)
 
 
 def _h100_repo_root(config: dict, profile: dict) -> str:

@@ -40,7 +40,7 @@ mimic flow; dataset metadata via
 ## Tests
 
 ```bash
-python3 -m unittest discover -s agents/vla-trainbot/tests   # 64 CPU-only tests
+python3 -m unittest discover -s agents/vla-trainbot/tests   # 110 CPU-only tests
 ```
 
 ## Troubleshooting

@@ -28,6 +28,7 @@ import pipeline_progress as pp
 import training_plugin as tplug
 from gpu_monitor import connect_with_retry
 from pipeline_logging import get_logger
+from pipeline_retry import retry
 from pipeline_paths import LOGS_DIR, METRICS_PATH
 
 log = get_logger("training")
@@ -75,8 +76,7 @@ def build_finetune_cfg(config: dict, model_cfg: dict, plugin, gpu_id: int, datas
     ``build_train_command`` is called BEFORE ``resolve_best_checkpoint``/``package_checkpoint``
     (deliberately, not just in dict-literal order): some plugins (e.g. gr00t_n17) only know
     the final checkpoint's name via internal state set as a side effect of building the
-    train command (max_steps). Do not revert to passing a placeholder checkpoint path —
-    Task 6 Phase A found this exact mistake would delete every real checkpoint post-training."""
+    train command (max_steps). A placeholder checkpoint path can select the wrong checkpoint."""
     output_dir = str(model_cfg["output_dir"])
     base = os.path.basename(output_dir)
     zip_name = base + ".zip"
@@ -145,12 +145,19 @@ def _wait_started(s, state_rel: str, timeout: int = 120) -> bool:
     Uses the reliable /files endpoint (not the kernel websocket), so it works even when
     the launch ack stalled under load.
     """
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if rf.read_text(s, f"{state_rel}/status"):     # wrapper writes RUNNING at start
-            return True
-        time.sleep(5)
-    return bool(rf.read_text(s, f"{state_rel}/status"))
+    class _StatusNotReady(Exception):
+        pass
+
+    def status_exists():
+        if not rf.read_text(s, f"{state_rel}/status"):
+            raise _StatusNotReady("status file has not appeared")
+        return True
+
+    try:
+        return retry(status_exists, attempts=max(1, (timeout + 4) // 5 + 1), interval=5,
+                     label="training start", exceptions=(_StatusNotReady,))
+    except RuntimeError:
+        return False
 
 
 def _launch(s, cfg: dict, state) -> dict:

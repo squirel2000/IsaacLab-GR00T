@@ -8,10 +8,8 @@ from where it left off (training keeps running on Pegasus regardless of local dr
 LOCAL_EVAL runs right after DOWNLOADING lands the checkpoint locally: a full-episode-count
 closed-loop IsaacSim eval directly on this machine, no Pegasus hop needed.
 
-Wi-Fi is managed at stage boundaries: the external network (CJ86GJI4_5G) reaches Pegasus
-for GPU_WAIT/TRAINING/EVAL/DOWNLOADING. There is no LAN hop anymore — the orchestrator
-now runs directly on asus-4090, so DOWNLOADING lands the checkpoint at its final local
-path with no separate deploy step.
+Pegasus stages require network reachability. DOWNLOADING lands checkpoints at their final
+local path, with no separate deploy step.
 
 Usage (PowerShell):
     python pipeline_runner.py --reset            # start fresh from IDLE
@@ -59,12 +57,6 @@ HANDLERS = {
 }
 
 
-def finalize(config: dict, state: PipelineState) -> None:
-    """No-op now that the DEPLOYING stage's Wi-Fi switch is gone (Task 5) — kept as a
-    stable call site in case a future stage needs end-of-run cleanup."""
-    return
-
-
 def run_pipeline(config: dict, state: PipelineState, model_name: str) -> None:
     """Drive the state machine to DONE, resuming from state.current."""
     state.set_profile(model_name)
@@ -98,7 +90,6 @@ def run_pipeline(config: dict, state: PipelineState, model_name: str) -> None:
         state.complete(stage)
         log.info("Stage %s done -> next: %s", stage.value, state.current.value)
 
-    finalize(config, state)
     _print_summary(state)
 
 
@@ -177,10 +168,8 @@ def _pid_alive(pid: int) -> bool:
 def _acquire_single_instance_lock() -> None:
     """Refuse to start a second concurrent orchestrator.
 
-    Two runners at once fight over the Wi-Fi (one switching to the LAN for deploy, another to the
-    internet) and append to the same download file — which corrupted a checkpoint and left the
-    laptop off the external SSID. A PID lockfile enforces exactly one; a stale lock from a
-    dead/killed process (e.g. the laptop slept) is reclaimed automatically.
+    Two runners can append to the same download file. A PID lockfile enforces exactly one;
+    a stale lock from a dead or killed process is reclaimed automatically.
     """
     lock = LOGS_DIR / "pipeline.lock"
     if lock.exists():
@@ -200,8 +189,8 @@ def _acquire_single_instance_lock() -> None:
 
 
 def cmd_run(config, state, model_name, reset=False) -> None:
-    """Reset (optional) then drive the pipeline; restore connectivity on failure."""
-    _acquire_single_instance_lock()                  # one orchestrator only (no Wi-Fi/download races)
+    """Reset (optional) then drive the pipeline; recheck connectivity on failure."""
+    _acquire_single_instance_lock()                  # one orchestrator only (no download races)
     if reset:
         state.reset()
         pp.clear()
@@ -211,7 +200,7 @@ def cmd_run(config, state, model_name, reset=False) -> None:
     except SystemExit as e:
         log.error(str(e))
         try:
-            net_util.ensure_reachable(config)    # only switches if actually offline
+            net_util.ensure_reachable(config)
         except Exception:                        # noqa: BLE001
             pass
         raise

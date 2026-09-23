@@ -40,9 +40,7 @@ class Stage(str, Enum):
 
 # Linear order the pipeline walks. EVAL runs closed-loop smoke-eval on the H100 right
 # after training (low episode count; no-op when config eval.enabled is false).
-# LOCAL_EVAL runs the full-episode-count eval on asus-4090 after the checkpoint is
-# downloaded (added when DEPLOYING was removed — see Task 5/8 of the plan this
-# implements).
+# LOCAL_EVAL runs the full-episode-count eval on asus-4090 after the checkpoint is downloaded.
 ORDER: list[Stage] = [
     Stage.IDLE, Stage.GPU_WAIT, Stage.TRAINING, Stage.EVAL, Stage.DOWNLOADING,
     Stage.LOCAL_EVAL, Stage.REPORTING, Stage.DONE,

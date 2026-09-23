@@ -30,10 +30,7 @@ class RunnerTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp()) / "pipeline_state.json"
         self.calls = []           # ordered (stage) handler invocations
         # network is a no-op that always "succeeds"
-        for fn in ("switch_wifi", "ensure_reachable", "ensure_external"):
-            p = mock.patch.object(pr.net_util, fn, lambda *a, **k: True)
-            p.start(); self.addCleanup(p.stop)
-        p = mock.patch.object(pr.net_util, "wait_for_host", lambda *a, **k: True)
+        p = mock.patch.object(pr.net_util, "ensure_reachable", lambda *a, **k: True)
         p.start(); self.addCleanup(p.stop)
         # pegasus preflight check is also mocked
         p = mock.patch.object(pegasus_preflight, "ensure_pegasus_tunnel", lambda *a, **k: None)

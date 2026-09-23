@@ -18,6 +18,7 @@ from gpu_monitor import connect_with_retry
 from training_monitor import build_finetune_cfg, info_from_state
 from pipeline_logging import get_logger
 from pipeline_paths import REPO_ROOT
+from pipeline_retry import retry
 
 log = get_logger("download")
 
@@ -37,11 +38,8 @@ def extract_to_checkpoint_dir(zip_local: Path, checkpoint_output_dir: str) -> Pa
     Replaces the old cross-machine SSH deploy: since the orchestrator now runs directly
     on asus-4090, "deploying" a checkpoint is just placing it at its final local path.
 
-    A relative `checkpoint_output_dir` is resolved against REPO_ROOT, never the calling
-    process's own cwd -- found live (2026-09-19): the orchestrator is launched from
-    agents/vla-trainbot/, so a bare `Path("artifacts/checkpoints/gr00t/")` silently
-    extracted one level too deep (agents/vla-trainbot/artifacts/...) instead of the repo
-    root, and nothing downstream re-validated the recorded path.
+    A relative `checkpoint_output_dir` is resolved against REPO_ROOT, not the process
+    cwd, so all stages use the same checkpoint location.
     """
     dest_root = Path(checkpoint_output_dir)
     if not dest_root.is_absolute():
@@ -116,31 +114,26 @@ def run(config: dict, state, plugin) -> Path:
     th = threading.Thread(target=_feeder, daemon=True)
     th.start()
 
-    last = None
     try:
-        for attempt in range(1, retry_max + 1):
-            try:
-                got = rf.download(s, cfg, info)     # resumable + size + sha256 verified
-                size = _size(Path(got))
-                state.record_outputs(zip_local=str(got), zip_size=size)
-                pp.update("download", done=size, total=total or size, pct=100,
-                          rate_mbps=0, eta_sec=0)
-                log.info("Downloaded + verified %s (%d bytes).", got, size)
-                extracted = extract_to_checkpoint_dir(Path(got), plugin.checkpoint_output_dir)
-                state.record_outputs(checkpoint_local=str(extracted))
-                log.info("Extracted checkpoint to %s (final local location).", extracted)
-                return extracted
-            except SystemExit as e:                 # verification/status error
-                last = e
-                log.warning("download attempt %d/%d failed: %s", attempt, retry_max, e)
-                time.sleep(10)
-            except Exception as e:                  # noqa: BLE001 - network etc.: reconnect
-                last = e
-                log.warning("download attempt %d/%d errored (%s); reconnecting",
-                            attempt, retry_max, type(e).__name__)
+        def download_once():
+            got = rf.download(s, cfg, info)          # resumable + size + sha256 verified
+            size = _size(Path(got))
+            state.record_outputs(zip_local=str(got), zip_size=size)
+            pp.update("download", done=size, total=total or size, pct=100,
+                      rate_mbps=0, eta_sec=0)
+            log.info("Downloaded + verified %s (%d bytes).", got, size)
+            extracted = extract_to_checkpoint_dir(Path(got), plugin.checkpoint_output_dir)
+            state.record_outputs(checkpoint_local=str(extracted))
+            log.info("Extracted checkpoint to %s (final local location).", extracted)
+            return extracted
+
+        def reconnect(_attempt, error):
+            nonlocal s
+            if not isinstance(error, SystemExit):
                 s = connect_with_retry(config)
-                time.sleep(10)
-        raise RuntimeError(f"download failed after {retry_max} attempts: {last}")
+
+        return retry(download_once, attempts=retry_max, interval=10, label="download",
+                     on_error=reconnect, exceptions=(Exception, SystemExit))
     finally:
         stop.set()
         th.join(timeout=2)

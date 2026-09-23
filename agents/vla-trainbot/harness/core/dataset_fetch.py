@@ -18,14 +18,6 @@ def ensure_dataset_on_pegasus(s, dataset_key: str, model_cfg: dict, config: dict
     `/data/VLA/datasets`, matching auto_finetune's own convention); `config["onedrive"]`
     provides `base` (the rclone remote:path prefix) for the fallback pull.
 
-    NOTE for whoever wires this in: this function needs a live Pegasus session (`s`),
-    which neither plugin's `prepare_dataset` has access to at this point in the plan —
-    `gr00t_n17`'s (Task 3) and `dm05`'s (Task 9) `prepare_dataset` methods are both called
-    before a session is threaded through. Task 10 restructures `training_monitor.py::run`
-    to obtain the session earlier and pass it into `prepare_dataset(..., s=s)` for exactly
-    this reason — Task 10 is where BOTH plugins' `prepare_dataset` actually start calling
-    this function, not this task. Do not consider this function "integrated" until Task 10
-    Step 3/5 land; this task only builds and unit-tests the function itself.
     """
     base_dir = str(model_cfg["h100_datasets_dir"]).rstrip("/")
     remote_path = f"{base_dir}/{dataset_key}"

@@ -17,7 +17,7 @@ import pegasus as pg  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import convert_lerobot_to_jsonl as convert  # noqa: E402
 
-# Confirmed against engines/vla/opendm/opendm/trainer/trainer.py (Task 9 Step 2):
+# DMTrainer delegates log output to transformers.Trainer's ProgressCallback:
 # DMTrainer subclasses transformers.Trainer and only overrides log() to merge its own
 # loss_cache (*_loss keys) and an explicit 'step' key into the SAME logs dict before
 # calling super().log(logs, ...) -- it never prints/logs per-step progress itself
@@ -33,26 +33,16 @@ import convert_lerobot_to_jsonl as convert  # noqa: E402
 # by _RE_PROGRESS (that pattern only fires on tqdm's own bar-render lines) -- this
 # plugin's dm05 runs simply don't get step/total from the dict line, only from the
 # tqdm line, exactly like gr00t_n17.
-_RE_PROGRESS = re.compile(r"(\d+)\s*/\s*(\d+)\s*\[")
-# Values are quoted strings in OpenDM's actual dict repr ('loss': '0.04933'), not bare floats
-# like GR00T's own HF-Trainer logs -- confirmed live 2026-09-23 against the real remote
-# training log (task 11's dm05 validation run), which is why this plugin's own progress
-# parsing showed loss=None the whole time despite OpenDM logging every step. The optional
-# `'?` on both sides tolerates either form, so this still matches if a future OpenDM version
-# stops quoting them.
-_RE_LOSS = re.compile(r"'loss':\s*'?([0-9.eE+-]+)'?")
-_RE_LR = re.compile(r"'learning_rate':\s*'?([0-9.eE+-]+)'?")
-_RE_GRAD = re.compile(r"'grad_norm':\s*'?([0-9.eE+-]+)'?")
-_RE_EVAL = re.compile(r"'eval_loss':\s*'?([0-9.eE+-]+)'?")
-
-
-def _f(m):
-    return float(m.group(1)) if m else None
+# OpenDM may quote numeric values; optional quotes also accept bare values.
 
 
 class Plugin(TrainingPlugin):
     name = "dm05"
     checkpoint_output_dir = "artifacts/checkpoints/dm05/"
+    _RE_LOSS = re.compile(r"'loss':\s*'?([0-9.eE+-]+)'?")
+    _RE_LR = re.compile(r"'learning_rate':\s*'?([0-9.eE+-]+)'?")
+    _RE_GRAD = re.compile(r"'grad_norm':\s*'?([0-9.eE+-]+)'?")
+    _RE_EVAL = re.compile(r"'eval_loss':\s*'?([0-9.eE+-]+)'?")
 
     def prepare_dataset_registration(self, s, cfg: dict) -> None:
         """Upload configs/openarm_o6_dataset.py to Pegasus's OPENDM_DATA_PATH once, so
@@ -113,22 +103,6 @@ class Plugin(TrainingPlugin):
         )
         quoted_args = " ".join(shlex.quote(a) for a in args)
         return f"{env} bash {shlex.quote(script)} {quoted_args}"
-
-    def parse_progress_line(self, line: str) -> dict | None:
-        """Confirmed in Task 9 Step 2: OpenDM's DMTrainer is a thin transformers.Trainer
-        subclass and its logs are printed in the identical HF-Trainer dict-repr style
-        GR00T's plugin already parses (same field names: loss/grad_norm/learning_rate/
-        eval_loss); reuse that plugin's regex approach verbatim."""
-        m = _RE_PROGRESS.search(line)
-        progress = {"step": int(m.group(1)), "total": int(m.group(2))} if m else {}
-        lm = _RE_LOSS.search(line)
-        if lm:
-            return {**progress, "loss": float(lm.group(1)),
-                    "lr": _f(_RE_LR.search(line)), "grad_norm": _f(_RE_GRAD.search(line))}
-        em = _RE_EVAL.search(line)
-        if em:
-            return {**progress, "eval_loss": float(em.group(1))}
-        return None
 
     def resolve_best_checkpoint(self, run_dir: Path) -> Path:
         """LoRA runs via launch_lora.sh write directly into --trainer-config.output-dir

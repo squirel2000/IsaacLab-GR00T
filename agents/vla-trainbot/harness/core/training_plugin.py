@@ -11,6 +11,7 @@ and instantiates that model's `Plugin` class.
 from __future__ import annotations
 
 import importlib
+import re
 import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -41,13 +42,33 @@ class TrainingPlugin(ABC):
         by the caller (this method does not add `nohup`/`setsid` itself — the shared
         wrapper-script generator in Task 4/10 does that once, for every model)."""
 
-    @abstractmethod
     def parse_progress_line(self, line: str) -> dict | None:
         """Parse one training-log line into a dict with any of
         {step, total, loss, lr, grad_norm, eval_loss}, or None if the line carries no
         progress signal. May always return None if this model's log format doesn't
         support step-level parsing (documented per-plugin; the pipeline degrades to
         coarse running/done status when this is the case)."""
+        m = self._RE_PROGRESS.search(line)
+        progress = {"step": int(m.group(1)), "total": int(m.group(2))} if m else {}
+        loss = self._RE_LOSS.search(line)
+        if loss:
+            return {**progress, "loss": float(loss.group(1)),
+                    "lr": self._float_match(self._RE_LR.search(line)),
+                    "grad_norm": self._float_match(self._RE_GRAD.search(line))}
+        evaluation = self._RE_EVAL.search(line)
+        if evaluation:
+            return {**progress, "eval_loss": float(evaluation.group(1))}
+        return None
+
+    _RE_PROGRESS = re.compile(r"(\d+)\s*/\s*(\d+)\s*\[")
+    _RE_LOSS = re.compile(r"'loss':\s*([0-9.eE+-]+)")
+    _RE_LR = re.compile(r"'learning_rate':\s*([0-9.eE+-]+)")
+    _RE_GRAD = re.compile(r"'grad_norm':\s*([0-9.eE+-]+)")
+    _RE_EVAL = re.compile(r"'eval_loss':\s*([0-9.eE+-]+)")
+
+    @staticmethod
+    def _float_match(match):
+        return float(match.group(1)) if match else None
 
     @abstractmethod
     def resolve_best_checkpoint(self, run_dir: Path) -> Path:

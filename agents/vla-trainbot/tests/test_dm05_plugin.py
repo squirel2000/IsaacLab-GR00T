@@ -137,12 +137,14 @@ class PrepareDatasetCallsReuseCheckTests(unittest.TestCase):
         with mock.patch.object(dm05_plugin.Plugin, "prepare_dataset_registration"), \
              mock.patch.object(dm05_plugin.dataset_fetch, "ensure_dataset_on_pegasus",
                         return_value="/data/VLA/datasets/pour_water") as m_fetch, \
-             mock.patch.object(dm05_plugin.convert, "convert", return_value=1):
+             mock.patch.object(dm05_plugin.convert, "convert", return_value=1), \
+             mock.patch.object(dm05_plugin.pg, "sh", return_value=("EXISTS", 0)):
             p.prepare_dataset("pour_water", {
                 "jsonl_dir": "/tmp/nonexistent-jsonl-dir-for-test",
                 "image_dir": "/data/VLA/tingying/datasets/pourwater/",
                 "h100_datasets_dir": "/data/VLA/datasets",
                 "opendm_data_path": "/data/VLA/tingying/dm05_dataset_configs",
+                "remote_jsonl_dir": "/data/VLA/datasets/pour_water_jsonl",
             }, s=fake_session)
         m_fetch.assert_called_once_with(fake_session, "pour_water",
                                         {"h100_datasets_dir": "/data/VLA/datasets"}, {})

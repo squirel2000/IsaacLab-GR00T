@@ -213,16 +213,9 @@ class _PegasusHwCache:
     On any failure the session is dropped so the next tick reconnects, and the last error
     is surfaced in the payload instead of going silently stale.
 
-    ``connect_with_retry``/``pg.sh`` sit on top of a plain ``requests`` session with no
-    connect/read timeout of its own (seen live 2026-09-20/21: an unrelated caller hit
-    "Connection timed out. (connect timeout=None)" against the same Pegasus proxy host) --
-    without a hard ceiling here, a single bad connection attempt can wedge this thread for
-    good, silently freezing ``updated_at`` while `/api/pegasus_hw` keeps serving the same
-    stale snapshot forever (found live: froze for 8+ hours with `error: null`, meaning the
-    loop never even reached its own except block again). ``_ITER_TIMEOUT_S`` bounds each
-    iteration via a watchdog thread so the loop always comes back around, even if the
-    stuck network call itself never returns (the leaked worker thread is a daemon and
-    costs nothing at rest).
+    ``connect_with_retry``/``pg.sh`` use a requests session without a connect/read timeout.
+    ``_ITER_TIMEOUT_S`` bounds each refresh so a stuck network call cannot freeze the cache;
+    the worker is a daemon and may finish independently.
     """
     _ITER_TIMEOUT_S = 90.0
 
@@ -242,10 +235,7 @@ class _PegasusHwCache:
         out, rc = pg.sh(self._session, _HW_QUERY_CMD, timeout=20)
         if rc != 0:
             raise RuntimeError(f"hw query failed (rc={rc}): {out.strip()[:200]}")
-        # Local time, matching pipeline_state.py's own `_now()` -- found live 2026-09-21:
-        # this used to be `utcnow()`, so the dashboard showed two different timestamps
-        # (Pipeline panel local, Pegasus panel UTC) side by side with no label, which
-        # looked like the GPU panel was stale/wrong by a fixed 8h offset.
+        # Use local time to match pipeline_state.py's `_now()` timestamps.
         return {**parse_pegasus_hw(out), "error": None,
                 "updated_at": datetime.datetime.now().isoformat()}
 
