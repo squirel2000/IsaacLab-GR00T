@@ -430,10 +430,23 @@ def _ws_proxy_kwargs():
 
 
 def _open_ws(s, kid, timeout):
-    """Open an authenticated WebSocket to a kernel's message channels."""
+    """Open an authenticated WebSocket to a kernel's message channels.
+
+    `sslopt` here is websocket-client's OWN ssl context, entirely separate from the
+    `requests` session's -- REQUESTS_CA_BUNDLE/SSL_CERT_FILE (and truststore) only cover
+    `requests` calls (login, put, get). Without this, a machine that needs an explicit CA
+    bundle for `make_session()` would still fail here with the same
+    CERTIFICATE_VERIFY_FAILED, on every exec (this websocket is what run()/sh() use), even
+    though login itself succeeded moments earlier -- found 2026-09-23 launching the dm05
+    validation run from a fresh machine with no ASUS CA in its OS trust store.
+    """
     from websocket import create_connection
     cookie = "; ".join(f"{c.name}={c.value}" for c in s.cookies)
-    sslopt = {"cert_reqs": ssl.CERT_NONE} if getattr(s, "_insecure", False) else None
+    if getattr(s, "_insecure", False):
+        sslopt = {"cert_reqs": ssl.CERT_NONE}
+    else:
+        ca_bundle = _configured_ca_bundle()
+        sslopt = {"ca_certs": ca_bundle} if ca_bundle else None
     return create_connection(BASE.replace("https://", "wss://") + f"/api/kernels/{kid}/channels",
                              header=[f"Cookie: {cookie}", f"X-XSRFToken: {s.cookies.get('_xsrf')}"],
                              timeout=timeout, sslopt=sslopt, **_ws_proxy_kwargs())

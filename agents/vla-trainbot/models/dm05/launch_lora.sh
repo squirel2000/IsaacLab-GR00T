@@ -129,6 +129,12 @@ USE_LORA="${USE_LORA:-1}"
 PRECISION_POLICY="${PRECISION_POLICY:-auto}"
 LORA_DUMP_PATH="${LORA_DUMP_PATH:-$OUTPUT_DIR/lora_trainable_summary.json}"
 TMPDIR_BASE="${TMPDIR_BASE:-$OPENDM_REPO/../tmp_build}"
+# 29500 is torchrun's own default and Pegasus is a shared, non-containerized box -- another
+# user's unrelated single-node torchrun job (also defaulting to 29500) can already be bound to
+# it, which fails this job's rendezvous with EADDRINUSE and looks like a training crash, not a
+# port collision (found 2026-09-23, task 11's first real dm05 launch: /data/VLA/OpenWAM's own
+# job had held 29500 since Sep 19). Default to a less-common port; still overridable.
+MASTER_PORT="${MASTER_PORT:-29601}"
 
 EXTRA_ARGS=()
 
@@ -174,6 +180,7 @@ cd "$OPENDM_REPO"
 exec script/dm05_launcher.sh \
   --exp playground/dm05_sft_demo.py \
   --nproc_per_node "$NPROC_PER_NODE" \
+  --master_port "$MASTER_PORT" \
   --task train \
   --data-config.dataset-name "$DATASET_NAME" \
   --data-config.jsonl-dir "$JSONL_DIR" \

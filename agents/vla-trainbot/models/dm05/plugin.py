@@ -34,10 +34,16 @@ import convert_lerobot_to_jsonl as convert  # noqa: E402
 # plugin's dm05 runs simply don't get step/total from the dict line, only from the
 # tqdm line, exactly like gr00t_n17.
 _RE_PROGRESS = re.compile(r"(\d+)\s*/\s*(\d+)\s*\[")
-_RE_LOSS = re.compile(r"'loss':\s*([0-9.eE+-]+)")
-_RE_LR = re.compile(r"'learning_rate':\s*([0-9.eE+-]+)")
-_RE_GRAD = re.compile(r"'grad_norm':\s*([0-9.eE+-]+)")
-_RE_EVAL = re.compile(r"'eval_loss':\s*([0-9.eE+-]+)")
+# Values are quoted strings in OpenDM's actual dict repr ('loss': '0.04933'), not bare floats
+# like GR00T's own HF-Trainer logs -- confirmed live 2026-09-23 against the real remote
+# training log (task 11's dm05 validation run), which is why this plugin's own progress
+# parsing showed loss=None the whole time despite OpenDM logging every step. The optional
+# `'?` on both sides tolerates either form, so this still matches if a future OpenDM version
+# stops quoting them.
+_RE_LOSS = re.compile(r"'loss':\s*'?([0-9.eE+-]+)'?")
+_RE_LR = re.compile(r"'learning_rate':\s*'?([0-9.eE+-]+)'?")
+_RE_GRAD = re.compile(r"'grad_norm':\s*'?([0-9.eE+-]+)'?")
+_RE_EVAL = re.compile(r"'eval_loss':\s*'?([0-9.eE+-]+)'?")
 
 
 def _f(m):
@@ -62,22 +68,32 @@ class Plugin(TrainingPlugin):
         pg.put_file(s, local, remote_file)
 
     def prepare_dataset(self, dataset_key: str, cfg: dict, s=None) -> Path:
-        """Convert the shared LeRobot dataset (already staged on Pegasus by
-        dataset_fetch.ensure_dataset_on_pegasus, called by the caller before this) into
-        OpenDM JSONL, using the SAME converter dm05-trainbot already verified end-to-end.
-        Idempotent: skips conversion if the destination JSONL dir already has content."""
+        """Convert the shared LeRobot dataset into OpenDM JSONL locally (convert_lerobot_to_jsonl.py
+        is pure local file I/O -- pyarrow/pathlib.glob -- it cannot run against a Pegasus-only path),
+        using the SAME converter dm05-trainbot already verified end-to-end. Idempotent: skips
+        conversion if the local JSONL dir already has content. When `s` is given, also uploads the
+        (possibly just-converted) local JSONL tree to Pegasus -- once, idempotent on the remote side
+        too -- and returns the REMOTE path, since that's what build_train_command's JSONL_DIR env var
+        must resolve on the training host."""
         if s is not None:
             self.prepare_dataset_registration(s, cfg)
             dataset_fetch.ensure_dataset_on_pegasus(
                 s, dataset_key, {"h100_datasets_dir": cfg["h100_datasets_dir"]}, {})
         jsonl_dir = Path(cfg["jsonl_dir"])
-        if jsonl_dir.is_dir() and any(jsonl_dir.glob("*.jsonl")):
+        if not (jsonl_dir.is_dir() and any(jsonl_dir.glob("*.jsonl"))):
+            src = Path(cfg.get("_lerobot_source_path", cfg["image_dir"]))
+            n = convert.convert(src, jsonl_dir)
+            if n == 0:
+                raise RuntimeError(f"convert_lerobot_to_jsonl wrote 0 frames from {src}")
+        if s is None:
             return jsonl_dir
-        src = Path(cfg.get("_lerobot_source_path", cfg["image_dir"]))
-        n = convert.convert(src, jsonl_dir)
-        if n == 0:
-            raise RuntimeError(f"convert_lerobot_to_jsonl wrote 0 frames from {src}")
-        return jsonl_dir
+        remote_dir = str(cfg["remote_jsonl_dir"]).rstrip("/")
+        out, _ = pg.sh(
+            s, f"test -d {remote_dir!r} && ls {remote_dir!r} | grep -q '\\.jsonl$' "
+               f"&& echo EXISTS || echo MISSING", timeout=30)
+        if "MISSING" in out:
+            pg.put(s, str(jsonl_dir), remote_dir)
+        return Path(remote_dir)
 
     def build_train_command(self, cfg: dict, dataset_path: Path) -> str:
         """Wrap launch_lora.sh with its positional args; env vars carry the rest
