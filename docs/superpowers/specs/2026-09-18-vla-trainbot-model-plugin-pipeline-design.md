@@ -107,8 +107,10 @@ agents/vla-trainbot/
   models/
     gr00t_n17/
       plugin.py                    # implements TrainingPlugin (Decision 2); logic migrated
-                                     # from today's stages/training_monitor.py, downloader.py,
-                                     # deployer.py's GR00T-specific parts
+                                     # from today's stages/training_monitor.py, downloader.py
+                                     # (deployer.py is deleted outright, not migrated — its
+                                     # SSH/SFTP mechanics were never model-specific, and the
+                                     # DEPLOYING stage it implemented is removed, see Decision 3)
       config.yaml                  # profile (n1d5/n1d7), train_cmd_template, etc.
     dm05/
       plugin.py                    # implements TrainingPlugin; wraps launch_lora.sh
@@ -174,19 +176,27 @@ class TrainingPlugin(Protocol):
 | `resolve_best_checkpoint` / `package_checkpoint` | migrated existing logic | new — LoRA adapter checkpoints are small and structurally different from GR00T's sharded safetensors |
 | `eval_client_config` | points at existing `gr00t_n17_openarm_o6.json` | points at existing `dm05_openarm_o6.json` |
 
-### 3. Stage flow (adds one new stage)
+### 3. Stage flow (removes one stage, adds one new stage)
 
 ```
-GPU_WAIT → TRAINING → EVAL(remote smoke) → DOWNLOADING → DEPLOYING → LOCAL_EVAL → REPORTING → DONE
+GPU_WAIT → TRAINING → EVAL(remote smoke) → DOWNLOADING → LOCAL_EVAL → REPORTING → DONE
 ```
+
+`DEPLOYING` is removed outright, not merely changed: this pipeline now runs **directly on
+asus-4090** (confirmed this session — the old Windows-laptop relay that made a separate
+SSH/SFTP hop to asus-4090 necessary is gone). `DOWNLOADING` already lands the checkpoint on
+the same machine that runs `LOCAL_EVAL`, so the SSH/SFTP deploy step has nothing left to do.
+`deployer.py` is deleted, not migrated — its `paramiko` SSH/SFTP mechanics were never
+model-specific, so there is no "GR00T-specific part" of it for the `gr00t_n17` plugin to
+inherit (contrast `training_monitor.py`/`downloader.py`, which genuinely did carry
+GR00T-specific logic and are migrated into `models/gr00t_n17/plugin.py`).
 
 | Stage | Shared logic | Plugin contributes |
 | --- | --- | --- |
 | `GPU_WAIT` | unchanged, `h100.py` | — |
 | `TRAINING` | detached launch, log tailing, resume/retry | `build_train_command`, `parse_progress_line` |
 | `EVAL` (remote) | unchanged shape: launches `evalbot/harness/run_eval.py` on the H100 via `pegasus.py`, **low episode count (3-5)** — a "did the checkpoint come out alive" gate, not a scored result | `eval_client_config` |
-| `DOWNLOADING` | unchanged: resumable HTTP-Range + sha256 | `resolve_best_checkpoint`, `package_checkpoint` |
-| `DEPLOYING` | unchanged: paramiko SSH/SFTP to asus-4090 | `checkpoint_output_dir` |
+| `DOWNLOADING` | resumable HTTP-Range + sha256, **then extracts the checkpoint directly to its final local path** under `artifacts/checkpoints/<family>/<run_name>/` — this absorbs `DEPLOYING`'s old job | `resolve_best_checkpoint`, `package_checkpoint`, `checkpoint_output_dir` |
 | **`LOCAL_EVAL`** *(new)* | runs `evalbot/harness/run_eval.py` **locally** on asus-4090 (no `pegasus.py` hop needed), episode count set by the measurement rules (Decision 5) — this is the number that feeds an actual comparison decision | `eval_client_config` (same config, larger `--target`) |
 | `REPORTING` | HTML report: loss curve + both eval stages' results; optionally overlays another run's `metrics.jsonl` for a side-by-side comparison chart | — |
 
@@ -276,7 +286,8 @@ spec does not authorize deleting anything before both runs are confirmed green.
    assumptions (verify none leak through — e.g. `pipeline_config.py`'s current profile
    handling is GR00T-specific and needs to become plugin-agnostic).
 2. Build `models/gr00t_n17/plugin.py` from today's `stages/training_monitor.py` +
-   `downloader.py` + `deployer.py`'s GR00T-specific parts. Run the GR00T validation (Decision 5).
+   `downloader.py` (`deployer.py` is deleted outright, not migrated — see Decision 3). Run
+   the GR00T validation (Decision 5).
 3. Build `models/dm05/plugin.py`, migrating `agents/dm05-trainbot/harness/`'s content in.
    Investigate OpenDM's actual training-log format first (Open Questions) before finalizing
    `parse_progress_line`. Run the DM0.5 validation (Decision 5).

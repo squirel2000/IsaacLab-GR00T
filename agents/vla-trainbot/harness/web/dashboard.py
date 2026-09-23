@@ -14,12 +14,17 @@ is not part of the status payload).
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import socket
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import gpu_monitor
+import pegasus as pg
 import pipeline_config as pc
 import pipeline_progress as pp
 import report_generator as rg
@@ -52,7 +57,7 @@ def _series(metrics: list, key: str) -> dict:
 
 
 def build_status(state_dict: dict, progress: dict, metrics: list,
-                 partial_bytes: int | None = None, wifi: str | None = None) -> dict:
+                 partial_bytes: int | None = None) -> dict:
     """Assemble the JSON the dashboard polls (pure)."""
     data = state_dict.get("data", {})
     stages = state_dict.get("stages", {})
@@ -78,7 +83,6 @@ def build_status(state_dict: dict, progress: dict, metrics: list,
             "grad_norm": _series(metrics, "grad_norm"),
         },
         "partial_download_bytes": partial_bytes,
-        "wifi": wifi,
         "updated_at": progress.get("updated_at"),
     }
 
@@ -107,24 +111,7 @@ def _cached_metrics() -> list:
     return _metrics_cache["data"]
 
 
-class _WifiCache:
-    """Cache the SSID (netsh is slow) and refresh at most every 10s."""
-    def __init__(self):
-        self.value = None
-        self.ts = 0.0
-
-    def get(self):
-        if time.time() - self.ts > 10:
-            try:
-                import wifi_switch
-                self.value = wifi_switch.current_ssid() or None
-            except Exception:                    # noqa: BLE001
-                self.value = None
-            self.ts = time.time()
-        return self.value
-
-
-def _status_payload(config: dict, wifi_cache: _WifiCache) -> dict:
+def _status_payload(config: dict) -> dict:
     state_dict = json.loads(STATE_PATH.read_text(encoding="utf-8")) if STATE_PATH.exists() else {}
     progress = pp.read()
     metrics = _cached_metrics()
@@ -139,14 +126,159 @@ def _status_payload(config: dict, wifi_cache: _WifiCache) -> dict:
                     partial = f.stat().st_size
     except Exception:                            # noqa: BLE001
         partial = None
-    return build_status(state_dict, progress, metrics, partial, wifi_cache.get())
+    return build_status(state_dict, progress, metrics, partial)
+
+
+# --------------------------------------------------------------------------- #
+#  Pegasus GPU/CPU snapshot (mirrors auto_finetune/webui.py's Server tab query)
+# --------------------------------------------------------------------------- #
+_HW_QUERY_CMD = (
+    "echo ===GPU===; "
+    "nvidia-smi --query-gpu=index,uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu "
+    "--format=csv,noheader,nounits; "
+    "echo ===APPS===; "
+    "nvidia-smi --query-compute-apps=gpu_uuid,pid,process_name,used_memory --format=csv,noheader,nounits; "
+    "echo ===CPU===; "
+    "nproc; cat /proc/loadavg; free -m | awk 'NR==2{print $2, $3}'"
+)
+
+
+def _to_int(s: str) -> int | None:
+    try:
+        return int(float(s))
+    except ValueError:
+        return None
+
+
+def parse_pegasus_hw(text: str) -> dict:
+    """Parse ``_HW_QUERY_CMD``'s output into
+    ``{gpus: [{index,name,util,mem_used_mb,mem_total_mb,temp_c}],
+       apps: [{gpu_index,pid,name,mem_mb}], cpu: {...} | None}`` (pure — unit-tested).
+
+    Compute-app rows only carry the GPU's uuid, not its index, so the GPU section's own
+    uuid->index mapping (parsed first) resolves ``apps[i]["gpu_index"]``.
+    """
+    sections: dict[str, list[str]] = {"GPU": [], "APPS": [], "CPU": []}
+    cur = None
+    for raw in text.splitlines():
+        ln = raw.strip()
+        if ln in ("===GPU===", "===APPS===", "===CPU==="):
+            cur = ln.strip("=")
+            continue
+        if cur and ln:
+            sections[cur].append(ln)
+
+    uuid_to_index: dict[str, int] = {}
+    gpus = []
+    for ln in sections["GPU"]:
+        parts = [p.strip() for p in ln.split(",")]
+        if len(parts) < 7:
+            continue
+        idx = _to_int(parts[0])
+        if idx is None:
+            continue
+        uuid_to_index[parts[1]] = idx
+        gpus.append({"index": idx, "name": parts[2], "util": _to_int(parts[3]),
+                     "mem_used_mb": _to_int(parts[4]), "mem_total_mb": _to_int(parts[5]),
+                     "temp_c": _to_int(parts[6])})
+
+    apps = []
+    for ln in sections["APPS"]:
+        parts = [p.strip() for p in ln.split(",")]
+        if len(parts) < 4:
+            continue
+        apps.append({"gpu_index": uuid_to_index.get(parts[0]), "pid": _to_int(parts[1]),
+                     "name": parts[2], "mem_mb": _to_int(parts[3])})
+
+    cpu = None
+    cl = sections["CPU"]
+    if len(cl) >= 3:
+        try:
+            cores = int(cl[0])
+            load1, load5, load15 = (float(x) for x in cl[1].split()[:3])
+            mem_total, mem_used = (int(x) for x in cl[2].split()[:2])
+            cpu = {"cores": cores, "load1": load1, "load5": load5, "load15": load15,
+                   "mem_total_mb": mem_total, "mem_used_mb": mem_used}
+        except (ValueError, IndexError):
+            cpu = None
+
+    return {"gpus": gpus, "apps": apps, "cpu": cpu}
+
+
+class _PegasusHwCache:
+    """Background-refreshed snapshot of Pegasus GPU/CPU stats.
+
+    A daemon thread refreshes every ``interval`` seconds so HTTP requests never block on
+    the network hop (matches this file's own ``_metrics_cache``/never-block philosophy).
+    On any failure the session is dropped so the next tick reconnects, and the last error
+    is surfaced in the payload instead of going silently stale.
+
+    ``connect_with_retry``/``pg.sh`` sit on top of a plain ``requests`` session with no
+    connect/read timeout of its own (seen live 2026-09-20/21: an unrelated caller hit
+    "Connection timed out. (connect timeout=None)" against the same Pegasus proxy host) --
+    without a hard ceiling here, a single bad connection attempt can wedge this thread for
+    good, silently freezing ``updated_at`` while `/api/pegasus_hw` keeps serving the same
+    stale snapshot forever (found live: froze for 8+ hours with `error: null`, meaning the
+    loop never even reached its own except block again). ``_ITER_TIMEOUT_S`` bounds each
+    iteration via a watchdog thread so the loop always comes back around, even if the
+    stuck network call itself never returns (the leaked worker thread is a daemon and
+    costs nothing at rest).
+    """
+    _ITER_TIMEOUT_S = 90.0
+
+    def __init__(self, config: dict, interval: float = 5.0, start: bool = True):
+        self._config = config
+        self._interval = interval
+        self._session = None
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pegasus-hw")
+        self.value: dict = {"gpus": [], "apps": [], "cpu": None,
+                            "error": "not fetched yet", "updated_at": None}
+        if start:
+            threading.Thread(target=self._loop, daemon=True).start()
+
+    def _fetch_once(self) -> dict:
+        if self._session is None:
+            self._session = gpu_monitor.connect_with_retry(self._config)
+        out, rc = pg.sh(self._session, _HW_QUERY_CMD, timeout=20)
+        if rc != 0:
+            raise RuntimeError(f"hw query failed (rc={rc}): {out.strip()[:200]}")
+        # Local time, matching pipeline_state.py's own `_now()` -- found live 2026-09-21:
+        # this used to be `utcnow()`, so the dashboard showed two different timestamps
+        # (Pipeline panel local, Pegasus panel UTC) side by side with no label, which
+        # looked like the GPU panel was stale/wrong by a fixed 8h offset.
+        return {**parse_pegasus_hw(out), "error": None,
+                "updated_at": datetime.datetime.now().isoformat()}
+
+    def _tick(self) -> None:
+        """One refresh attempt, bounded by ``_ITER_TIMEOUT_S``. Split out from ``_loop``
+        (a bare ``while True``) so tests can drive a single iteration deterministically."""
+        try:
+            self.value = self._executor.submit(self._fetch_once).result(
+                timeout=self._ITER_TIMEOUT_S)
+        except FutureTimeoutError:
+            # The worker thread is still blocked in the network call and will finish
+            # (and update self._session) whenever it eventually does -- but this loop
+            # gives up waiting on it so a wedged connection can't freeze the whole cache.
+            # Force a fresh session/executor slot for the next tick rather than queuing
+            # behind the stuck one.
+            self._session = None
+            self.value = {**self.value, "error": f"hw query timed out after {self._ITER_TIMEOUT_S:.0f}s"}
+            self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pegasus-hw")
+        except Exception as e:                    # noqa: BLE001 - never kill the poll thread
+            self._session = None                   # force reconnect next tick
+            self.value = {**self.value, "error": str(e)}
+
+    def _loop(self) -> None:
+        while True:
+            self._tick()
+            time.sleep(self._interval)
 
 
 # --------------------------------------------------------------------------- #
 #  HTTP server
 # --------------------------------------------------------------------------- #
 def make_handler(config: dict):
-    wifi_cache = _WifiCache()
+    hw_cache = _PegasusHwCache(config)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):              # silence per-request console spam
@@ -164,7 +296,10 @@ def make_handler(config: dict):
         def do_GET(self):
             try:
                 if self.path.startswith("/api/status"):
-                    payload = json.dumps(_status_payload(config, wifi_cache)).encode("utf-8")
+                    payload = json.dumps(_status_payload(config)).encode("utf-8")
+                    self._send(payload, "application/json")
+                elif self.path.startswith("/api/pegasus_hw"):
+                    payload = json.dumps(hw_cache.value).encode("utf-8")
                     self._send(payload, "application/json")
                 elif self.path.startswith("/vendor/chart"):
                     self._send(CHARTJS_PATH.read_bytes(), "application/javascript", cache=True)

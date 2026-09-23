@@ -14,7 +14,8 @@ font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
 .wrap{max-width:980px;margin:0 auto;padding:20px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 h1{font-size:20px;margin:0}.sub{color:var(--muted);font-size:13px}
-h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:24px 0 10px}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:24px 0 10px;
+   display:flex;align-items:center;justify-content:space-between;gap:8px}
 .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .chip{padding:6px 12px;border-radius:20px;border:1px solid var(--border);font-size:13px;
@@ -31,9 +32,13 @@ background:var(--panel);display:flex;align-items:center;gap:6px}
 .metrics b{color:var(--text);font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);
-word-break:break-all;vertical-align:top}th{color:var(--muted);width:38%}
+word-break:break-all;vertical-align:top}th{color:var(--muted)}
+#outputs th{width:38%}
 button.toggle{background:var(--panel);color:var(--text);border:1px solid var(--border);
 border-radius:8px;padding:7px 11px;cursor:pointer}
+button.mini{background:var(--panel);color:var(--muted);border:1px solid var(--border);
+border-radius:6px;padding:3px 9px;cursor:pointer;font-size:12px}
+button.mini.active{color:var(--accent);border-color:var(--accent)}
 canvas{max-height:240px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:680px){.grid2{grid-template-columns:1fr}}
@@ -41,12 +46,34 @@ canvas{max-height:240px}
 button.stop{background:var(--panel);color:var(--bad);border:1px solid var(--bad);
 border-radius:8px;padding:7px 11px;cursor:pointer}
 .muted{color:var(--muted)}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px}
+.tabbtn{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);
+font-size:14px;padding:10px 4px;margin-right:20px;cursor:pointer}
+.tabbtn.active{color:var(--text);border-color:var(--accent)}
+.tabpage{display:none}.tabpage.active{display:block}
+
+/* Pegasus GPU cards (mirrors auto_finetune/webui.py's Server tab) */
+.gpucard{border:1px solid var(--border);border-radius:9px;padding:12px 14px;margin-bottom:12px}
+.gpucard .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.gpucard .head b{font-size:14px}
+.gpucard .bars{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.gpucard .barlabel{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:3px}
+.hwgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:680px){.hwgrid{grid-template-columns:repeat(2,1fr)}}
+.hwstat{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.hwstat .n{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.hwstat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 </style>
 <script>
 (function(){var k='gr00t-dash-theme',t=localStorage.getItem(k)||'dark';
 document.documentElement.setAttribute('data-theme',t);
 window.__toggle=function(){t=t==='dark'?'light':'dark';
-document.documentElement.setAttribute('data-theme',t);localStorage.setItem(k,t);};})();
+document.documentElement.setAttribute('data-theme',t);localStorage.setItem(k,t);
+// charts cache colors read from CSS vars at creation time -- recreate so grid/tick/legend
+// colors pick up the new theme instead of staying stuck on whichever theme was active on load.
+if(window.__rebuildCharts) window.__rebuildCharts();};})();
 </script>
 </head>
 <body><div class="wrap">
@@ -58,6 +85,13 @@ document.documentElement.setAttribute('data-theme',t);localStorage.setItem(k,t);
   </div>
 </header>
 
+<div class="tabs">
+  <button class="tabbtn active" id="tabbtn-pipeline" onclick="showTab('pipeline')">Pipeline</button>
+  <button class="tabbtn" id="tabbtn-pegasus" onclick="showTab('pegasus')">Pegasus</button>
+</div>
+
+<div class="tabpage active" id="tabpage-pipeline">
+
 <h2>Stages</h2>
 <div class="row" id="stages"></div>
 
@@ -68,7 +102,13 @@ document.documentElement.setAttribute('data-theme',t);localStorage.setItem(k,t);
   <div class="metrics" id="phasemetrics"></div>
 </div>
 
-<h2>Metrics</h2>
+<h2>Metrics
+  <span class="row" style="text-transform:none;letter-spacing:0">
+    <span class="muted" style="font-size:12px">loss + grad_norm scale:</span>
+    <button class="mini" id="scale-linear" onclick="setLossScale('linear')">linear</button>
+    <button class="mini" id="scale-log" onclick="setLossScale('logarithmic')">log</button>
+  </span>
+</h2>
 <div class="panel"><div class="small">loss (train + eval) · train color changes at each resume</div><canvas id="lossChart"></canvas>
   <div class="muted" id="nopts" style="display:none">No metrics yet.</div></div>
 <div class="grid2" style="margin-top:12px">
@@ -80,19 +120,48 @@ document.documentElement.setAttribute('data-theme',t);localStorage.setItem(k,t);
 <div class="panel"><table id="outputs"></table></div>
 
 </div>
+<div class="tabpage" id="tabpage-pegasus">
+
+<h2>GPUs <span class="muted" id="hwupdated" style="text-transform:none;letter-spacing:0"></span></h2>
+<div id="hwerror" class="muted" style="display:none;margin-bottom:12px"></div>
+<div id="gpus" class="muted">Loading…</div>
+
+<h2>CPU / memory</h2>
+<div class="hwgrid" id="cpustats"><div class="muted">Loading…</div></div>
+
+<h2>Processes</h2>
+<div class="small">process name often shows "[Not Found]" — the shared box's PID namespace isn't
+  visible from here, so nvidia-smi can see the GPU-level PID but not resolve its name; PID and GPU memory are still accurate.</div>
+<div class="panel"><table>
+  <thead><tr><th>GPU</th><th>PID</th><th>process</th><th>GPU memory</th></tr></thead>
+  <tbody id="hwprocs"><tr><td class="muted">Loading…</td></tr></tbody>
+</table></div>
+
+</div>
+
+</div>
 <script src="/vendor/chart.umd.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const esc = s => (s==null?'':String(s)).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const GB = b => (b==null?"—":(b/1e9).toFixed(2)+" GB");
 const DUR = s => { if(s==null) return "—"; s=Math.max(0,Math.round(s));
   const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
   if(d) return `${d}d ${h}h`; if(h) return `${h}h ${m}m`; return `${m}m ${s%60}s`; };
-const PHASE_OF = {TRAINING:"train", EVAL:"eval", DOWNLOADING:"download", DEPLOYING:"deploy"};
+const PHASE_OF = {TRAINING:"train", EVAL:"eval", DOWNLOADING:"download", LOCAL_EVAL:"local_eval"};
 const pts = s => (s&&s.steps)?s.steps.map((x,i)=>({x:x, y:s.vals[i], seg:(s.segs?s.segs[i]:0)})):[];
 // train-loss line cycles colors per resume segment so --resume boundaries are visible.
 const SEG_COLORS = ['#6ea8fe','#9b8cff','#f778ba','#56d364','#e3b341'];
 const segColor = c => SEG_COLORS[(((c.p1&&c.p1.raw&&c.p1.raw.seg)||0)) % SEG_COLORS.length];
 const charts = {};
+
+function showTab(name){
+  for(const n of ['pipeline','pegasus']){
+    $('tabpage-'+n).classList.toggle('active', n===name);
+    $('tabbtn-'+n).classList.toggle('active', n===name);
+  }
+  localStorage.setItem('gr00t-dash-tab', name);
+}
 
 function renderStages(stages){
   $('stages').innerHTML = stages.map(s=>{
@@ -118,21 +187,22 @@ function renderPhase(st){
             + `<span>remaining <b>${DUR(p.eta_sec)}</b></span>`
             + `<span>status <b>${p.status||'RUNNING'}</b></span>`;
   } else if(key==='eval'){
-    title = 'Evaluating — closed-loop (IsaacSim)';
+    title = 'Evaluating — closed-loop smoke check (IsaacSim, remote)';
     metrics = `<span>episodes <b>${p.done??'?'} / ${p.total??'?'}</b></span>`
             + `<span>success <b>${p.success_rate!=null?(p.success_rate*100).toFixed(1)+'%':'—'}</b></span>`
             + `<span>status <b>${p.status||'RUNNING'}</b></span>`;
   } else if(key==='download'){
     title = 'Downloading checkpoint';
     metrics = `<span><b>${GB(done)}</b> / ${GB(total)}</span><span>rate <b>${p.rate_mbps??'—'} MB/s</b></span><span>ETA <b>${DUR(p.eta_sec)}</b></span>`;
-  } else if(key==='deploy'){
-    title = 'Deploying to asus-4090';
-    metrics = `<span><b>${GB(done)}</b> / ${GB(total)}</span><span>rate <b>${p.rate_mbps??'—'} MB/s</b></span><span>ETA <b>${DUR(p.eta_sec)}</b></span>`;
+  } else if(key==='local_eval'){
+    title = 'Local eval — full-episode comparison (asus-4090)';
+    // local_eval.py runs run_eval.py as a blocking subprocess with no live progress feed;
+    // the episode count/success rate only land in "Run" once this stage finishes.
+    metrics = `<span class="muted">running — no live progress; final results appear under Run once done</span>`;
   } else if(cur==='DONE'){
     const base = s => s ? String(s).split(/[\\/]/).pop() : '—';
     title = '✓ Pipeline complete';
     metrics = `<span>report <b>${base(d.report_path)}</b></span>`
-            + `<span>deployed <b>${d.deploy_host||'—'}</b></span>`
             + `<span>checkpoint <b>${d.zip_size?GB(d.zip_size):'—'}</b></span>`;
     pct = 100;
   } else {
@@ -144,15 +214,59 @@ function renderPhase(st){
   $('phasemetrics').innerHTML = metrics || '<span class="muted">no live counters for this stage</span>';
 }
 
+let lossScale = localStorage.getItem('gr00t-dash-lossscale') || 'linear';
+const LOG_SCALE_CHARTS = ['lossChart', 'gradChart'];   // both can span orders of magnitude, wandb-style
+
+function setLossScale(scale){
+  lossScale = scale;
+  localStorage.setItem('gr00t-dash-lossscale', scale);
+  $('scale-linear').classList.toggle('active', scale==='linear');
+  $('scale-log').classList.toggle('active', scale==='logarithmic');
+  // Chart.js v4 does NOT support swapping a live chart's scale `type` in place --
+  // mutating options.scales.y.type then calling update() is a documented no-op, since the
+  // scale controller class is chosen once at construction. Destroy + recreate instead.
+  for(const id of LOG_SCALE_CHARTS){
+    if(!charts[id]) continue;
+    const datasets = charts[id].data.datasets;
+    charts[id].destroy();
+    delete charts[id];
+    lineChart(id, datasets);
+  }
+}
+
 function lineChart(id, datasets){
   if(!window.Chart) return;
   if(charts[id]){ charts[id].data.datasets = datasets; charts[id].update('none'); return; }
+  const useLog = LOG_SCALE_CHARTS.includes(id) && lossScale === 'logarithmic';
+  // Chart.js's default grid color (rgba(0,0,0,.1)) is nearly invisible against our dark
+  // theme's background -- pull the real border/text/muted colors from the CSS custom
+  // properties (canvas can't read var() itself) so gridlines/ticks/legend show in both themes.
+  const css = getComputedStyle(document.documentElement);
+  const gridColor = css.getPropertyValue('--border').trim() || '#2a3441';
+  const textColor = css.getPropertyValue('--muted').trim() || '#8b98a5';
+  const legendColor = css.getPropertyValue('--text').trim() || '#e6edf3';
   charts[id] = new Chart($(id).getContext('2d'), {type:'line', data:{datasets},
     options:{responsive:true, animation:false, parsing:false,
-      plugins:{legend:{display:datasets.length>1}},
-      scales:{x:{type:'linear', title:{display:true,text:'step'}, ticks:{maxTicksLimit:8}},
-              y:{beginAtZero:false}}}});
+      // 'index'+intersect:false so hovering anywhere along x shows the nearest point's
+      // value (wandb-style) -- with pointRadius:0 the default intersect:true mode would
+      // need the cursor pixel-exact on an invisible point, which is effectively never.
+      interaction:{mode:'index', intersect:false},
+      plugins:{legend:{display:datasets.length>1, labels:{color:legendColor}},
+        tooltip:{callbacks:{title:items=>items.length?`step ${items[0].parsed.x}`:'',
+                            label:item=>`${item.dataset.label}: ${item.parsed.y}`}}},
+      scales:{x:{type:'linear', title:{display:true,text:'step',color:textColor},
+                  ticks:{maxTicksLimit:8,color:textColor}, grid:{color:gridColor}},
+              y:{type:(useLog?'logarithmic':'linear'), beginAtZero:!useLog,
+                  ticks:{color:textColor}, grid:{color:gridColor}}}}});
 }
+window.__rebuildCharts = function(){
+  for(const id of Object.keys(charts)){
+    const datasets = charts[id].data.datasets;
+    charts[id].destroy();
+    delete charts[id];
+    lineChart(id, datasets);
+  }
+};
 function renderPlots(series){
   series = series || {};
   const any = ['train_loss','eval_loss','lr','grad_norm']
@@ -183,12 +297,12 @@ function renderOutputs(st){
     ['Profile', st.profile],
     ['GPU', d.gpu_id!=null?('index '+d.gpu_id):null],
     ['Run id', d.runid],
-    ['Eval success', d.eval_success_rate!=null?((d.eval_success_rate*100).toFixed(1)+'%'+(d.eval_episodes?` (${d.eval_episodes} eps)`:'')):null],
+    ['Eval success (remote smoke)', d.eval_success_rate!=null?((d.eval_success_rate*100).toFixed(1)+'%'+(d.eval_episodes?` (${d.eval_episodes} eps)`:'')):null],
+    ['Local eval (full comparison)', d.local_eval_success_rate!=null?((d.local_eval_success_rate*100).toFixed(1)+'%'+(d.local_eval_episodes?` (${d.local_eval_episodes} eps)`:'')):null],
     ['Checkpoint zip', d.zip_size?GB(d.zip_size):null],
     ['Local zip', d.zip_local],
-    ['Deployed to', d.deploy_host?`${d.deploy_host}:${d.deploy_remote||''}`:null],
+    ['Checkpoint (local path)', d.checkpoint_local],
     ['Report', d.report_path],
-    ['Wi-Fi', st.wifi],
   ].filter(r=>r[1]!=null && r[1]!=='');
   $('outputs').innerHTML = rows.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
 }
@@ -198,7 +312,7 @@ async function tick(){
     const st = await (await fetch('/api/status',{cache:'no-store'})).json();
     const age = st.updated_at ? (Date.now() - new Date(st.updated_at).getTime())/1000 : null;
     const stale = (age!=null && age > 180 && st.current!=='DONE')
-      ? ` · <span style="color:var(--bad)">⚠ monitor stale (${DUR(age)} ago) — run: python scripts/gr00t_pipeline.py run</span>` : '';
+      ? ` · <span style="color:var(--bad)">⚠ monitor stale (${DUR(age)} ago) — run: python trainbot.py run</span>` : '';
     $('sub').innerHTML = `stage ${st.current} · profile ${st.profile||'?'} · updated ${st.updated_at||'—'}${stale}`;
     renderStages(st.stages||[]);
     renderPhase(st);
@@ -206,6 +320,56 @@ async function tick(){
     renderOutputs(st);
   }catch(e){ $('sub').textContent = 'waiting for pipeline… ('+e+')'; }
 }
+
+function renderHw(hw){
+  if(hw.error){
+    $('hwerror').style.display = 'block';
+    $('hwerror').textContent = '⚠ ' + hw.error;
+  } else {
+    $('hwerror').style.display = 'none';
+  }
+  $('hwupdated').textContent = hw.updated_at ? ('updated ' + hw.updated_at) : '';
+
+  const gpus = hw.gpus || [];
+  $('gpus').innerHTML = gpus.length ? gpus.map(g=>{
+    const memPct = g.mem_total_mb ? Math.round(100*g.mem_used_mb/g.mem_total_mb) : 0;
+    return `<div class="gpucard">
+      <div class="head"><b>GPU ${g.index} — ${esc(g.name)}</b>
+        <span class="muted">${g.temp_c!=null?g.temp_c+'°C':''}</span></div>
+      <div class="bars">
+        <div><div class="barlabel"><span>util</span><span>${g.util??'—'}%</span></div>
+          <div class="bar"><div style="width:${g.util??0}%"></div></div></div>
+        <div><div class="barlabel"><span>memory</span><span>${g.mem_used_mb??'—'} / ${g.mem_total_mb??'—'} MiB</span></div>
+          <div class="bar"><div style="width:${memPct}%"></div></div></div>
+      </div>
+    </div>`;
+  }).join('') : '<span class="muted">(no GPUs reported yet)</span>';
+
+  const cpu = hw.cpu;
+  $('cpustats').innerHTML = cpu ? `
+    <div class="hwstat"><div class="n">${cpu.cores}</div><div class="l">CPU cores</div></div>
+    <div class="hwstat"><div class="n">${cpu.load1.toFixed(2)}</div><div class="l">load (1m)</div></div>
+    <div class="hwstat"><div class="n">${cpu.load5.toFixed(2)} / ${cpu.load15.toFixed(2)}</div><div class="l">load (5m / 15m)</div></div>
+    <div class="hwstat"><div class="n">${(cpu.mem_used_mb/1024).toFixed(1)} / ${(cpu.mem_total_mb/1024).toFixed(1)} GB</div><div class="l">memory</div></div>
+  ` : '<span class="muted">(no data yet)</span>';
+
+  const apps = hw.apps || [];
+  $('hwprocs').innerHTML = apps.length
+    ? apps.map(a=>`<tr><td>${a.gpu_index??'—'}</td><td>${a.pid}</td><td>${esc(a.name)}</td><td>${a.mem_mb} MiB</td></tr>`).join('')
+    : `<tr><td class="muted" colspan="4">(no GPU processes reported)</td></tr>`;
+}
+
+async function tickHw(){
+  try{
+    const hw = await (await fetch('/api/pegasus_hw',{cache:'no-store'})).json();
+    renderHw(hw);
+  }catch(e){ $('hwerror').style.display='block'; $('hwerror').textContent = 'fetch error: ' + e; }
+}
+
+// restore last-selected tab and loss-scale button state, then start polling.
+showTab(localStorage.getItem('gr00t-dash-tab') || 'pipeline');
+setLossScale(lossScale);
 tick(); setInterval(tick, 1500);
+tickHw(); setInterval(tickHw, 5000);   // separate, slower cadence: this one costs a Pegasus round-trip
 </script>
 </body></html>

@@ -88,11 +88,20 @@ def make_session(insecure=False):
 
 
 def login(s, password):
-    """Two-step Jupyter login: GET to obtain the _xsrf cookie, then POST the password."""
-    s.get(f"{BASE}/login").raise_for_status()
+    """Two-step Jupyter login: GET to obtain the _xsrf cookie, then POST the password.
+
+    Both calls carry an explicit (connect, read) timeout -- `requests` otherwise waits
+    forever on a bad connection with no way for a caller's own retry/timeout wrapper to
+    ever get a turn. Found live (2026-09-20/21): a callers' `connect_with_retry` (itself
+    bounded by `connect_retry_max`/`connect_retry_interval_sec`) never got past its first
+    attempt because this GET/POST pair hung indefinitely on a transient network condition
+    -- froze a dashboard background thread for 8+ hours since nothing ever raised for its
+    own except-block to catch.
+    """
+    s.get(f"{BASE}/login", timeout=(30, 60)).raise_for_status()
     r = s.post(f"{BASE}/login",
                data={"_xsrf": s.cookies.get("_xsrf"), "password": password},
-               allow_redirects=False)            # keep the 302 so we can check it
+               allow_redirects=False, timeout=(30, 60))  # keep the 302 so we can check it
     if r.status_code not in (302, 200) or s.cookies.get("username-service-cpu-bdml-asus-com") is None:
         raise SystemExit("login failed: check PEGASUS_PASSWORD")
     s._password = password                        # cached so relogin() can re-auth later
@@ -358,7 +367,20 @@ def download_resumable(s, remote, local, expected_sha256=None,
     if expected_sha256:                                   # ② hash check
         got = sha256_file(local)
         if got.lower() != expected_sha256.lower():
-            raise SystemExit(f"sha256 mismatch:\n  got      {got}\n  expected {expected_sha256}")
+            # Bug found live (2026-09-22): a same-size-but-wrong-content local file (a
+            # mid-transfer bit flip, or a truncated-then-wrongly-resumed download) was
+            # never discarded here -- the size check above passes trivially, so the file
+            # just sits there. A caller's outer retry loop (e.g. downloader.py's
+            # retry_max) calls this function again, but `pos >= total` short-circuits the
+            # download loop immediately (line ~331) -- it never re-fetches a single byte,
+            # just re-hashes the SAME corrupted file and fails again identically, forever
+            # (reproduced live: 3 retries, byte-identical wrong hash every time). Deleting
+            # the bad file here means the *next* call (this attempt's caller retries, or a
+            # human re-runs manually) does a genuine fresh download instead of repeating
+            # the same futile re-verify.
+            local.unlink(missing_ok=True)
+            raise SystemExit(f"sha256 mismatch:\n  got      {got}\n  expected {expected_sha256}"
+                             f"\n  (corrupted local file deleted -- re-run to download fresh)")
         print(f"  sha256 OK  {got}")
     print(f"  verified {actual:,} bytes  ->  {local}")
     return actual

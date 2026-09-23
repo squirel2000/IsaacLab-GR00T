@@ -22,6 +22,9 @@ from enum import Enum
 from pathlib import Path
 
 from pipeline_paths import STATE_PATH as DEFAULT_STATE_PATH
+from pipeline_logging import get_logger
+
+log = get_logger("pipeline_state")
 
 
 class Stage(str, Enum):
@@ -30,16 +33,19 @@ class Stage(str, Enum):
     TRAINING = "TRAINING"
     EVAL = "EVAL"
     DOWNLOADING = "DOWNLOADING"
-    DEPLOYING = "DEPLOYING"
+    LOCAL_EVAL = "LOCAL_EVAL"
     REPORTING = "REPORTING"
     DONE = "DONE"
 
 
-# Linear order the pipeline walks. EVAL runs closed-loop eval on the H100 right after
-# training (no-op when config eval.enabled is false).
+# Linear order the pipeline walks. EVAL runs closed-loop smoke-eval on the H100 right
+# after training (low episode count; no-op when config eval.enabled is false).
+# LOCAL_EVAL runs the full-episode-count eval on asus-4090 after the checkpoint is
+# downloaded (added when DEPLOYING was removed — see Task 5/8 of the plan this
+# implements).
 ORDER: list[Stage] = [
     Stage.IDLE, Stage.GPU_WAIT, Stage.TRAINING, Stage.EVAL, Stage.DOWNLOADING,
-    Stage.DEPLOYING, Stage.REPORTING, Stage.DONE,
+    Stage.LOCAL_EVAL, Stage.REPORTING, Stage.DONE,
 ]
 
 
@@ -72,7 +78,17 @@ class PipelineState:
         if not path.exists():
             return cls(path)
         d = json.loads(path.read_text(encoding="utf-8"))
-        return cls(path, current=d.get("current", Stage.IDLE.value),
+        raw_current = d.get("current", Stage.IDLE.value)
+        try:
+            current = Stage(raw_current)
+        except ValueError:
+            # A stage from a prior schema (e.g. the removed DEPLOYING stage) can still be
+            # sitting in an old pipeline_state.json on disk. There's no stage to resume
+            # into any more, so fall back to IDLE instead of crashing every invocation
+            # (including --reset, which is specifically meant to recover from bad state).
+            log.warning("Unknown stage %r in %s; falling back to IDLE.", raw_current, path)
+            current = Stage.IDLE
+        return cls(path, current=current,
                    profile=d.get("profile"), stages=d.get("stages", {}),
                    data=d.get("data", {}), history=d.get("history", []))
 

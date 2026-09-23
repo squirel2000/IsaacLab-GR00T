@@ -60,8 +60,8 @@ def build_context(state_dict: dict, metrics: list[dict], config: dict) -> dict:
     """Assemble the values the HTML template needs (pure)."""
     data = state_dict.get("data", {})
     stages = state_dict.get("stages", {})
-    profile_name = state_dict.get("profile") or config.get("active_profile") or "?"
-    profile = (config.get("profiles") or {}).get(profile_name, {})
+    profile_name = state_dict.get("profile") or config.get("active_model") or "?"
+    profile = (config.get("models") or {}).get(profile_name, {})
     loss_recs = [m for m in metrics if m.get("loss") is not None]   # skip eval-only records
     final_loss = loss_recs[-1]["loss"] if loss_recs else None
     zip_size = data.get("zip_size")
@@ -83,6 +83,8 @@ def build_context(state_dict: dict, metrics: list[dict], config: dict) -> dict:
         "eval_episodes": data.get("eval_episodes"),
         "eval_success_rate": data.get("eval_success_rate"),
         "eval_chart": data.get("eval_chart"),
+        "local_eval_episodes": data.get("local_eval_episodes"),
+        "local_eval_success_rate": data.get("local_eval_success_rate"),
         "stages": [(s.value, stages.get(s.value, {})) for s in ORDER],
     }
 
@@ -188,6 +190,9 @@ def build_html(ctx: dict, metrics: list[dict], chart_js_src: str | None,
     er = ctx.get("eval_success_rate")
     eval_sr = (f"{er*100:.1f}% ({_esc(ctx.get('eval_episodes'))} eps)" if er is not None
                else ("skipped" if ctx.get("eval_skipped") else "—"))
+    local_er = ctx.get("local_eval_success_rate")
+    local_eval_sr = (f"{local_er*100:.1f}% ({_esc(ctx.get('local_eval_episodes'))} eps)"
+                     if local_er is not None else "—")
 
     cards = "".join(
         f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div></div>'
@@ -197,6 +202,7 @@ def build_html(ctx: dict, metrics: list[dict], chart_js_src: str | None,
             ("Training time", _esc(ctx["train_duration"])),
             ("Final loss", final_loss),
             ("Success rate (eval)", eval_sr),
+            ("Success rate (local, full)", local_eval_sr),
             ("Checkpoint size", zip_mb),
             ("Pipeline state", _esc(ctx["current"])),
         ])
@@ -264,6 +270,9 @@ def build_html(ctx: dict, metrics: list[dict], chart_js_src: str | None,
 
 <h2>Evaluation — closed-loop (IsaacSim)</h2>
 <div class="panel">{eval_block}</div>
+
+<h2>Evaluation — local (full episode count, asus-4090)</h2>
+<div class="panel"><p>{('Success rate <b>' + f'{local_er*100:.1f}%</b> over ' + str(_esc(ctx.get('local_eval_episodes'))) + ' episodes.') if local_er is not None else '<span class="muted">No local eval recorded yet.</span>'}</p></div>
 
 <h2>Pipeline log</h2>
 <div class="panel"><table>

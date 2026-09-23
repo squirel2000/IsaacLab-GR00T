@@ -29,8 +29,8 @@ STATE = {
         "DEPLOYING": {"status": "done", "attempts": 2},
     },
 }
-CONFIG = {"active_profile": "n1d7",
-          "profiles": {"n1d7": {"dataset_path": "/data/ds", "output_dir": "/data/exp/N1_7_stage1"}}}
+CONFIG = {"active_model": "n1d7",
+          "models": {"n1d7": {"dataset_path": "/data/ds", "output_dir": "/data/exp/N1_7_stage1"}}}
 METRICS = [{"step": 1000, "total": 100000, "loss": 0.5, "lr": 1e-4},
            {"step": 2000, "total": 100000, "loss": 0.3, "lr": 1e-4}]
 
@@ -74,6 +74,15 @@ class HtmlTests(unittest.TestCase):
         ctx = rg.build_context(STATE, [], CONFIG)
         out = rg.build_html(ctx, [], chart_js_src=None)
         self.assertIn("No training metrics", out)
+
+
+class LocalEvalSectionTests(unittest.TestCase):
+    def test_build_context_includes_local_eval(self):
+        state_dict = {"data": {"local_eval_episodes": 200, "local_eval_success_rate": 0.32,
+                               "eval_episodes": 3, "eval_success_rate": 0.0}, "stages": {}}
+        ctx = rg.build_context(state_dict, [], {"active_model": "dm05", "models": {"dm05": {}}})
+        self.assertEqual(ctx["local_eval_episodes"], 200)
+        self.assertEqual(ctx["local_eval_success_rate"], 0.32)
 
 
 class SvgTests(unittest.TestCase):

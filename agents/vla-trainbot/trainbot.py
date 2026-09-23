@@ -8,7 +8,7 @@ reimplemented): `run/status/stop` share ``pipeline_runner``'s dispatcher, `dashb
 
     python agents/vla-trainbot/trainbot.py run                 # resume (or start) the full pipeline
     python agents/vla-trainbot/trainbot.py run --reset         # wipe state, run from the beginning
-    python agents/vla-trainbot/trainbot.py run --profile n1d5  # pick a training profile (default: config)
+    python agents/vla-trainbot/trainbot.py run --model dm05    # pick a training model (default: config)
     python agents/vla-trainbot/trainbot.py status              # print pipeline state and exit
     python agents/vla-trainbot/trainbot.py stop                # terminate the detached training run
     python agents/vla-trainbot/trainbot.py dashboard           # read-only live web dashboard
@@ -50,7 +50,7 @@ def main() -> None:
 
     p_run = sub.add_parser("run", help="resume (or start) the full pipeline")
     p_run.add_argument("--reset", action="store_true", help="wipe state and run from the start")
-    p_run.add_argument("--profile", choices=["n1d5", "n1d7"], help="training profile")
+    p_run.add_argument("--model", help="training model (default: config active_model)")
     p_run.add_argument("--config", help="path to config.yaml (default ./config.yaml)")
 
     for name, helptext in (("status", "print pipeline state and exit"),
@@ -86,7 +86,7 @@ def main() -> None:
 
     # run / status / stop -> the pipeline runner's shared dispatcher (run_cli)
     import pipeline_runner as pr
-    ns = SimpleNamespace(config=args.config, profile=getattr(args, "profile", None),
+    ns = SimpleNamespace(config=args.config, model=getattr(args, "model", None),
                          reset=getattr(args, "reset", False),
                          status=(args.command == "status"),
                          stop=(args.command == "stop"),

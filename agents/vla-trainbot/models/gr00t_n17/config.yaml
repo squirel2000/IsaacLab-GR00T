@@ -1,0 +1,12 @@
+# agents/vla-trainbot/models/gr00t_n17/config.yaml
+# Reference copy of this model's config shape (the real, secret-bearing values live in
+# the gitignored harness/config/config.yaml under `models.gr00t_n17`). See
+# config.example.yaml for the fully-commented template.
+train_cwd: /data/VLA/<you>/IsaacLab-GR00T/Isaac-GR00T_n1d7
+env_activate: 'true'
+import_check: 'uv run python -c "import gr00t"'
+dataset_path: /data/VLA/datasets/OpenArm_CanSorting_MultiTask_dataset_O6_0403
+h100_datasets_dir: /data/VLA/datasets
+dataset_key: OpenArm_O6_PourWater_Sim_Dataset_0519   # matches the real config.yaml's current dataset_path basename
+output_dir: /data/VLA/<you>/IsaacLab-GR00T/artifacts/checkpoints/gr00t/<run_name>
+max_steps: 300000

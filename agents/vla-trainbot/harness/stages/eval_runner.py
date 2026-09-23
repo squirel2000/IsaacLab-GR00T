@@ -48,25 +48,33 @@ def parse_eval_log(text: str) -> dict:
     return {"n": n, "success": succ, "rate": (succ / n if n else 0.0)}
 
 
-def build_eval_config(config: dict, output_dir: str, run_name: str) -> str:
-    """Render a one-run ``eval_config.yaml`` (YAML text) pointing at the trained checkpoint.
-
-    Pure: takes the config's ``eval`` knobs + the checkpoint dir, returns YAML. run_eval.py
-    resolves a parent dir to its latest ``checkpoint-*`` automatically.
-    """
+def build_eval_config(config: dict, output_dir: str, run_name: str, plugin) -> str:
+    """Render a one-run eval_config.yaml pointing at the trained checkpoint, using the
+    active plugin's own evalbot backend config and a LOW episode count — this stage is a
+    smoke check, not the scored comparison (that's LOCAL_EVAL, Task 8)."""
     import yaml
     ev = config.get("eval", {}) or {}
     spec = {
         "defaults": {
-            "task": ev.get("task", "Isaac-Can-Sorting-OpenArm-DexHand-v0"),
-            "target": int(ev.get("target_episodes", 100)),
+            "task": ev.get("task", "Isaac-Pour-Water-OpenArm-DexHand-v0"),
+            "target": int(ev.get("smoke_episodes", 3)),
             "max_attempts": int(ev.get("max_attempts", 12)),
             "jobs": 1,
             "headless": True,
             "save_video": bool(ev.get("save_video", False)),
             "filter": True,
-            "multitask": True,
-            "pov_list": ["head"],
+            # Default True matches the pre-refactor can-sorting convention this was copied
+            # from -- but when True, evalbot's gr00t_infer_agent.py unconditionally reads a
+            # can-sorting-specific obs["scene_obs"]["target_object_color"] key that
+            # pour-water's scene_obs doesn't have (crashes with KeyError; found live via
+            # LOCAL_EVAL, 2026-09-19 -- same bug, this stage shares the same config shape).
+            # Set eval.multitask: false for pour-water.
+            "multitask": bool(ev.get("multitask", True)),
+            # Same fix/reasoning as local_eval.py's pov_list (found live 2026-09-19): a
+            # single "head" camera triggers gr00t_infer_agent.py's single-camera
+            # backward-compat wire key, which the pour-water checkpoint's 3-camera
+            # processor_config.json rejects. Set eval.pov_list for pour-water.
+            "pov_list": ev.get("pov_list", ["head"]),
             "openarm_hand_type": ev.get("openarm_hand_type", "linkerhand_o6"),
             "client_timeout_s": int(ev.get("client_timeout_s", 14400)),
             "server_ready_timeout_s": int(ev.get("server_ready_timeout_s", 900)),
@@ -79,8 +87,8 @@ def build_eval_config(config: dict, output_dir: str, run_name: str) -> str:
             "conda_sh": ev.get("conda_sh", "") or "",
         },
         "runs": [{
-            "tag": run_name, "policy": "gr00t",
-            "config": ev.get("backend_config", "agents/evalbot/harness/configs/gr00t_n17_openarm_o6.json"),
+            "tag": run_name, "policy": plugin.name,
+            "config": str(plugin.eval_client_config()),
             "save_id": run_name, "checkpoint": str(output_dir),
         }],
     }
@@ -126,7 +134,7 @@ def preflight(s, repo_root: str) -> None:
             f"  policy-server conda envs exist), or set eval.enabled=false to skip EVAL.")
 
 
-def run(config: dict, state) -> None:
+def run(config: dict, state, plugin) -> None:
     """EVAL stage entry point. No-op when eval.enabled is false."""
     ev = config.get("eval", {}) or {}
     if not ev.get("enabled", False):
@@ -134,7 +142,7 @@ def run(config: dict, state) -> None:
         state.record_outputs(eval_skipped=True)
         return
 
-    _, profile = pc.resolve_profile(config, state.profile)
+    _, profile = pc.resolve_model(config, state.profile)
     output_dir = state.get("output_dir") or str(profile["output_dir"])
     run_name = os.path.basename(str(output_dir).rstrip("/"))
     repo_root = _h100_repo_root(config, profile)
@@ -150,7 +158,7 @@ def run(config: dict, state) -> None:
         state_rel = pg.relpath(state_abs)
         cfg_rel = f"{state_rel}/eval_config.yaml"
         state.record_outputs(eval_state_abs=state_abs)
-        pg.put_file(s, rf._tmp_write(build_eval_config(config, output_dir, run_name),
+        pg.put_file(s, rf._tmp_write(build_eval_config(config, output_dir, run_name, plugin),
                                      "eval_config.yaml"), cfg_rel)
         logdir = f"{repo_root}/agents/evalbot/var/eval/logs_headless"
         pg.put_file(s, rf._tmp_write(_eval_wrapper(repo_root, cfg_rel, state_abs, logdir),
@@ -163,7 +171,7 @@ def run(config: dict, state) -> None:
         log.info("Re-attaching to running eval %s", state_abs)
 
     rel = pg.relpath(state_abs)
-    target = int(ev.get("target_episodes", 100))
+    target = int(ev.get("smoke_episodes", 3))
     poll = int(config["training"]["monitor_interval_sec"])
     combined = f"{repo_root}/agents/evalbot/var/eval/logs_headless/{run_name}_combined_episodes.log"
     while True:

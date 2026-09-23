@@ -18,7 +18,7 @@
 - **"GR00T baselines are never modified" carries forward** from `dm05-trainbot`'s charter — nothing in this plan edits an existing GR00T checkpoint or its metadata; only new runs are added.
 - **Pegasus has no SSH.** Every remote operation goes through `agents/tools/common/pegasus.py`'s Jupyter HTTP/WebSocket transport, reached via the `oa-proxy` SOCKS5 tunnel (`127.0.0.1:1080`) that must already be running on asus-4090 before any pipeline stage that touches Pegasus.
 - **Every long-running remote operation must be detached (`setsid`+`nohup`) and resumable/re-attachable**, matching the existing `training_monitor.py`/`eval_runner.py` pattern — never a synchronous call that dies with a dropped connection.
-- **Do not delete `agents/vla-trainbot`'s or `agents/dm05-trainbot`'s current working code before both validation runs (Task 9, Task 12) pass.** Task 13 is the only task authorized to remove superseded files.
+- **Do not delete `agents/vla-trainbot`'s or `agents/dm05-trainbot`'s current working code before both validation runs (Task 6 Step 8, Task 11) pass**, with two deliberate exceptions: (1) Task 5 deletes `harness/stages/deployer.py`/`tests/test_deployer.py` outright as part of removing the `DEPLOYING` stage itself (a core, deliberate architecture change — the spec's Decision 3 — not opportunistic cleanup), because its SSH/SFTP mechanics are fully replaced within that same task by `downloader.py`'s new tested local-extract logic; (2) Task 9 uses `git mv` to relocate `agents/dm05-trainbot/harness/{launch_lora.sh,convert_lerobot_to_jsonl.py,configs/openarm_o6_dataset.py}` into `agents/vla-trainbot/models/dm05/` — this is the spec's own explicit Decision 2/Migration-Plan-step-3 design (not opportunistic deletion), git history is preserved (a `mv`, not a delete-and-recreate), and the migration is proven within that same task by its own unit tests (mirroring Task 5's precedent) before Task 11's live validation ever runs. `agents/dm05-trainbot`'s standalone manual workflow (already unautomated, hand-invoked per its own charter) is expected to stop working from Task 9 onward — that is the intended one-way migration this whole plan exists to make, not a regression. Beyond these two exceptions, Task 12 is the only task authorized to remove superseded files (chiefly the now-emptied `agents/dm05-trainbot/` directory itself, plus small vestigial bits like the `net_util`/`shlex` imports Task 2's own review parked for it).
 - **Checkpoint packaging always excludes resume-only heavy files** (GR00T: `optimizer.pt`, duplicate `model-*.safetensors`, `rng_state.pth`, `scheduler.pt`; DM0.5's LoRA adapter has no such files by nature, but its own packaging must not assume GR00T's exclusion list applies).
 
 ---
@@ -418,9 +418,11 @@ Replace line 103 (`net_util.ensure_reachable(config)    # switch to external onl
 ```python
             pf.ensure_pegasus_tunnel(config)     # fail fast with a clear message if oa-proxy is down
 ```
-`net_util` is no longer imported by `run_pipeline` for this purpose; leave the `import net_util`
-line in place for now (Task 13 removes it once `deployer.py` — its only other consumer — is
-deleted).
+`net_util` is no longer *called* by `run_pipeline` after this change, but leave the
+`import net_util` line itself in place for now — Task 12's cleanup step greps the whole
+`agents/vla-trainbot/` tree for real usage before deciding what to delete, and is the
+right place to remove this now-vestigial import too (an unused import is harmless in the
+meantime; do not spend this task's scope hunting down every reference).
 
 Replace the `finalize` function (lines 58-70) with a no-op, since it existed only to
 restore internet access after a LAN-deploy Wi-Fi switch that no longer happens:
@@ -789,6 +791,15 @@ def ensure_dataset_on_pegasus(s, dataset_key: str, model_cfg: dict, config: dict
     `model_cfg["h100_datasets_dir"]` is the fixed reuse directory (e.g.
     `/data/VLA/datasets`, matching auto_finetune's own convention); `config["onedrive"]`
     provides `base` (the rclone remote:path prefix) for the fallback pull.
+
+    NOTE for whoever wires this in: this function needs a live Pegasus session (`s`),
+    which neither plugin's `prepare_dataset` has access to at this point in the plan —
+    `gr00t_n17`'s (Task 3) and `dm05`'s (Task 9) `prepare_dataset` methods are both called
+    before a session is threaded through. Task 10 restructures `training_monitor.py::run`
+    to obtain the session earlier and pass it into `prepare_dataset(..., s=s)` for exactly
+    this reason — Task 10 is where BOTH plugins' `prepare_dataset` actually start calling
+    this function, not this task. Do not consider this function "integrated" until Task 10
+    Step 3/5 land; this task only builds and unit-tests the function itself.
     """
     base_dir = str(model_cfg["h100_datasets_dir"]).rstrip("/")
     remote_path = f"{base_dir}/{dataset_key}"
@@ -1588,7 +1599,23 @@ Commit message: `feat(vla-trainbot): add LOCAL_EVAL stage — full-episode compa
 
 ---
 
-### Task 8: Report generator shows both eval stages + optional cross-run comparison
+### Task 8: Report generator shows both eval stages
+
+> **Scope note (ruled during execution):** this task's title and Interfaces block
+> originally also promised an "optional cross-run comparison" via a
+> `generate(..., baseline_state_path: Path | None = None)` parameter (matching the spec's
+> Decision 3/Migration-Plan-step-4 prose about "optionally overlays another run's
+> metrics.jsonl for a side-by-side comparison chart"). Steps 1-5 below never actually
+> implement this parameter, and no later task defines or consumes it either — a real
+> gap between the promise and the executable content. Ruling: descoped, not fixed, because
+> (a) the spec's own actual acceptance criteria (Decision 5) only requires a manual
+> sanity-check comparison against a prior run's recorded numbers, not an automated HTML
+> overlay chart, so nothing downstream is load-bearing on this; (b) the plan never
+> specifies how a baseline run would be selected/discovered (CLI flag? auto-latest? by
+> name?), so building it now would mean inventing a design mid-execution rather than
+> implementing a specified one. Task 8 below implements only the local-eval display
+> (Steps 1-5, unchanged). If a cross-run comparison view is wanted later, it needs its own
+> brainstorm/design pass, not a mid-task invention.
 
 **Files:**
 - Modify: `agents/vla-trainbot/harness/stages/report_generator.py:59-87,177-238` (`build_context`, `build_html`)
@@ -1596,7 +1623,7 @@ Commit message: `feat(vla-trainbot): add LOCAL_EVAL stage — full-episode compa
 
 **Interfaces:**
 - Consumes: `state.data["local_eval_episodes"]`/`local_eval_success_rate"]` (Task 7).
-- Produces: `generate(config, state, out_dir=REPORT_DIR, baseline_state_path: Path | None = None) -> Path` (new optional parameter, default `None` preserves today's behavior exactly).
+- Produces: `build_context`/`build_html` extended to surface `local_eval_episodes`/`local_eval_success_rate`; `generate`'s own signature is unchanged (see scope note above — no `baseline_state_path` parameter is added by this task).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1932,14 +1959,16 @@ Commit message: `feat(vla-trainbot): add dm05 TrainingPlugin, migrated from dm05
 
 ---
 
-### Task 10: Wire `dm05`'s dataset upload (the `OPENDM_DATA_PATH` config file) + eval config check
+### Task 10: Wire `dm05`'s dataset upload (the `OPENDM_DATA_PATH` config file) + the shared dataset reuse-check into both plugins
 
 **Files:**
-- Modify: `agents/vla-trainbot/models/dm05/plugin.py` (`prepare_dataset` uploads `configs/openarm_o6_dataset.py` to Pegasus once)
-- Test: `agents/vla-trainbot/tests/test_dm05_plugin.py` (extend)
+- Modify: `agents/vla-trainbot/models/dm05/plugin.py` (`prepare_dataset` uploads `configs/openarm_o6_dataset.py` to Pegasus once, and calls `dataset_fetch.ensure_dataset_on_pegasus`)
+- Modify: `agents/vla-trainbot/models/gr00t_n17/plugin.py` (`prepare_dataset` also calls `dataset_fetch.ensure_dataset_on_pegasus` — Task 4 built this helper but nothing called it until this task)
+- Modify: `agents/vla-trainbot/models/dm05/config.yaml`, `agents/vla-trainbot/models/gr00t_n17/config.yaml` (add `h100_datasets_dir`, `env_activate`, `import_check`)
+- Test: `agents/vla-trainbot/tests/test_dm05_plugin.py`, `agents/vla-trainbot/tests/test_gr00t_n17_plugin.py` (extend both)
 
 **Interfaces:**
-- Consumes: `pegasus.put_file`/`pegasus.sh` (existing, unchanged).
+- Consumes: `pegasus.put_file`/`pegasus.sh` (existing, unchanged), `dataset_fetch.ensure_dataset_on_pegasus` (Task 4 — this is the task that actually calls it for the first time).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2008,6 +2037,87 @@ cd /home/asus/Gits/IsaacLab-GR00T/agents/vla-trainbot && python3 -m unittest tes
 ```
 Expected: all PASS.
 
+- [ ] **Step 4b: Wire `dataset_fetch.ensure_dataset_on_pegasus` into BOTH plugins — Task 4 built this helper but nothing called it yet; this is where that gets fixed**
+
+Write the failing test first:
+```python
+# add to agents/vla-trainbot/tests/test_dm05_plugin.py
+class PrepareDatasetCallsReuseCheckTests(unittest.TestCase):
+    def test_prepare_dataset_checks_pegasus_before_converting(self):
+        p = dm05_plugin.Plugin()
+        fake_session = object()
+        with mock.patch("plugin.prepare_dataset_registration"), \
+             mock.patch("plugin.dataset_fetch.ensure_dataset_on_pegasus",
+                        return_value="/data/VLA/datasets/pour_water") as m_fetch, \
+             mock.patch("plugin.convert.convert", return_value=1):
+            p.prepare_dataset("pour_water", {
+                "jsonl_dir": "/tmp/nonexistent-jsonl-dir-for-test",
+                "image_dir": "/data/VLA/tingying/datasets/pourwater/",
+                "h100_datasets_dir": "/data/VLA/datasets",
+                "opendm_data_path": "/data/VLA/tingying/dm05_dataset_configs",
+            }, s=fake_session)
+        m_fetch.assert_called_once_with(fake_session, "pour_water",
+                                        {"h100_datasets_dir": "/data/VLA/datasets"}, {})
+```
+Run it (`python3 -m unittest tests.test_dm05_plugin -v`) — expect `AttributeError`/`ModuleNotFoundError`
+referencing `plugin.dataset_fetch`, since `models/dm05/plugin.py` doesn't import it yet.
+
+Modify `agents/vla-trainbot/models/dm05/plugin.py`: add the import (near the existing
+`import pegasus as pg` from Step 3):
+```python
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "harness" / "core"))
+import dataset_fetch  # noqa: E402
+```
+(This `sys.path.insert` for `harness/core` may already be present from the
+`from training_plugin import TrainingPlugin` line at the top of this file — do not add a
+duplicate `sys.path.insert` call if so; just add the `import dataset_fetch` line itself.)
+
+Update `prepare_dataset` (from Step 3's signature) to call it before the existing
+idempotent JSONL-conversion check:
+```python
+    def prepare_dataset(self, dataset_key: str, cfg: dict, s=None) -> Path:
+        if s is not None:
+            dataset_fetch.ensure_dataset_on_pegasus(
+                s, dataset_key, {"h100_datasets_dir": cfg["h100_datasets_dir"]}, {})
+        jsonl_dir = Path(cfg["jsonl_dir"])
+        if jsonl_dir.is_dir() and any(jsonl_dir.glob("*.jsonl")):
+            return jsonl_dir
+        src = Path(cfg.get("_lerobot_source_path", cfg["image_dir"]))
+        n = convert.convert(src, jsonl_dir)
+        if n == 0:
+            raise RuntimeError(f"convert_lerobot_to_jsonl wrote 0 frames from {src}")
+        return jsonl_dir
+```
+(`s is not None` guards the unit-testable pure path — tests that don't pass a session,
+including every test written before this step, keep working unchanged.) Add
+`h100_datasets_dir: /data/VLA/datasets` to `agents/vla-trainbot/models/dm05/config.yaml`
+(Task 9 Step 7) so this key resolves at runtime.
+
+Now do the same for `gr00t_n17` — modify `agents/vla-trainbot/models/gr00t_n17/plugin.py`
+(from Task 3), adding the identical `import dataset_fetch` line and rewriting its
+`prepare_dataset`:
+```python
+    def prepare_dataset(self, dataset_key: str, cfg: dict, s=None) -> Path:
+        """GR00T trains directly against a fixed dataset_path on Pegasus once the
+        reuse-check confirms it's there; no further model-specific conversion."""
+        if s is not None:
+            dataset_fetch.ensure_dataset_on_pegasus(
+                s, dataset_key, {"h100_datasets_dir": cfg["h100_datasets_dir"]}, {})
+        return Path(cfg["dataset_path"])
+```
+Add a matching test to `agents/vla-trainbot/tests/test_gr00t_n17_plugin.py` (same shape as
+the `dm05` test above, importing `gr00t_plugin` instead), and add
+`h100_datasets_dir: /data/VLA/datasets` to `agents/vla-trainbot/models/gr00t_n17/config.yaml`
+(Task 3 Step 7).
+
+Run both plugins' test suites to confirm:
+```bash
+cd /home/asus/Gits/IsaacLab-GR00T/agents/vla-trainbot
+python3 -m unittest tests.test_dm05_plugin tests.test_gr00t_n17_plugin -v
+```
+Expected: all PASS. This step is what makes Task 4's `dataset_fetch.py` a real, exercised
+part of the pipeline rather than dead code nothing calls.
+
 - [ ] **Step 5: Update `training_monitor.py`'s `build_finetune_cfg` to pass the session into `prepare_dataset`**
 
 Modify `agents/vla-trainbot/harness/stages/training_monitor.py`'s `build_finetune_cfg`
@@ -2034,19 +2144,41 @@ def run(config: dict, state, plugin) -> None:
 ```
 And update `build_finetune_cfg`'s signature to accept the already-resolved
 `dataset_path` instead of calling `prepare_dataset` itself:
+
+> **Correction (ruled during execution, before dispatch):** the code block below fixes a
+> real regression the plan's original text would have reintroduced. Task 6 Phase A's
+> implementer already found and fixed a serious bug in this same function: calling
+> `plugin.package_checkpoint(Path(output_dir) / "checkpoint-placeholder", ...)` before
+> `build_train_command` runs produces a `keep_checkpoint` value that never matches any
+> real checkpoint directory, which — inlined into the remote post-training cleanup
+> command — deletes every real checkpoint. That fix (call `build_train_command` first,
+> then `resolve_best_checkpoint`, then `package_checkpoint` with the REAL path) was
+> independently verified twice (including an empirical reproduction of the bug). The
+> plan's original Step 5 text for this rewrite used the placeholder again, which would
+> have silently undone that fix. Corrected below — implement the version below, not the
+> placeholder pattern.
+
 ```python
 def build_finetune_cfg(config: dict, model_cfg: dict, plugin, gpu_id: int, dataset_path: Path) -> dict:
     """Assemble the dict the wrapper-script generator expects, using the active plugin
-    for everything model-specific (train command, checkpoint packaging)."""
+    for everything model-specific (train command, checkpoint packaging).
+
+    ``build_train_command`` is called BEFORE ``resolve_best_checkpoint``/``package_checkpoint``
+    (deliberately, not just in dict-literal order): some plugins (e.g. gr00t_n17) only know
+    the final checkpoint's name via internal state set as a side effect of building the
+    train command (max_steps). Do not revert to passing a placeholder checkpoint path —
+    Task 6 Phase A found this exact mistake would delete every real checkpoint post-training."""
     output_dir = str(model_cfg["output_dir"])
     base = os.path.basename(output_dir)
     zip_name = base + ".zip"
     model_cfg = {**model_cfg, "gpu": gpu_id}
-    package = plugin.package_checkpoint(Path(output_dir) / "checkpoint-placeholder", Path(zip_name))
+    train_cmd = plugin.build_train_command(model_cfg, dataset_path)
+    checkpoint_dir = plugin.resolve_best_checkpoint(Path(output_dir))
+    package = plugin.package_checkpoint(checkpoint_dir, Path(zip_name))
     return dict(
         conda_activate=str(model_cfg["env_activate"]),
         train_cwd=str(model_cfg["train_cwd"]),
-        train_cmd=plugin.build_train_command(model_cfg, dataset_path),
+        train_cmd=train_cmd,
         output_dir=output_dir,
         keep_checkpoint=package["keep_checkpoint"],
         cleanup_cmd=package["cleanup_cmd"],
@@ -2092,11 +2224,14 @@ Expected: all PASS.
 cd /home/asus/Gits/IsaacLab-GR00T
 git add agents/vla-trainbot/models/dm05/plugin.py \
         agents/vla-trainbot/models/dm05/config.yaml \
+        agents/vla-trainbot/models/gr00t_n17/plugin.py \
+        agents/vla-trainbot/models/gr00t_n17/config.yaml \
         agents/vla-trainbot/harness/stages/training_monitor.py \
         agents/vla-trainbot/tests/test_dm05_plugin.py \
+        agents/vla-trainbot/tests/test_gr00t_n17_plugin.py \
         agents/vla-trainbot/tests/test_training_monitor.py
 ```
-Commit message: `feat(vla-trainbot): wire dm05's OpenDM dataset-registration upload into TRAINING`
+Commit message: `feat(vla-trainbot): wire the H100 dataset reuse-check into both plugins; dm05's OpenDM dataset-registration upload`
 
 ---
 

@@ -1,0 +1,81 @@
+# agents/vla-trainbot/harness/core/training_plugin.py
+"""Interface every model-family plugin implements. `core/` only ever calls through this —
+it holds no per-model knowledge (checkpoint shape, launch command, log format).
+
+    models/gr00t_n17/plugin.py   -> class Plugin(TrainingPlugin): ...
+    models/dm05/plugin.py        -> class Plugin(TrainingPlugin): ...
+
+`core.pipeline_config.resolve_model` picks the active model name; `load_plugin` imports
+and instantiates that model's `Plugin` class.
+"""
+from __future__ import annotations
+
+import importlib
+import sys
+from abc import ABC, abstractmethod
+from pathlib import Path
+
+MODELS_DIR = Path(__file__).resolve().parent.parent.parent / "models"
+
+
+class TrainingPlugin(ABC):
+    """One implementation per model family. See each abstract method's docstring for
+    exactly what `core/` expects back."""
+
+    name: str
+    checkpoint_output_dir: str    # workspace-relative; e.g. "artifacts/checkpoints/dm05/"
+
+    @abstractmethod
+    def prepare_dataset(self, dataset_key: str, cfg: dict, s=None) -> Path:
+        """Convert/stage the named dataset (see core/datasets.yaml) into this model's own
+        training format. Idempotent: a dataset already prepared for this plugin is
+        detected and skipped, not re-converted. Returns the local or Pegasus-relative
+        path the training command should read from. `s`, when given, is a live Pegasus
+        session used to call dataset_fetch.ensure_dataset_on_pegasus (the shared H100
+        dataset reuse-check) before any model-specific conversion; omitted (None) in
+        unit tests that exercise only the pure conversion path."""
+
+    @abstractmethod
+    def build_train_command(self, cfg: dict, dataset_path: Path) -> str:
+        """Return the single shell command line to launch training on Pegasus, detached
+        by the caller (this method does not add `nohup`/`setsid` itself — the shared
+        wrapper-script generator in Task 4/10 does that once, for every model)."""
+
+    @abstractmethod
+    def parse_progress_line(self, line: str) -> dict | None:
+        """Parse one training-log line into a dict with any of
+        {step, total, loss, lr, grad_norm, eval_loss}, or None if the line carries no
+        progress signal. May always return None if this model's log format doesn't
+        support step-level parsing (documented per-plugin; the pipeline degrades to
+        coarse running/done status when this is the case)."""
+
+    @abstractmethod
+    def resolve_best_checkpoint(self, run_dir: Path) -> Path:
+        """Given the finished run's remote output directory, return the path to the
+        checkpoint that should be packaged."""
+
+    @abstractmethod
+    def package_checkpoint(self, checkpoint_dir: Path, dest_tar: Path) -> dict[str, str]:
+        """Return the shell fragments {"cleanup_cmd", "zip_cmd", "keep_checkpoint"} needed
+        to package the inference-ready subset of `checkpoint_dir` into `dest_tar` on the
+        remote host. The caller (Task 6's wrapper-script generator) inlines these into the
+        detached training wrapper, the same way today's build_finetune_cfg does."""
+
+    @abstractmethod
+    def eval_client_config(self) -> Path:
+        """Path (repo-relative) to the existing evalbot per-model JSON config —
+        e.g. `agents/evalbot/harness/configs/gr00t_n17_openarm_o6.json`."""
+
+
+def load_plugin(model_name: str) -> TrainingPlugin:
+    """Import `models/<model_name>/plugin.py` and instantiate its `Plugin` class."""
+    plugin_dir = MODELS_DIR / model_name
+    if not (plugin_dir / "plugin.py").is_file():
+        raise SystemExit(
+            f"no plugin for model '{model_name}' (expected {plugin_dir / 'plugin.py'}).\n"
+            f"  available: {', '.join(sorted(p.name for p in MODELS_DIR.iterdir() if p.is_dir()))}"
+        )
+    sys.path.insert(0, str(plugin_dir))
+    mod = importlib.import_module("plugin")
+    importlib.reload(mod)  # a prior model's `plugin` module may already be cached
+    return mod.Plugin()

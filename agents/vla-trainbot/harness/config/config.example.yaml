@@ -6,41 +6,52 @@ pegasus:
   state_root: /data/VLA/<you>/pegasus_runs
   password: "<PEGASUS_PASSWORD>"        # company-internal Jupyter password for the H100 box
 
+onedrive:
+  base: "onedrive:Humanoid Robot/Datasets"    # rclone remote:path prefix for dataset reuse-check fallback
+
 wandb:
   # Per-user key, injected into the training job's ENV at launch (never committed/logged).
   api_key: "<YOUR_WANDB_API_KEY>"
 
-active_profile: n1d7
+active_model: gr00t_n17
 
-profiles:
-  n1d5:
-    train_cwd: /data/VLA/<you>/IsaacLab-GR00T/Isaac-GR00T
-    env_activate: 'eval "$(/home/<user>/miniforge3/bin/conda shell.bash hook)" && conda activate /path/to/envs/gr00t_n1d5'
-    import_check: 'python3 -c "import gr00t"'
-    dataset_path: /data/VLA/datasets/<dataset>
-    output_dir: /data/VLA/experiments/<.../checkpoint_dir>
-    max_steps: 100000
-    train_cmd_template: >
-      TOKENIZERS_PARALLELISM=false CUDA_VISIBLE_DEVICES={gpu} python3 scripts/gr00t_finetune.py
-      --dataset-path {dataset_path} --output-dir {output_dir} --gpu-id {gpu} --num-gpus 1
-      --batch-size 32 --data-config openarm_linkerhand_o6 --embodiment_tag new_embodiment
-      --max-steps {max_steps} --save-steps 2000 --dataloader-num-workers 4 --learning-rate 1e-4
-
-  n1d7:
+models:
+  gr00t_n17:
     train_cwd: /data/VLA/<you>/IsaacLab-GR00T/Isaac-GR00T_n1d7
     env_activate: 'true'                 # n1d7 uses uv, no conda activation needed
     import_check: 'uv run python -c "import gr00t"'
     dataset_path: /data/VLA/datasets/OpenArm_CanSorting_MultiTask_dataset_O6_0403
+    h100_datasets_dir: /data/VLA/datasets   # fixed Pegasus-side reuse-check dir (dataset_fetch.py)
+    dataset_key: OpenArm_O6_PourWater_Sim_Dataset_0519   # must match a real {h100_datasets_dir}/<dataset_key> dir
     output_dir: /data/VLA/<you>/IsaacLab-GR00T/artifacts/checkpoints/gr00t/<run_name>
     max_steps: 300000
-    # Drives the repo's own right_only finetune script via env overrides. DATALOADER_NUM_WORKERS=4
-    # avoids the in-process video-decode stall (the script default 0 idles the GPU on shard caches).
     train_cmd_template: >
       MODE=right_only NUM_GPUS=1 USE_WANDB=1 CUDA_VISIBLE_DEVICES={gpu}
       DATASET_PATH={dataset_path} OUTPUT_DIR={output_dir}
       MAX_STEPS={max_steps} SAVE_STEPS=5000 LEARNING_RATE=1e-4 DATALOADER_NUM_WORKERS=4
       EVAL_STRATEGY=steps EVAL_STEPS=5000 EVAL_SPLIT=0.1 EVAL_MAX_SHARDS=8
       bash examples/Openarm_LinkerHandO6/finetune_openarm_o6.sh
+
+  dm05:
+    opendm_repo: /data/VLA/tingying/opendm
+    dataset_name: openarm_o6_pourwater
+    jsonl_dir: /data/VLA/tingying/datasets/pourwater/jsonl/
+    image_dir: /data/VLA/tingying/datasets/pourwater/
+    opendm_data_path: /data/VLA/tingying/dm05_dataset_configs
+    h100_datasets_dir: /data/VLA/datasets   # fixed Pegasus-side reuse-check dir (dataset_fetch.py)
+    # NOTE: unverified against a real Pegasus h100_datasets_dir/<dataset_key> directory as of
+    # Task 10 -- Task 11's own DM0.5 validation run is where this gets exercised for real; if
+    # it's wrong, that run raises SystemExit clearly rather than failing silently.
+    dataset_key: openarm_o6_pourwater
+    env_activate: 'true'                 # launch_lora.sh sources its own venv; no separate conda activation needed
+    import_check: 'bash -c "source /data/VLA/tingying/opendm/.venv/bin/activate && python -c \"import opendm\""'
+    train_cwd: /data/VLA/tingying/IsaacLab-GR00T/agents/vla-trainbot   # unverified judgment call -- see models/dm05/config.yaml's comment
+    output_dir: /data/VLA/tingying/dm05_runs/<run_name>
+    num_steps: 30000
+    max_steps: 30000   # same as num_steps -- build_finetune_cfg reads max_steps, build_train_command reads num_steps
+    save_steps: 5000
+    nproc_per_node: 1
+    use_lora: 1
 
 training:
   gpu_idle_threshold_util: 10
@@ -55,18 +66,9 @@ training:
 local:
   download_dir: D:\Gits\IsaacLab-GR00T\artifacts\checkpoints\gr00t
 
-asus4090:
-  host: 192.168.32.185
-  user: asus
-  password: "<ASUS4090_PASSWORD>"
-  deploy_dir: /home/asus/Gits/IsaacLab-GR00T/artifacts/checkpoints/gr00t/
-  retry_max: 3
-
-wifi:
-  external: cj                           # internet SSID key (see tools/common/wifi_switch.py NETWORKS)
-  local: omap                            # OMAP lab LAN SSID key
-  internet_check_ip: 8.8.8.8
-  net_ready_timeout_sec: 60
+# No Wi-Fi/deploy config here anymore — the orchestrator runs directly on asus-4090.
+# Before running the pipeline, start the Pegasus tunnel: `~/bin/oa-proxy` (opens a
+# SOCKS5 listener on 127.0.0.1:1080) — see agents/vla-trainbot/README.md.
 
 # EVAL stage: closed-loop IsaacSim eval on the H100, right after training.
 # Disabled by default — enable only once the H100 has THIS branch's agents/evalbot/harness AND the
@@ -75,8 +77,12 @@ wifi:
 eval:
   enabled: false
   target_episodes: 100                   # episodes to collect per checkpoint
+  smoke_episodes: 3          # remote EVAL stage: just prove the checkpoint runs
+  local_episodes: 200        # LOCAL_EVAL stage: statistically meaningful comparison count
+                              # (agents/dm05-trainbot's own measurement rule: >=200/arm)
   task: Isaac-Can-Sorting-OpenArm-DexHand-v0
-  backend_config: agents/evalbot/harness/configs/gr00t_n17_openarm_o6.json  # server/connection spec
+  # backend_config is no longer set here — it's resolved per-model via the active
+  # plugin's eval_client_config() (e.g. agents/evalbot/harness/configs/gr00t_n17_openarm_o6.json).
   openarm_hand_type: linkerhand_o6
   save_video: false
   # H100-side paths (absolute or relative to the superproject root). h100_repo_root defaults
