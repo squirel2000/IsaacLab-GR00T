@@ -47,7 +47,7 @@ class ProgressTests(unittest.TestCase):
 
 
 class BuildStatusTests(unittest.TestCase):
-    STATE = {"current": "DOWNLOADING", "profile": "n1d7",
+    STATE = {"current": "DOWNLOADING", "model": "n1d7",
              "data": {"gpu_id": 1, "zip_name": "x.zip", "runid": "r", "zip_size": 26_000_000_000},
              "stages": {"TRAINING": {"status": "done", "attempts": 1}}}
     PROGRESS = {"phase": "download", "updated_at": "2026-06-09T09:30:00",

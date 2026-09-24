@@ -60,21 +60,21 @@ def build_context(state_dict: dict, metrics: list[dict], config: dict) -> dict:
     """Assemble the values the HTML template needs (pure)."""
     data = state_dict.get("data", {})
     stages = state_dict.get("stages", {})
-    profile_name = state_dict.get("profile") or config.get("active_model") or "?"
-    profile = (config.get("models") or {}).get(profile_name, {})
+    model_name = state_dict.get("model", state_dict.get("profile")) or config.get("active_model") or "?"
+    model_cfg = (config.get("models") or {}).get(model_name, {})
     loss_recs = [m for m in metrics if m.get("loss") is not None]   # skip eval-only records
     final_loss = loss_recs[-1]["loss"] if loss_recs else None
     zip_size = data.get("zip_size")
     return {
-        "run_name": data.get("output_dir", profile.get("output_dir", "")).rstrip("/").split("/")[-1] or "(run)",
-        "profile": profile_name,
+        "run_name": data.get("output_dir", model_cfg.get("output_dir", "")).rstrip("/").split("/")[-1] or "(run)",
+        "model": model_name,
         "current": state_dict.get("current", "?"),
         "gpu_id": data.get("gpu_id"),
         "final_loss": final_loss,
         "num_points": len(metrics),
         "train_duration": _duration(stages.get(Stage.TRAINING.value, {})),
-        "output_dir": data.get("output_dir", profile.get("output_dir", "—")),
-        "dataset": profile.get("dataset_path", "—"),
+        "output_dir": data.get("output_dir", model_cfg.get("output_dir", "—")),
+        "dataset": model_cfg.get("dataset_path", "—"),
         "zip_size_mb": (zip_size / 1e6) if isinstance(zip_size, (int, float)) else None,
         "zip_local": data.get("zip_local", "—"),
         "deploy_host": data.get("deploy_host", "—"),
@@ -197,7 +197,7 @@ def build_html(ctx: dict, metrics: list[dict], chart_js_src: str | None,
     cards = "".join(
         f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div></div>'
         for k, v in [
-            ("Profile", _esc(ctx["profile"])),
+            ("Model", _esc(ctx["model"])),
             ("GPU (Pegasus 2×H100)", "index " + _esc(ctx["gpu_id"])),
             ("Training time", _esc(ctx["train_duration"])),
             ("Final loss", final_loss),

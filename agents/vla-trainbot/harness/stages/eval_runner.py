@@ -35,10 +35,10 @@ def build_eval_config(config: dict, output_dir: str, run_name: str, plugin) -> s
                               episodes=int(ev.get("smoke_episodes", 3)), headless=True)
 
 
-def _h100_repo_root(config: dict, profile: dict) -> str:
+def _h100_repo_root(config: dict, model_cfg: dict) -> str:
     """Superproject root on the H100 (holds agents/evalbot/harness) = parent of the n1d7 train_cwd."""
     ev = config.get("eval", {}) or {}
-    return str(ev.get("h100_repo_root") or os.path.dirname(str(profile["train_cwd"]).rstrip("/")))
+    return str(ev.get("h100_repo_root") or os.path.dirname(str(model_cfg["train_cwd"]).rstrip("/")))
 
 
 def _eval_wrapper(repo_root: str, cfg_rel: str, state_abs: str, headless_logdir: str) -> str:
@@ -82,10 +82,10 @@ def run(config: dict, state, plugin) -> None:
         state.record_outputs(eval_skipped=True)
         return
 
-    _, profile = pc.resolve_model(config, state.profile)
-    output_dir = state.get("output_dir") or str(profile["output_dir"])
+    _, model_cfg = pc.resolve_model(config, state.model)
+    output_dir = state.get("output_dir") or str(model_cfg["output_dir"])
     run_name = os.path.basename(str(output_dir).rstrip("/"))
-    repo_root = _h100_repo_root(config, profile)
+    repo_root = _h100_repo_root(config, model_cfg)
 
     s = connect_with_retry(config)
     preflight(s, repo_root)

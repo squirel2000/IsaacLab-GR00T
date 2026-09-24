@@ -71,7 +71,7 @@ def build_status(state_dict: dict, progress: dict, metrics: list,
     train_loss = _series(metrics, "loss")
     return {
         "current": current,
-        "profile": state_dict.get("profile"),
+        "model": state_dict.get("model", state_dict.get("profile")),
         "stages": stage_list,
         "data": data,
         "progress": progress,

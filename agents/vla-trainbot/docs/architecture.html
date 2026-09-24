@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Current architecture of the vla-trainbot pipeline agent.">
+  <title>vla-trainbot architecture</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #080e19; --surface: #111b2b; --surface-raised: #18253a;
+      --text: #ecf4ff; --muted: #a8bad0; --line: #304159;
+      --cyan: #69d8e9; --violet: #bc9bff; --green: #80d9ad;
+      --amber: #f3bf78; --remote-bg: #30241f; --local-bg: #17332e;
+      --shadow: 0 18px 48px rgb(0 0 0 / 20%);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: radial-gradient(circle at 85% 0, #192b45 0, transparent 34rem), var(--page); color: var(--text); font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 1200px; margin: auto; padding: 48px 24px 80px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2, h3 { line-height: 1.2; }
+    h1 { margin-bottom: 12px; font-size: clamp(2.35rem, 5vw, 4rem); letter-spacing: -.045em; }
+    h2 { margin: 0 0 10px; font-size: clamp(1.5rem, 2.4vw, 2rem); letter-spacing: -.025em; }
+    h3 { margin-bottom: 5px; font-size: 1rem; }
+    p { margin-bottom: 12px; }
+    a { color: var(--cyan); }
+    a:hover { text-decoration-thickness: 2px; }
+    code { color: #d1e8f8; font: .87em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+    a code { color: inherit; }
+    .source-link { display: inline-block; font-size: .75rem; font-weight: 650; text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 3px; overflow-wrap: anywhere; }
+    .eyebrow, .kicker { color: var(--cyan); font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .eyebrow { margin-bottom: 10px; }
+    .lede { max-width: 850px; color: var(--muted); font-size: 1.1rem; }
+    .meta, .section-intro, .subtle { color: var(--muted); }
+    .meta { max-width: 900px; font-size: .86rem; }
+    header { padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    nav a { padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: #142238; color: var(--text); font-size: .82rem; text-decoration: none; }
+    nav a:hover, nav a:focus-visible { border-color: var(--cyan); color: var(--cyan); }
+    section { margin-top: 54px; scroll-margin-top: 22px; }
+    .section-intro { max-width: 850px; margin-bottom: 19px; }
+    .panel { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+    .architecture { padding: clamp(18px, 3vw, 30px); }
+    .diagram-label { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .diagram-label::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+    .command-lanes { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 12px; align-items: stretch; }
+    .tile { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); }
+    .tile strong { display: block; margin: 2px 0 3px; font-size: .97rem; }
+    .tile small { display: block; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+    .tile .icon { color: var(--cyan); }
+    .entry { border-color: #438ca7; background: #142e3e; }
+    .entry-bar { display: flex; align-items: center; gap: 12px; }
+    .entry-bar .icon { color: var(--cyan); }
+    .entry-bar strong { margin: 0; }
+    .entry-bar small { margin-left: auto; }
+    .dispatch-caption { margin: 8px 0; color: var(--muted); font-size: .76rem; font-weight: 700; text-align: center; }
+    .lane { border-top: 3px solid var(--line); }
+    .lane.pipeline { border-top-color: var(--cyan); }
+    .lane.observer { border-top-color: var(--violet); }
+    .lane.tool { border-top-color: var(--amber); }
+    .lane .source-link { margin-top: 8px; }
+    .icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+    .icon-box { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: 6px; border-radius: 9px; background: rgb(105 216 233 / 10%); color: var(--cyan); vertical-align: middle; }
+    .branch-note { margin: 10px 0 23px; color: var(--muted); font-size: .8rem; }
+    .stage-group { padding: 18px; border: 1px solid var(--line); border-radius: 14px; }
+    .stage-group.remote { background: linear-gradient(135deg, #2c241f, #1e202b); border-color: #6c4e37; }
+    .stage-group.local { background: linear-gradient(135deg, #17332e, #17242f); border-color: #356954; }
+    .group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 14px; }
+    .group-head strong { display: inline-flex; align-items: center; gap: 8px; }
+    .group-head small { color: var(--muted); }
+    .remote .group-head .icon { color: var(--amber); }
+    .local .group-head .icon { color: var(--green); }
+    .stage-chain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
+    .stage { position: relative; min-height: 128px; padding: 15px; border: 1px solid #59708a; border-radius: 11px; background: #142237; }
+    .stage:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -24px; transform: translateY(-50%); color: var(--cyan); font-size: 1.45rem; font-weight: 700; }
+    .stage .icon { width: 21px; height: 21px; margin-bottom: 7px; color: var(--cyan); }
+    .stage strong { display: block; font-size: .85rem; letter-spacing: .04em; }
+    .stage small { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; line-height: 1.4; }
+    .stage .source-link { margin-top: 11px; }
+    .transfer { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; color: var(--cyan); font-size: .8rem; font-weight: 700; text-align: center; }
+    .transfer::before, .transfer::after { content: ""; width: 1px; height: 28px; background: var(--cyan); }
+    .transfer::before { transform: rotate(25deg); } .transfer::after { transform: rotate(-25deg); }
+    .foundation { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .foundation .tile { display: flex; align-items: flex-start; gap: 10px; }
+    .foundation .icon { color: var(--violet); }
+    .foundation strong { margin-top: 0; }
+    .diagram-foot { margin: 17px 0 0; color: var(--muted); font-size: .8rem; }
+    /* The architecture board is deliberately light while the surrounding document stays dark. */
+    .architecture { --text: #172b3b; --muted: #536778; --line: #c5d4df; --cyan: #146b81; --violet: #6f4ba0; --green: #267556; --amber: #9a6126; --surface-raised: #ffffff; background: #edf5f8; color: var(--text); }
+    .architecture code { color: #194b63; }
+    .architecture a { color: #075c76; }
+    .architecture .tile { background: #fff; }
+    .architecture .entry { background: #dff1f5; border-color: #5c9dae; }
+    .architecture .stage-group.remote { background: #fff5e9; border-color: #d9b489; }
+    .architecture .stage-group.local { background: #e9f7f0; border-color: #8ac5a5; }
+    .architecture .stage { background: #fff; border-color: #bdceda; }
+    .architecture .stage .icon { color: #146b81; }
+    .architecture .remote .group-head .icon { color: #9a6126; }
+    .architecture .local .group-head .icon { color: #267556; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; min-width: 1040px; }
+    th, td { padding: 13px 15px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th:first-child, td:first-child, td:nth-child(2) code { white-space: nowrap; }
+    th { background: var(--surface-raised); color: var(--muted); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .where { display: inline-block; padding: 2px 8px; border: 1px solid; border-radius: 999px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+    .where.remote { border-color: var(--amber); color: var(--amber); background: var(--remote-bg); }
+    .where.local { border-color: var(--green); color: var(--green); background: var(--local-bg); }
+    .flow-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; margin: 22px 0; }
+    .flow-step { position: relative; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .flow-step:not(:last-child)::after { content: "→"; position: absolute; top: 44%; right: -21px; color: var(--cyan); font-size: 1.3rem; }
+    .flow-step .num { display: block; margin-bottom: 12px; color: var(--cyan); font: 800 .72rem ui-monospace, monospace; }
+    .flow-step strong { display: block; margin-bottom: 6px; }
+    .flow-step p { margin: 0; color: var(--muted); font-size: .82rem; }
+    .example { overflow: hidden; border: 1px solid #765d9c; border-radius: 15px; background: linear-gradient(120deg, #222039, #142137); }
+    .example-head { padding: 17px 20px 12px; border-bottom: 1px solid #4a4669; }
+    .example-head h3 { margin: 0 0 4px; }
+    .example-head p { margin: 0; color: var(--muted); font-size: .84rem; }
+    .example-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .example-item { padding: 18px 20px; border-right: 1px solid #4a4669; }
+    .example-item:last-child { border-right: 0; }
+    .example-item .tag { display: block; margin-bottom: 8px; color: var(--violet); font-size: .72rem; font-weight: 800; text-transform: uppercase; }
+    .example-item p { margin: 0; color: var(--muted); font-size: .8rem; }
+    .boundary { display: grid; grid-template-columns: 1fr 1.7fr; gap: 16px; align-items: stretch; }
+    .boundary-card { padding: 22px; }
+    .boundary-card h3 { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+    .boundary-card h3 .icon { color: var(--cyan); }
+    .command-map { margin: 0; }
+    .command-map div { display: grid; grid-template-columns: 115px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .command-map dt { color: var(--cyan); font-weight: 750; }
+    .command-map dd { margin: 0; color: var(--muted); font-size: .87rem; }
+    .runner-core { padding: 17px; border: 1px solid #447b8d; border-radius: 11px; background: #153141; }
+    .runner-core strong { display: block; margin-bottom: 4px; }
+    .runner-core p { margin: 0; color: var(--muted); font-size: .86rem; }
+    .support-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .support-grid div { padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); }
+    .support-grid strong { display: block; margin-bottom: 4px; font-size: .85rem; }
+    .support-grid span { display: block; color: var(--muted); font-size: .77rem; }
+    .boundary-note { grid-column: 1 / -1; margin: 0; padding: 13px 17px; border-left: 3px solid var(--amber); border-radius: 0 9px 9px 0; background: #29241f; color: #d9c7ad; font-size: .85rem; }
+    .data-flow { display: grid; grid-template-columns: 1fr 50px 1.1fr; gap: 12px; align-items: center; }
+    .data-files { display: grid; gap: 10px; }
+    .file-card { display: flex; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+    .file-card .icon { color: var(--violet); }
+    .file-card strong { display: block; font-size: .84rem; }
+    .file-card p { margin: 3px 0 0; color: var(--muted); font-size: .78rem; }
+    .read-arrow { color: var(--cyan); font-size: 2rem; text-align: center; }
+    .dashboard-preview { padding: 18px; }
+    .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; }
+    .preview-head strong { display: flex; gap: 8px; align-items: center; }
+    .preview-head .icon { color: var(--violet); }
+    .read-only { padding: 3px 8px; border: 1px solid var(--green); border-radius: 999px; color: var(--green); font-size: .67rem; font-weight: 800; white-space: nowrap; }
+    .sample-state { padding: 14px; border: 1px solid #447b8d; border-radius: 10px; background: #153141; }
+    .sample-state strong { display: block; font-size: 1.05rem; }
+    .sample-state span { color: var(--muted); font-size: .78rem; }
+    .mini-timeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 13px 0; }
+    .mini-timeline span { padding: 7px 3px; border-radius: 6px; background: #273951; color: var(--muted); font-size: .66rem; text-align: center; }
+    .mini-timeline .done { background: #1d5648; color: #a6f1cc; }
+    .mini-timeline .active { background: #255a6c; color: #b8f5ff; }
+    .preview-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .preview-stats div { padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+    .preview-stats small { display: block; color: var(--muted); font-size: .7rem; }
+    .preview-stats strong { font-size: .8rem; }
+    .sample-note { margin: 12px 0 0; color: var(--muted); font-size: .76rem; }
+    .location-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 13px; padding: 13px 16px; border: 1px solid #407c91; border-radius: 10px; background: #153141; }
+    .location-banner .icon { color: var(--cyan); }
+    .location-banner strong { display: block; }
+    .location-banner span { color: var(--muted); font-size: .81rem; }
+    .data-route { display: grid; grid-template-columns: 1fr 34px 1.1fr 34px 1.1fr; gap: 7px; align-items: stretch; margin: 15px 0; }
+    .data-route div:not(.route-arrow) { padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .data-route strong { display: block; font-size: .79rem; }
+    .data-route small { display: block; color: var(--muted); font-size: .72rem; }
+    .route-arrow { display: grid; place-items: center; color: var(--cyan); font-size: 1.25rem; }
+    .data-caption { margin: 10px 0 15px; color: var(--muted); font-size: .8rem; }
+    .dashboard-exception { margin: 12px 0 0; padding: 13px 16px; border-left: 3px solid var(--amber); border-radius: 0 9px 9px 0; background: #29241f; color: #e1cbae; font-size: .82rem; }
+    .start-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+    .start-card { min-width: 0; padding: 20px; }
+    .start-card h3 { margin-bottom: 12px; }
+    .start-card ol { margin: 0; padding-left: 21px; }
+    .start-card li { margin: 0 0 12px; }
+    .start-card li:last-child { margin-bottom: 0; }
+    .start-card li p { margin: 2px 0 0; color: var(--muted); font-size: .82rem; }
+    pre { overflow-x: auto; margin: 10px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; background: #0b1523; }
+    pre code { white-space: pre; overflow-wrap: normal; font-size: .77rem; }
+    .config-map { width: 100%; min-width: 0; }
+    .config-map th, .config-map td { padding: 8px 10px; font-size: .77rem; }
+    .config-map td:first-child { width: 45%; white-space: normal; }
+    .config-map th:first-child { white-space: normal; }
+    .config-map td:nth-child(2) { color: var(--muted); }
+    .config-map td:nth-child(2) code { white-space: normal; }
+    .data-outcome { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .data-outcome p { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: .83rem; }
+    .data-outcome strong { display: block; margin-bottom: 3px; color: var(--text); }
+    footer { margin-top: 58px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: .79rem; }
+    @media (max-width: 850px) {
+      .command-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .start-grid { grid-template-columns: 1fr; }
+      .data-route { grid-template-columns: 1fr; }
+      .route-arrow { transform: rotate(90deg); }
+      .flow-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .flow-step::after { display: none; }
+      .example-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .example-item:nth-child(2) { border-right: 0; }
+      .example-item:nth-child(-n+2) { border-bottom: 1px solid #4a4669; }
+      .boundary { grid-template-columns: 1fr; }
+      .boundary-note { grid-column: auto; }
+    }
+    @media (max-width: 650px) {
+      main { padding: 30px 16px 56px; }
+      section { margin-top: 43px; }
+      .command-lanes, .foundation, .data-flow, .data-outcome { grid-template-columns: 1fr; }
+      .entry-bar { flex-wrap: wrap; }
+      .entry-bar small { width: 100%; margin-left: 0; }
+      .stage-chain { grid-template-columns: 1fr; gap: 26px; }
+      .stage { min-height: 0; }
+      .stage:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -26px; transform: translateX(50%); }
+      .transfer { min-height: 48px; }
+      .flow-grid { grid-template-columns: 1fr; gap: 10px; }
+      .example-list { grid-template-columns: 1fr; }
+      .example-item, .example-item:nth-child(2) { border-right: 0; border-bottom: 1px solid #4a4669; }
+      .example-item:last-child { border-bottom: 0; }
+      .support-grid { grid-template-columns: 1fr; }
+      .read-arrow { transform: rotate(90deg); line-height: 1; }
+      .command-map div { grid-template-columns: 90px 1fr; }
+      pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    }
+  </style>
+</head>
+<body>
+<!-- Small inline icon set keeps this reference page self-contained. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="m6 8 4 4-4 4M13 16h5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h6M12 17.5h6"/></symbol>
+  <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M8 2v3m8-3v3M8 19v3m8-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 2h9l4 4v16H6zM15 2v5h4M9 12h7M9 16h7"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M3 3h7v3a2 2 0 1 0 4 0V3h7v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 2 4 3 9 3s9-1 9-3V5M3 12c0 2 4 3 9 3s9-1 9-3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
+</svg>
+<main>
+  <header>
+    <p class="eyebrow">Internal engineering reference · Dark edition</p>
+    <h1>vla-trainbot architecture</h1>
+    <p class="lede">One resumable pipeline coordinates model training on Pegasus H100, brings a verified checkpoint to asus-4090, runs local closed-loop evaluation, and writes an offline report.</p>
+    <p class="meta">Scope: current structure of <code>agents/vla-trainbot/</code>. The runbook remains the operational source for commands, configuration values, and troubleshooting.</p>
+    <nav aria-label="Contents"><a href="#start">Configure &amp; run</a><a href="#diagram">Architecture</a><a href="#flow">State machine</a><a href="#plugins">Model plugins</a><a href="#modules">Command boundary</a><a href="#data">Data &amp; dashboard</a></nav>
+  </header>
+
+  <section id="start" aria-labelledby="start-title">
+    <h2 id="start-title">Where to configure and what to run</h2>
+    <p class="section-intro">Run these commands from the workspace root on <strong>asus-4090</strong>. The pipeline configuration belongs to this agent; model plugins and stage modules are selected by that configuration.</p>
+    <div class="start-grid">
+      <div class="panel start-card">
+        <h3>Shortest path</h3>
+        <ol>
+          <li><strong>Prepare the config once.</strong> Copy <a href="../harness/config/config.example.yaml"><code>harness/config/config.example.yaml</code></a> to <a href="../harness/config/config.yaml"><code>harness/config/config.yaml</code></a>, then set real paths and credentials. The destination is gitignored; <code>-n</code> keeps an existing config.
+            <pre><code>cp -n agents/vla-trainbot/harness/config/config.example.yaml \
+   agents/vla-trainbot/harness/config/config.yaml</code></pre></li>
+          <li><strong>Run or resume the pipeline.</strong><pre><code>python agents/vla-trainbot/trainbot.py run</code></pre><p>Use <code>run --model dm05</code> to override <code>active_model</code> for a run. Use <code>run --reset</code> only when starting from IDLE is intended.</p></li>
+          <li><strong>Inspect it.</strong><pre><code>python agents/vla-trainbot/trainbot.py status
+python agents/vla-trainbot/trainbot.py dashboard</code></pre><p>Dashboard opens at <code>http://localhost:8770</code>. These commands can use <code>--config PATH</code> after the subcommand.</p></li>
+        </ol>
+      </div>
+      <div class="panel start-card">
+        <h3>Which config key changes what?</h3>
+        <table class="config-map"><thead><tr><th>Key in <code>config.yaml</code></th><th>Change it for</th></tr></thead><tbody>
+          <tr><td><code>active_model</code></td><td>Select <code>gr00t_n17</code> or <code>dm05</code>.</td></tr>
+          <tr><td><code>models.&lt;name&gt;.*</code></td><td>Dataset path, training output, step count, and model command.</td></tr>
+          <tr><td><code>pegasus.*</code></td><td>Pegasus run state root and connection credential.</td></tr>
+          <tr><td><code>training.force_gpu</code></td><td>Pin a Pegasus GPU instead of automatic selection.</td></tr>
+          <tr><td><code>eval.enabled</code></td><td>Enable optional remote smoke evaluation.</td></tr>
+          <tr><td><code>eval.local_episodes</code></td><td>Set the local full evaluation episode count.</td></tr>
+          <tr><td><code>local.download_dir</code></td><td>Set the local archive download directory.</td></tr>
+        </tbody></table>
+        <p class="subtle" style="margin:12px 0 0;font-size:.81rem">The standalone <code>finetune</code> passthrough uses <a href="../../tools/common/run_finetune.py"><code>run_finetune.py</code></a> configuration, not this pipeline YAML. For prerequisites and exact field values, see the <a href="../harness/RUNBOOK.md">runbook</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="diagram" aria-labelledby="diagram-title">
+    <h2 id="diagram-title">Architecture at a glance</h2>
+    <p class="section-intro">Read top to bottom: the local CLI dispatches a command; <code>run</code> drives the remote and local stages. Every stage card links to its implementing file and entry function.</p>
+    <div class="panel architecture" role="group" aria-label="Pipeline architecture diagram">
+      <p class="diagram-label">01 · Command entry</p>
+      <div class="tile entry entry-bar"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><strong><a href="../trainbot.py"><code>trainbot.py · main()</code></a></strong><small>Single CLI process on asus-4090</small></div>
+      <p class="dispatch-caption">↓ dispatches by command</p>
+      <div class="command-lanes">
+        <div class="tile lane pipeline"><strong>run ↓</strong><small>Start or resume the state machine below.</small><a class="source-link" href="../harness/core/pipeline_runner.py"><code>pipeline_runner.run_cli()</code></a></div>
+        <div class="tile lane pipeline"><strong>status · stop</strong><small>Inspect state or stop the detached run.</small><a class="source-link" href="../harness/core/pipeline_runner.py"><code>pipeline_runner.run_cli()</code></a></div>
+        <div class="tile lane observer"><strong>dashboard</strong><small>Local status view, plus a Stop action.</small><a class="source-link" href="../harness/web/dashboard.py"><code>dashboard.serve()</code></a></div>
+        <div class="tile lane tool"><strong>finetune</strong><small>Separate low-level tool.</small><a class="source-link" href="../../tools/common/run_finetune.py"><code>run_finetune.main()</code></a></div>
+      </div>
+      <p class="branch-note">Only the <code>run</code> route advances the pipeline below. <code>stop</code> and the dashboard Stop button can change a run’s state without advancing stages.</p>
+
+      <p class="diagram-label">02 · Resumable execution · pipeline_runner + PipelineState</p>
+      <div class="stage-group remote">
+        <div class="group-head"><strong><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>Pegasus H100 · remote work</strong><small>Orchestrated from asus-4090 via shared transport</small></div>
+        <div class="stage-chain">
+          <div class="stage"><svg class="icon" aria-hidden="true"><use href="#i-gpu"/></svg><strong>GPU_WAIT</strong><small>Find an available Pegasus GPU</small><a class="source-link" href="../harness/stages/gpu_monitor.py"><code>gpu_monitor.py · run()</code></a></div>
+          <div class="stage"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><strong>TRAINING</strong><small>Launch or reattach to a detached model run</small><a class="source-link" href="../harness/stages/training_monitor.py"><code>training_monitor.py · run()</code></a></div>
+          <div class="stage"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><strong>EVAL</strong><small>Optional remote smoke evaluation</small><a class="source-link" href="../harness/stages/eval_runner.py"><code>eval_runner.py · run()</code></a></div>
+        </div>
+      </div>
+      <div class="transfer"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Verified checkpoint transfer to asus-4090 ↓</div>
+      <div class="stage-group local">
+        <div class="group-head"><strong><svg class="icon" aria-hidden="true"><use href="#i-gpu"/></svg>asus-4090 · local artifacts and evaluation</strong><small>Remote retrieval occurs during DOWNLOADING</small></div>
+        <div class="stage-chain">
+          <div class="stage"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><strong>DOWNLOADING</strong><small>Fetch, SHA-256 verify, and extract checkpoint</small><a class="source-link" href="../harness/stages/downloader.py"><code>downloader.py · run()</code></a></div>
+          <div class="stage"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><strong>LOCAL_EVAL</strong><small>Run full closed-loop evaluation</small><a class="source-link" href="../harness/stages/local_eval.py"><code>local_eval.py · run()</code></a></div>
+          <div class="stage"><svg class="icon" aria-hidden="true"><use href="#i-report"/></svg><strong>REPORTING</strong><small>Generate offline HTML report</small><a class="source-link" href="../harness/stages/report_generator.py"><code>report_generator.py · generate()</code></a></div>
+        </div>
+      </div>
+      <div class="foundation">
+        <div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-puzzle"/></svg><div><strong>Model plugin boundary</strong><small>Stages call <a href="../harness/core/training_plugin.py"><code>TrainingPlugin</code></a> for model-specific details. Implementations: <a href="../models/gr00t_n17/plugin.py"><code>gr00t_n17</code></a> and <a href="../models/dm05/plugin.py"><code>dm05</code></a>.</small></div></div>
+        <div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg><div><strong>Local state + observation</strong><small><a href="../harness/core/pipeline_state.py"><code>PipelineState</code></a> writes state on asus-4090; <a href="../harness/web/dashboard.py"><code>dashboard._status_payload()</code></a> reads local files.</small></div></div>
+      </div>
+      <p class="diagram-foot">State order: IDLE → GPU_WAIT → TRAINING → EVAL → DOWNLOADING → LOCAL_EVAL → REPORTING → DONE. Each completed stage is persisted before the next begins.</p>
+    </div>
+  </section>
+
+  <section id="flow" aria-labelledby="flow-title">
+    <h2 id="flow-title">Pipeline state machine</h2>
+    <p class="section-intro">The runner resumes at <code>state.current</code>. It marks a stage in progress, saves outputs, then advances after completion. A failure stays on that stage for a later resume. <code>IDLE</code> starts the sequence and <code>DONE</code> ends it.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>State</th><th>Implementing module</th><th>Runs on</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td><code>GPU_WAIT</code></td><td><code>harness/stages/gpu_monitor.py</code></td><td><span class="where remote">Queries Pegasus</span></td><td>Chooses an available GPU, honoring idle thresholds, priority, or a forced GPU.</td></tr>
+        <tr><td><code>TRAINING</code></td><td><code>harness/stages/training_monitor.py</code></td><td><span class="where remote">Pegasus H100</span></td><td>Prepares the selected model’s dataset and command, launches or reattaches to detached fine-tuning, and records parsed metrics.</td></tr>
+        <tr><td><code>EVAL</code></td><td><code>harness/stages/eval_runner.py</code></td><td><span class="where remote">Pegasus H100</span></td><td>Runs a remote closed-loop smoke evaluation when <code>eval.enabled</code> is true; disabled by default.</td></tr>
+        <tr><td><code>DOWNLOADING</code></td><td><code>harness/stages/downloader.py</code></td><td><span class="where local">asus-4090</span></td><td>Resumably downloads, SHA-256 verifies, and extracts the packaged checkpoint to its final local directory.</td></tr>
+        <tr><td><code>LOCAL_EVAL</code></td><td><code>harness/stages/local_eval.py</code></td><td><span class="where local">asus-4090</span></td><td>Runs evalbot’s full-episode closed-loop evaluation against the downloaded checkpoint.</td></tr>
+        <tr><td><code>REPORTING</code></td><td><code>harness/stages/report_generator.py</code></td><td><span class="where local">asus-4090</span></td><td>Builds an offline HTML report from state, metrics, configuration, and available evaluation results.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="plugins" aria-labelledby="plugins-title">
+    <h2 id="plugins-title">Model plugin architecture</h2>
+    <p class="section-intro">The runner keeps the stage order fixed. A selected <code>TrainingPlugin</code> supplies the model-specific operations at the points where stages need them.</p>
+    <div class="flow-grid" aria-label="Plugin selection and use">
+      <div class="flow-step"><span class="num">01 / SELECT</span><strong>Resolve model</strong><p><a href="../harness/core/pipeline_config.py"><code>pipeline_config.resolve_model()</code></a>: <code>--model</code>, then <code>active_model</code>, then <code>gr00t_n17</code>. Validate <code>config.models</code>.</p></div>
+      <div class="flow-step"><span class="num">02 / LOAD</span><strong>Instantiate plugin</strong><p><a href="../harness/core/training_plugin.py"><code>training_plugin.load_plugin()</code></a> imports <code>models/&lt;name&gt;/plugin.py</code> and creates <code>Plugin</code>.</p></div>
+      <div class="flow-step"><span class="num">03 / TRAIN</span><strong>Prepare &amp; launch</strong><p>Plugin prepares data, builds the command, parses progress, and defines checkpoint packaging.</p></div>
+      <div class="flow-step"><span class="num">04 / TRANSFER</span><strong>Place checkpoint</strong><p>Downloader uses the plugin’s dataset and output-directory rules for the local checkpoint.</p></div>
+      <div class="flow-step"><span class="num">05 / EVALUATE</span><strong>Choose client</strong><p>Remote and local evaluation use the plugin’s policy name and evalbot client config.</p></div>
+    </div>
+    <div class="example">
+      <div class="example-head"><h3>Example · <code>python agents/vla-trainbot/trainbot.py run --model dm05</code></h3><p>One model choice changes the data and checkpoint adapters while the runner still visits the same stages.</p></div>
+      <div class="example-list">
+        <div class="example-item"><span class="tag">Select</span><p><code>resolve_model</code> picks <code>dm05</code>; <code>load_plugin</code> creates <code>models/dm05/plugin.py::Plugin</code>.</p></div>
+        <div class="example-item"><span class="tag">Prepare</span><p><code>prepare_dataset</code> converts LeRobot frames to JSONL and makes them available on Pegasus.</p></div>
+        <div class="example-item"><span class="tag">Train &amp; package</span><p><code>build_train_command</code> invokes the LoRA launcher; <code>package_checkpoint</code> archives the adapter run layout.</p></div>
+        <div class="example-item"><span class="tag">Use checkpoint</span><p>Downloader extracts under <code>artifacts/checkpoints/dm05/</code>; eval stages use the DM0.5 client config.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="modules" aria-labelledby="modules-title">
+    <h2 id="modules-title">Shared infrastructure and command boundary</h2>
+    <p class="section-intro">The command boundary is simple: the CLI routes commands; the runner owns stage transitions. The same support modules serve every model.</p>
+    <div class="boundary">
+      <div class="panel boundary-card">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Command routing</h3>
+        <dl class="command-map">
+          <div><dt>run</dt><dd><a href="../harness/core/pipeline_runner.py"><code>pipeline_runner.run_cli()</code></a> resumes or starts the pipeline and writes state.</dd></div>
+          <div><dt>status</dt><dd><a href="../harness/core/pipeline_runner.py"><code>show_status()</code></a> prints saved state without advancing it.</dd></div>
+          <div><dt>stop</dt><dd><a href="../harness/core/pipeline_runner.py"><code>cmd_stop()</code></a> stops the detached run and marks its state.</dd></div>
+          <div><dt>dashboard</dt><dd><a href="../harness/web/dashboard.py"><code>dashboard.serve()</code></a> presents status and exposes a Stop action.</dd></div>
+          <div><dt>finetune</dt><dd>Delegates to <a href="../../tools/common/run_finetune.py"><code>run_finetune.main()</code></a>.</dd></div>
+        </dl>
+      </div>
+      <div class="panel boundary-card">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Shared runner core</h3>
+        <div class="runner-core"><strong><a href="../harness/core/pipeline_runner.py"><code>pipeline_runner.HANDLERS</code></a> → stage modules</strong><p><code>run_pipeline()</code> maps each state to its handler, performs Pegasus preflight for remote-facing stages, and persists begin, output, failure, and completion through <a href="../harness/core/pipeline_state.py"><code>PipelineState</code></a>.</p></div>
+        <div class="support-grid">
+          <div><strong>Configuration</strong><span><code>pipeline_config</code> loads defaults, resolves the model, and looks up secrets.</span></div>
+          <div><strong>State &amp; paths</strong><span><code>pipeline_state</code>, <code>pipeline_paths</code>, and <code>pipeline_progress</code> anchor run data.</span></div>
+          <div><strong>Remote access</strong><span><code>pegasus_preflight</code>, <code>net_util</code>, and shared Pegasus transport check and use the tunnel.</span></div>
+          <div><strong>Reliability</strong><span><code>pipeline_retry</code> and <code>pipeline_logging</code> support stage operations.</span></div>
+          <div><strong>Dataset</strong><span><code>dataset_fetch</code> checks for an existing Pegasus-side dataset before transfer.</span></div>
+          <div><strong>Evaluation</strong><span><code>eval_log</code> builds eval configuration and parses episode logs.</span></div>
+        </div>
+      </div>
+      <p class="boundary-note"><strong>Boundary to remember:</strong> <code>finetune</code> is a separate low-level command using its own tool configuration. It is not another state in the resumable pipeline.</p>
+    </div>
+  </section>
+
+  <section id="data" aria-labelledby="data-title">
+    <h2 id="data-title">Persistent data and dashboard observation</h2>
+    <p class="section-intro">The pipeline's runtime files live on <strong>asus-4090</strong>. The dashboard's normal status refresh reads those local files; it does not fetch <code>var/logs/progress.json</code> from Pegasus.</p>
+    <div class="location-banner"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg><div><strong>File location: asus-4090 · <code>agents/vla-trainbot/var/</code></strong><span><a href="../harness/core/pipeline_paths.py"><code>pipeline_paths.py</code></a> defines <code>VAR_DIR</code>, <code>STATE_PATH</code>, <code>PROGRESS_PATH</code>, and <code>METRICS_PATH</code>.</span></div></div>
+    <div class="data-route" aria-label="Remote log to local dashboard route">
+      <div><strong>Pegasus H100 · remote training log</strong><small><code>run.log</code> and detached training remain remote.</small></div>
+      <div class="route-arrow" aria-hidden="true">→</div>
+      <div><strong>asus-4090 · training monitor</strong><small><a href="../harness/stages/training_monitor.py"><code>training_monitor.monitor()</code></a> fetches log chunks, parses metrics, and updates local progress.</small></div>
+      <div class="route-arrow" aria-hidden="true">→</div>
+      <div><strong>asus-4090 · local <code>var/</code> files</strong><small>Other local stage handlers and <code>PipelineState</code> also write here.</small></div>
+    </div>
+    <div class="data-flow">
+      <div class="data-files">
+        <div class="file-card"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg><div><strong><code>var/pipeline_state.json</code></strong><p>Resume point, stage status, attempts, errors, history, and outputs. Written by <a href="../harness/core/pipeline_state.py"><code>PipelineState.save()</code></a>.</p></div></div>
+        <div class="file-card"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><div><strong><code>var/logs/progress.json</code></strong><p>Current phase, percentage, rate, and ETA. Written by <a href="../harness/core/pipeline_progress.py"><code>pipeline_progress.update()</code></a> from local stage processes.</p></div></div>
+        <div class="file-card"><svg class="icon" aria-hidden="true"><use href="#i-report"/></svg><div><strong><code>var/logs/metrics.jsonl</code></strong><p>Step metrics parsed from remote training logs and written locally by <a href="../harness/stages/training_monitor.py"><code>training_monitor.monitor()</code></a>.</p></div></div>
+      </div>
+      <div class="read-arrow" aria-label="read locally by dashboard">→</div>
+      <div class="panel dashboard-preview" aria-label="Illustrative dashboard view">
+        <div class="preview-head"><strong><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg> Local dashboard status view</strong><span class="read-only">GET: READ ONLY</span></div>
+        <div class="sample-state"><strong>TRAINING <span class="subtle">· in progress</span></strong><span>Model: dm05 · Pegasus GPU: 0</span></div>
+        <div class="mini-timeline" aria-label="Illustrative stage timeline"><span class="done">GPU_WAIT ✓</span><span class="active">TRAINING ●</span><span>EVAL</span><span>DOWNLOAD</span></div>
+        <div class="preview-stats"><div><small>Live phase</small><strong>step / total · ETA</strong></div><div><small>Metric chart</small><strong>loss over steps</strong></div><div><small>Run output</small><strong>checkpoint path</strong></div><div><small>Evaluation</small><strong>result summary</strong></div></div>
+        <p class="sample-note">Illustrative fields only; no live run values are embedded in this document.</p>
+      </div>
+    </div>
+    <p class="data-caption"><a href="../harness/web/dashboard.html"><code>dashboard.html</code></a> polls <code>GET /api/status</code> on the local <a href="../harness/web/dashboard.py"><code>dashboard.py</code></a> server. <code>_status_payload()</code> reads state and progress and uses cached local metrics. Separately, <code>GET /api/pegasus_hw</code> shows an independently refreshed remote hardware snapshot.</p>
+    <div class="data-outcome">
+      <p><strong>On restart</strong><a href="../harness/core/pipeline_state.py"><code>PipelineState.load()</code></a> reads the local saved stage. Finished stages are skipped; an interrupted stage can be retried.</p>
+      <p><strong>On browser refresh</strong>The local dashboard server builds <code>/api/status</code> from those local files. The browser fetches JSON from that server, not from Pegasus.</p>
+    </div>
+    <p class="dashboard-exception"><strong>Stop is an action:</strong> the status <code>GET</code> path only observes state, but the dashboard also exposes a Stop button. Its <a href="../harness/web/dashboard.py"><code>POST /api/stop</code></a> handler stops the detached run and calls <code>state.stop()</code>, which updates <code>pipeline_state.json</code>. The dashboard as a whole is therefore not strictly read-only.</p>
+  </section>
+
+  <footer>Sources inspected: CLI, runner, state, paths, model plugins, stages, report generator, and dashboard implementation. This page is static and self-contained: no scripts, external fonts, CDN assets, or diagram libraries.</footer>
+</main>
+</body>
+</html>

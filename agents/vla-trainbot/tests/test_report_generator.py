@@ -14,7 +14,7 @@ import report_generator as rg
 
 STATE = {
     "current": "DONE",
-    "profile": "n1d7",
+    "model": "n1d7",
     "data": {
         "gpu_id": 1,
         "output_dir": "/data/exp/N1_7_stage1",
@@ -39,7 +39,7 @@ class ContextTests(unittest.TestCase):
     def test_build_context(self):
         ctx = rg.build_context(STATE, METRICS, CONFIG)
         self.assertEqual(ctx["run_name"], "N1_7_stage1")
-        self.assertEqual(ctx["profile"], "n1d7")
+        self.assertEqual(ctx["model"], "n1d7")
         self.assertEqual(ctx["gpu_id"], 1)
         self.assertAlmostEqual(ctx["final_loss"], 0.3)
         self.assertEqual(ctx["num_points"], 2)

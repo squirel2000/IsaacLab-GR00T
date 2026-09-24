@@ -294,7 +294,7 @@ window.__stop = async function(){
 function renderOutputs(st){
   const d = st.data||{};
   const rows = [
-    ['Profile', st.profile],
+    ['Model', st.model],
     ['GPU', d.gpu_id!=null?('index '+d.gpu_id):null],
     ['Run id', d.runid],
     ['Eval success (remote smoke)', d.eval_success_rate!=null?((d.eval_success_rate*100).toFixed(1)+'%'+(d.eval_episodes?` (${d.eval_episodes} eps)`:'')):null],
@@ -313,7 +313,7 @@ async function tick(){
     const age = st.updated_at ? (Date.now() - new Date(st.updated_at).getTime())/1000 : null;
     const stale = (age!=null && age > 180 && st.current!=='DONE')
       ? ` · <span style="color:var(--bad)">⚠ monitor stale (${DUR(age)} ago) — run: python trainbot.py run</span>` : '';
-    $('sub').innerHTML = `stage ${st.current} · profile ${st.profile||'?'} · updated ${st.updated_at||'—'}${stale}`;
+    $('sub').innerHTML = `stage ${st.current} · model ${st.model||'?'} · updated ${st.updated_at||'—'}${stale}`;
     renderStages(st.stages||[]);
     renderPhase(st);
     renderPlots(st.series);

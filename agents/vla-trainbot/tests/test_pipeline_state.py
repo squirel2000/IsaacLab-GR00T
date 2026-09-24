@@ -79,10 +79,15 @@ class StateTests(unittest.TestCase):
         self.assertEqual(visited[:len(ORDER)], ORDER)
         self.assertIs(next_stage(Stage.DONE), Stage.DONE)
 
-    def test_profile_persists(self):
+    def test_model_persists(self):
         s = self.fresh()
-        s.set_profile("n1d7")
-        self.assertEqual(PipelineState.load(self.tmp).profile, "n1d7")
+        s.set_model("n1d7")
+        self.assertEqual(PipelineState.load(self.tmp).model, "n1d7")
+        self.assertIn('"profile": "n1d7"', self.tmp.read_text())
+
+    def test_model_state_loads_as_model(self):
+        self.tmp.write_text('{"current": "IDLE", "model": "n1d7"}')
+        self.assertEqual(PipelineState.load(self.tmp).model, "n1d7")
 
 
 if __name__ == "__main__":

@@ -59,7 +59,7 @@ HANDLERS = {
 
 def run_pipeline(config: dict, state: PipelineState, model_name: str) -> None:
     """Drive the state machine to DONE, resuming from state.current."""
-    state.set_profile(model_name)
+    state.set_model(model_name)
     plugin = tplug.load_plugin(model_name)
     log.info("Pipeline start: model=%s, resuming at %s", model_name, state.current.value)
 
@@ -98,7 +98,7 @@ def _print_summary(state: PipelineState) -> None:
     print("\n" + "=" * 60)
     print("  PIPELINE COMPLETE")
     print("=" * 60)
-    print(f"  profile     : {state.profile}")
+    print(f"  model       : {state.model}")
     print(f"  GPU used    : index {d.get('gpu_id')}")
     if d.get("eval_success_rate") is not None:
         print(f"  eval        : {d['eval_success_rate']*100:.1f}% over {d.get('eval_episodes')} eps")
@@ -113,7 +113,7 @@ def _print_summary(state: PipelineState) -> None:
 def show_status(state: PipelineState) -> None:
     """Print the current stage + per-stage record + key outputs (no side effects)."""
     print(f"current stage : {state.current.value}")
-    print(f"profile       : {state.profile}")
+    print(f"model         : {state.model}")
     for name, rec in state.stages.items():
         line = f"  {name:<12} {rec.get('status','pending'):<12} attempts={rec.get('attempts',0)}"
         if rec.get("error"):

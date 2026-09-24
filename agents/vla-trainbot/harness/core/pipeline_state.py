@@ -59,11 +59,11 @@ def next_stage(stage: Stage) -> Stage:
 
 class PipelineState:
     def __init__(self, path: Path, current: Stage = Stage.IDLE,
-                 profile: str | None = None, stages: dict | None = None,
+                 model: str | None = None, stages: dict | None = None,
                  data: dict | None = None, history: list | None = None):
         self.path = Path(path)
         self.current = Stage(current)
-        self.profile = profile
+        self.model = model
         self.stages: dict[str, dict] = stages or {}
         self.data: dict = data or {}
         self.history: list[dict] = history or []
@@ -86,15 +86,18 @@ class PipelineState:
             # (including --reset, which is specifically meant to recover from bad state).
             log.warning("Unknown stage %r in %s; falling back to IDLE.", raw_current, path)
             current = Stage.IDLE
+        # ``profile`` is the established on-disk field name. Internally this is a
+        # model; accept ``model`` too so either spelling can be resumed.
         return cls(path, current=current,
-                   profile=d.get("profile"), stages=d.get("stages", {}),
+                   model=d.get("profile", d.get("model")), stages=d.get("stages", {}),
                    data=d.get("data", {}), history=d.get("history", []))
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps({
             "current": self.current.value,
-            "profile": self.profile,
+            # Preserve the documented pipeline_state.json schema for existing tools.
+            "profile": self.model,
             "updated_at": _now(),
             "stages": self.stages,
             "data": self.data,
@@ -164,8 +167,8 @@ class PipelineState:
     def get(self, key: str, default=None):
         return self.data.get(key, default)
 
-    def set_profile(self, name: str) -> None:
-        self.profile = name
+    def set_model(self, name: str) -> None:
+        self.model = name
         self.save()
 
     # ----- reset ------------------------------------------------------------

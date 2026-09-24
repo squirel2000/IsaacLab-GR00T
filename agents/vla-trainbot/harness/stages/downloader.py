@@ -81,12 +81,12 @@ def _backfill_checkpoint_weight_symlinks(run_dir: Path) -> None:
 def run(config: dict, state, plugin) -> Path:
     """DOWNLOADING stage entry point: fetch, verify, and extract to the final local path."""
     retry_max = int(config["training"]["connect_retry_max"])
-    _, profile = pc.resolve_model(config, state.profile)
+    _, model_cfg = pc.resolve_model(config, state.model)
     # No live Pegasus session here (this stage only downloads+extracts locally) --
     # prepare_dataset(..., s=None) skips the reuse-check and just resolves the plugin's
     # own dataset path, same as training_monitor.stop_run does for the same reason.
-    dataset_path = plugin.prepare_dataset(profile["dataset_key"], profile, s=None)
-    cfg = build_finetune_cfg(config, profile, plugin, state.get("gpu_id") or 0, dataset_path)
+    dataset_path = plugin.prepare_dataset(model_cfg["dataset_key"], model_cfg, s=None)
+    cfg = build_finetune_cfg(config, model_cfg, plugin, state.get("gpu_id") or 0, dataset_path)
     info = info_from_state(cfg, state)             # reconstructed from pipeline state
     s = connect_with_retry(config)
     local_path = Path(cfg["local_dir"]) / info["zip_name"]

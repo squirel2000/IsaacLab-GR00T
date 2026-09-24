@@ -1,12 +1,10 @@
-"""Configuration loading + profile resolution for the automation pipeline.
+"""Configuration loading + model resolution for the automation pipeline.
 
 Reads ``config.yaml`` (see ``config.example.yaml``), deep-merges it over built-in
-defaults, resolves the active training profile (N1.5 conda / N1.7 uv), and builds the
-concrete training command by substituting the detected GPU id and paths into the
-profile's ``train_cmd_template``.
+defaults, and resolves the active training model/plugin.
 
-Pure helpers (``deep_merge`` / ``resolve_profile`` / ``build_train_cmd``) take plain
-dicts so they can be unit-tested without touching the filesystem.
+Pure helpers (``deep_merge`` / ``resolve_model``) take plain dicts so they can be
+unit-tested without touching the filesystem.
 """
 from __future__ import annotations
 

@@ -4,7 +4,7 @@ We do NOT reimplement launching or downloading — ``run_finetune`` already laun
 training detached (``setsid``+``nohup``, survives disconnect) and ``download``s a
 sha256-verified zip. This module:
 
-  * builds the run_finetune ``cfg`` from the active profile, injecting the detected GPU id,
+  * builds the run_finetune ``cfg`` from the active model, injecting the detected GPU id,
   * preflights the remote env (``import gr00t``) so a broken conda/uv env fails fast,
   * starts the run (or re-attaches to an existing one after a restart),
   * tails the server log, parsing step/loss/lr into ``logs/metrics.jsonl`` for the report
@@ -322,7 +322,7 @@ def run(config: dict, state, plugin) -> None:
     gpu_id = state.get("gpu_id")
     if gpu_id is None:
         raise SystemExit("no gpu_id in state; GPU_WAIT must run first")
-    _, model_cfg = pc.resolve_model(config, state.profile)
+    _, model_cfg = pc.resolve_model(config, state.model)
     s = connect_with_retry(config)
     dataset_path = plugin.prepare_dataset(
         model_cfg["dataset_key"], {**model_cfg, "gpu": state.get("gpu_id")}, s=s)
@@ -345,13 +345,13 @@ def stop_run(config: dict, state) -> str:
 
     (Not called through the pipeline's plugin-threading path — ``--stop`` is a standalone
     CLI action — so the active model's plugin is resolved here directly from the
-    recorded ``state.profile``, same as ``run_pipeline`` does at the top of a normal run.)
+    recorded ``state.model``, same as ``run_pipeline`` does at the top of a normal run.)
     """
     runid = state.get("runid")
     if not runid:
         return "no active run recorded in state; nothing to stop"
-    _, model_cfg = pc.resolve_model(config, state.profile)
-    plugin = tplug.load_plugin(state.profile)
+    _, model_cfg = pc.resolve_model(config, state.model)
+    plugin = tplug.load_plugin(state.model)
     # No session needed here (stop only reads cfg["output_dir"] to build a kill pattern; it
     # never launches training) -- prepare_dataset(..., s=None) skips the Pegasus reuse-check
     # and just resolves the plugin's own dataset path/dir, same as before this dataset_path
