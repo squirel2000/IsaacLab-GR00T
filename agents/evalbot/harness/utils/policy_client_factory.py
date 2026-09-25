@@ -33,6 +33,7 @@ DEFAULT_POLICY_CONFIGS = {
     "gr00t": SCRIPT_DIR / "configs" / "gr00t_n15_openarm_o6.json",
     "rldx": SCRIPT_DIR / "configs" / "rldx1_openarm_o6.json",
     "dm05": SCRIPT_DIR / "configs" / "dm05_openarm_o6.json",
+    "fluxvla": SCRIPT_DIR / "configs" / "fluxvla_gr00t_n17_openarm_o6_pourwater_clean.json",
 }
 
 
@@ -140,6 +141,23 @@ def build_policy_client(args_cli):
             robot_type=config.get("robot_type"),
             history_frames=int(config.get("history_frames", 5)),
             timeout_s=float(config.get("timeout_s", 60.0)),
+        )
+
+    if policy == "fluxvla":
+        # FluxVLA's native ZMQ server (engines/vla/FluxVLA serving) — see the adapter docstring.
+        from utils.fluxvla_client_adapter import (DEFAULT_ACTION_SPLIT, DEFAULT_IMG_KEY_MAP,
+                                                  FluxVLAClientAdapter)
+
+        host = _override(args_cli.host, config.get("host", "127.0.0.1"))
+        port = int(_override(args_cli.port, config.get("port", 3333)))
+        return FluxVLAClientAdapter(
+            host=host,
+            port=port,
+            task_description=config.get("task_description"),
+            img_key_map=[tuple(x) for x in config.get("img_key_map", DEFAULT_IMG_KEY_MAP)],
+            action_split=[tuple(x) for x in config.get("action_split", DEFAULT_ACTION_SPLIT)],
+            timeout_s=float(config.get("timeout_s", 30.0)),
+            connect_timeout=float(config.get("connect_timeout", 900.0)),
         )
 
     raise ValueError(

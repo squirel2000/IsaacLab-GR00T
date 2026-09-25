@@ -23,6 +23,8 @@ rldx1: engines/vla/RLDX-1
 starvla: engines/vla/starVLA
 vla_control: engines/vla/vla_control
 opendm: engines/vla/opendm
+fluxvla: engines/vla/FluxVLA
+fluxvla_openarm: engines/vla/fluxvla_openarm
 isaac_gr00t_vlm: engines/vlm/Isaac-GR00T-VLM
 isaaclab: engines/sim/IsaacLab
 openarm_ros2: engines/robot/openarm_ros2

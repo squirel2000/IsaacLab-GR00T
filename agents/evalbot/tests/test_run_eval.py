@@ -8,7 +8,9 @@ Same convention as test_dm05_client_adapter.py: unittest, explicit sys.path setu
 (run_eval.py imports numpy-free stdlib + yaml + the local `analysis` package, all
 present under env_isaaclab), no pytest.
 """
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -79,6 +81,74 @@ class ResolveReadyStringTest(unittest.TestCase):
         self.assertEqual(
             run_eval.resolve_ready_string(cfg, defaults), "Server is ready and listening"
         )
+
+
+class FluxVLAWiringTest(unittest.TestCase):
+    CFG = {"port": 3333, "host": "127.0.0.1",
+           "fluxvla_config": "engines/vla/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py"}
+
+    def test_server_cmd_uses_fluxvla_serve_in_bf16(self):
+        cmd = run_eval.server_cmd("fluxvla", self.CFG, Path("/ckpt/run/checkpoints/latest.safetensors"))
+        self.assertEqual(cmd[:4], ["python3", "-u", "-m", "fluxvla.engines.runners.serving.serve"])
+        self.assertEqual(cmd[cmd.index("--dtype") + 1], "bf16")
+        self.assertEqual(cmd[cmd.index("--port") + 1], "3333")
+        self.assertTrue(Path(cmd[cmd.index("--config") + 1]).is_absolute())
+        self.assertEqual(cmd[cmd.index("--ckpt-path") + 1], "/ckpt/run/checkpoints/latest.safetensors")
+
+    def test_server_runs_from_the_fluxvla_gitlink_in_its_conda_env(self):
+        workdir, activate = run_eval.server_workdir_activate("fluxvla", {"server_conda_env": "fluxvla"},
+                                                             {"conda_sh": "/c/conda.sh"})
+        self.assertEqual(workdir, run_eval.resolve_path("engines/vla/FluxVLA"))
+        self.assertIn("conda activate fluxvla", activate)
+
+    def test_fluxvla_checkpoint_layout_is_validated(self):
+        with tempfile.TemporaryDirectory() as d:
+            ck = Path(d) / "checkpoints" / "step-1.safetensors"
+            ck.parent.mkdir()
+            ck.write_bytes(b"x")
+            with self.assertRaises(FileNotFoundError):
+                run_eval.check_fluxvla_checkpoint(ck)            # no dataset_statistics.json
+            (Path(d) / "dataset_statistics.json").write_text("{}")
+            run_eval.check_fluxvla_checkpoint(ck)                # ok now
+            with self.assertRaises(FileNotFoundError):
+                run_eval.check_fluxvla_checkpoint(Path(d))       # a directory, not a file
+
+    def test_gr00t_default_still_unchanged(self):
+        cmd = run_eval.server_cmd("gr00t", {"port": 5555, "embodiment_tag": "new_embodiment"}, Path("/ckpt"))
+        self.assertIn("gr00t.eval.run_gr00t_server", cmd)
+
+    def test_try_load_run_skips_invalid_fluxvla_checkpoint(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg_dir = Path(d)
+            cfg_path = cfg_dir / "fluxvla_backend.json"
+            cfg_path.write_text(json.dumps({
+                "port": 3333,
+                "model_path": str(cfg_dir / "missing" / "checkpoints" / "x.safetensors"),
+                "fluxvla_config": "engines/vla/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py",
+            }))
+            run = {"tag": "t", "policy": "fluxvla", "config": "fluxvla_backend.json", "save_id": "t"}
+            self.assertIsNone(run_eval.try_load_run(run, cfg_dir))
+
+    def test_try_load_run_passes_through_valid_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg_dir = Path(d)
+            cfg_path = cfg_dir / "gr00t_backend.json"
+            cfg_path.write_text(json.dumps({
+                "port": 5555,
+                "embodiment_tag": "new_embodiment",
+                "model_path": str(cfg_dir),
+            }))
+            run = {"tag": "t", "policy": "gr00t", "config": "gr00t_backend.json", "save_id": "t"}
+            r = run_eval.try_load_run(run, cfg_dir)
+            self.assertIsNotNone(r)
+            self.assertEqual(r["tag"], "t")
+
+    def test_try_load_run_reraises_for_non_fluxvla_missing_config(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg_dir = Path(d)
+            run = {"tag": "t", "policy": "gr00t", "config": "does_not_exist.json", "save_id": "t"}
+            with self.assertRaises(FileNotFoundError):
+                run_eval.try_load_run(run, cfg_dir)
 
 
 if __name__ == "__main__":
