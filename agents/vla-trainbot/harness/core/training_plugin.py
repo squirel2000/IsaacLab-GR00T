@@ -70,6 +70,16 @@ class TrainingPlugin(ABC):
     def _float_match(match):
         return float(match.group(1)) if match else None
 
+    def postprocess_local_checkpoint(self, checkpoint_dir: Path, cfg: dict) -> None:
+        """Called once, right after DOWNLOADING extracts a checkpoint to its final local
+        path, before LOCAL_EVAL reads it. Default: no-op. Override when a checkpoint bakes
+        in a training-machine-specific absolute path that must be corrected before the
+        SAME checkpoint can be loaded for inference on this (possibly different) machine --
+        e.g. a LoRA adapter's own adapter_config.json recording the Pegasus-side base
+        model path (found 2026-09-25, Task 11's first dm05 LOCAL_EVAL: the checkpoint
+        loaded fine, but PEFT's base-model load then tried to resolve
+        '/data/VLA/.../opendm/checkpoints/DM05' as a HuggingFace repo id and crashed)."""
+
     @abstractmethod
     def resolve_best_checkpoint(self, run_dir: Path) -> Path:
         """Given the finished run's remote output directory, return the path to the

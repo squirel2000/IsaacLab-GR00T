@@ -121,7 +121,12 @@ class BuildCfgTests(unittest.TestCase):
         self.assertIn("checkpoint-100000", cfg["cleanup_cmd"])
         self.assertEqual(cfg["zip_parent"], "/data/exp/run")
         self.assertEqual(cfg["poll"], 300)
-        self.assertEqual(cfg["local_dir"], r"D:\tmp\ckpt")
+        # local_dir now tracks the active plugin's own checkpoint_output_dir (resolved
+        # against REPO_ROOT), not the old flat config["local"]["download_dir"] -- that
+        # value stayed hardcoded to a gr00t-only path even after dm05 was added, so every
+        # model's raw zip staged under .../checkpoints/gr00t/ regardless of which model
+        # actually trained (found live 2026-09-25, Task 11's first dm05 DOWNLOADING stage).
+        self.assertEqual(cfg["local_dir"], str(tm.REPO_ROOT / "artifacts/checkpoints/gr00t"))
         # GPU injected into the command (both positions):
         self.assertIn("CUDA_VISIBLE_DEVICES=1", cfg["train_cmd"])
         self.assertIn("--gpu-id 1", cfg["train_cmd"])

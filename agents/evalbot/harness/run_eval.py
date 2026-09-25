@@ -128,7 +128,13 @@ def server_workdir_activate(policy: str, cfg: dict, env: dict) -> tuple[Path, st
         # besides its own opendm/dataset/ — our registration file (openarm_o6_dataset.py) lives
         # outside that package, so without this export "openarm_o6_pourwater" is never
         # registered and the server falls back to the "demo" dataset's 14-dim ALOHA state_desc.
-        data_path = resolve_path("agents/dm05-trainbot/harness/configs")
+        # Path updated 2026-09-25 (Task 11's dm05 LOCAL_EVAL, AssertionError:
+        # self.dataset_name in CONVERSATION_DATA): agents/dm05-trainbot was retired and this
+        # registration file moved to agents/vla-trainbot/models/dm05/configs/ as part of the
+        # model-plugin restructuring, but this reference was never updated, so it pointed at a
+        # directory containing only a stale __pycache__ (the real .py had already been git-mv'd
+        # away) and register.py silently found nothing to import.
+        data_path = resolve_path("agents/vla-trainbot/models/dm05/configs")
         workdir = resolve_path(cfg["opendm_repo"])
         # Pegasus built OpenDM into a conda env named "opendm" (no working conda on that box
         # historically forced other choices, but this project's dm05-trainbot README documents

@@ -123,6 +123,7 @@ def run(config: dict, state, plugin) -> Path:
                       rate_mbps=0, eta_sec=0)
             log.info("Downloaded + verified %s (%d bytes).", got, size)
             extracted = extract_to_checkpoint_dir(Path(got), plugin.checkpoint_output_dir)
+            plugin.postprocess_local_checkpoint(extracted, model_cfg)
             state.record_outputs(checkpoint_local=str(extracted))
             log.info("Extracted checkpoint to %s (final local location).", extracted)
             return extracted

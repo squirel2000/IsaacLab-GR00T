@@ -53,7 +53,10 @@ class ServerWorkdirActivateDm05Test(unittest.TestCase):
         env = {"conda_sh": "/opt/conda/etc/profile.d/conda.sh"}
         _, activate = run_eval.server_workdir_activate("dm05", cfg, env)
         self.assertIn("export OPENDM_DATA_PATH=", activate)
-        expected = str(run_eval.resolve_path("agents/dm05-trainbot/harness/configs"))
+        # agents/dm05-trainbot was retired; the registration file now lives under
+        # agents/vla-trainbot/models/dm05/configs/ (found + fixed live 2026-09-25 when the
+        # stale reference caused a real AssertionError in Task 11's dm05 LOCAL_EVAL).
+        expected = str(run_eval.resolve_path("agents/vla-trainbot/models/dm05/configs"))
         self.assertIn(expected, activate)
 
     def test_other_backends_do_not_export_it(self):

@@ -4,6 +4,7 @@ launch_lora.sh and convert_lerobot_to_jsonl.py rather than reimplementing them. 
 licence boundary: checkpoint_output_dir is artifacts/checkpoints/dm05/, never gr00t/."""
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import sys
@@ -109,6 +110,23 @@ class Plugin(TrainingPlugin):
         with no nested checkpoint-<N>/ subdirectory (unlike GR00T's HF-Trainer shape) —
         the run directory itself IS the checkpoint."""
         return run_dir
+
+    def postprocess_local_checkpoint(self, checkpoint_dir: Path, cfg: dict) -> None:
+        """Rewrite every adapter_config.json's base_model_name_or_path from the Pegasus
+        training path (cfg['opendm_repo']) to this machine's own local OpenDM checkout
+        (cfg['local_opendm_repo']) -- opendm.model.dm05.dm05_lora.load_dm05_model_for_inference
+        reads that field straight from the checkpoint's own config with no override hook,
+        so an unpatched checkpoint tries to load the base model from a path that only
+        exists on Pegasus, which transformers then misreads as an attempted HuggingFace Hub
+        repo id and fails with HFValidationError. Found live 2026-09-25, Task 11's first
+        dm05 LOCAL_EVAL attempt. Idempotent: a no-op if already rewritten."""
+        remote_base = f"{str(cfg['opendm_repo']).rstrip('/')}/checkpoints/DM05"
+        local_base = f"{str(cfg['local_opendm_repo']).rstrip('/')}/checkpoints/DM05"
+        for adapter_config in checkpoint_dir.rglob("adapter_config.json"):
+            data = json.loads(adapter_config.read_text(encoding="utf-8"))
+            if data.get("base_model_name_or_path") == remote_base:
+                data["base_model_name_or_path"] = local_base
+                adapter_config.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     def package_checkpoint(self, checkpoint_dir: Path, dest_tar: Path) -> dict[str, str]:
         """LoRA adapter checkpoints are small (adapter weights + lora_trainable_summary.json,

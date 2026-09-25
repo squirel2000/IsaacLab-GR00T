@@ -29,7 +29,7 @@ import training_plugin as tplug
 from gpu_monitor import connect_with_retry
 from pipeline_logging import get_logger
 from pipeline_retry import retry
-from pipeline_paths import LOGS_DIR, METRICS_PATH
+from pipeline_paths import LOGS_DIR, METRICS_PATH, REPO_ROOT
 
 log = get_logger("training")
 
@@ -69,6 +69,14 @@ def compute_eta(base_t, base_step, cur_step, total, now):
     return elapsed, eta
 
 
+def _resolve_repo_relative(path_str: str) -> Path:
+    """A relative checkpoint_output_dir is resolved against REPO_ROOT, not the process
+    cwd -- same rule downloader.extract_to_checkpoint_dir already applies, kept here so
+    both the raw-zip staging dir and the final extraction dir agree."""
+    p = Path(path_str)
+    return p if p.is_absolute() else REPO_ROOT / p
+
+
 def build_finetune_cfg(config: dict, model_cfg: dict, plugin, gpu_id: int, dataset_path: Path) -> dict:
     """Assemble the dict the wrapper-script generator expects, using the active plugin
     for everything model-specific (train command, checkpoint packaging).
@@ -94,7 +102,15 @@ def build_finetune_cfg(config: dict, model_cfg: dict, plugin, gpu_id: int, datas
         zip_parent=os.path.dirname(output_dir),
         zip_name=zip_name,
         zip_cmd=package["zip_cmd"],
-        local_dir=str(config["local"]["download_dir"]),
+        # Stage the raw .zip in the SAME per-model directory it's extracted into
+        # (plugin.checkpoint_output_dir), not the old flat config["local"]["download_dir"]
+        # (hardcoded to .../checkpoints/gr00t/ from before dm05 existed) -- that put every
+        # model's raw zip in the gr00t/ folder regardless of which model actually trained,
+        # violating the licence-boundary intent (Gemma-derived dm05 artifacts should never
+        # sit under gr00t/) even though extract_to_checkpoint_dir's own destination was
+        # already correct. Found live 2026-09-25, Task 11's dm05 100k run's first DOWNLOADING
+        # stage. Same absolute/relative resolution as extract_to_checkpoint_dir.
+        local_dir=str(_resolve_repo_relative(plugin.checkpoint_output_dir)),
         state_root=str(config["pegasus"]["state_root"]),
         poll=int(config["training"]["monitor_interval_sec"]),
         run_name=os.path.basename(output_dir),
