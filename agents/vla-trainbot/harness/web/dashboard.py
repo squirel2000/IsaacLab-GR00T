@@ -28,8 +28,9 @@ import pegasus as pg
 import pipeline_config as pc
 import pipeline_progress as pp
 import report_generator as rg
+import training_plugin as tplug
 from pipeline_state import ORDER
-from pipeline_paths import STATE_PATH, METRICS_PATH, CHARTJS_PATH, DASHBOARD_HTML
+from pipeline_paths import STATE_PATH, METRICS_PATH, CHARTJS_PATH, DASHBOARD_HTML, REPO_ROOT
 
 _MAX_POINTS = 400
 
@@ -121,7 +122,20 @@ def _status_payload(config: dict) -> dict:
         if state_dict.get("current") == "DOWNLOADING":
             zip_name = state_dict.get("data", {}).get("zip_name")
             if zip_name:
-                f = Path(config["local"]["download_dir"]) / zip_name
+                # Per-model staging dir (matches training_monitor.build_finetune_cfg's own
+                # local_dir), NOT the old flat config["local"]["download_dir"] -- that always
+                # pointed at .../checkpoints/gr00t/ regardless of which model was actually
+                # downloading (found alongside the same bug in training_monitor.py,
+                # 2026-09-25). Falls back to the old flat value if plugin resolution fails,
+                # matching this function's existing best-effort/no-crash contract.
+                model_name = state_dict.get("model")
+                try:
+                    plugin = tplug.load_plugin(model_name or config["active_model"])
+                    p = Path(plugin.checkpoint_output_dir)
+                    download_dir = p if p.is_absolute() else REPO_ROOT / p
+                except Exception:                  # noqa: BLE001
+                    download_dir = Path(config["local"]["download_dir"])
+                f = download_dir / zip_name
                 if f.exists():
                     partial = f.stat().st_size
     except Exception:                            # noqa: BLE001
