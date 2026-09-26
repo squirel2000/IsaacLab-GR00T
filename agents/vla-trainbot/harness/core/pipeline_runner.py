@@ -130,15 +130,48 @@ def show_status(state: PipelineState) -> None:
 # --------------------------------------------------------------------------- #
 #  Reusable commands (shared by this module's main() and trainbot.py)
 # --------------------------------------------------------------------------- #
-def bootstrap(config_path=None, model=None):
-    """Load config (+ make the Pegasus password authoritative) and the saved state."""
+def resolve_run_model(config: dict, state: PipelineState, cli_model: str | None = None,
+                      reset: bool = False) -> str:
+    """Pick the model for a run, never silently switching an in-flight run's model.
+
+    A run is in flight when the saved state is past IDLE and not DONE and records a model.
+    Then a resume without ``--model`` keeps ``state.model``, and a different ``--model`` is
+    refused unless ``--reset``. Fresh (IDLE/DONE) runs and ``--reset`` keep the usual
+    CLI > active_model order.
+    """
+    in_flight = state.current not in (Stage.IDLE, Stage.DONE) and bool(state.model)
+    if reset or not in_flight:
+        return pc.resolve_model(config, cli_model)[0]
+    if cli_model is None:
+        log.info("Resuming in-flight run at %s with its saved model %s",
+                 state.current.value, state.model)
+        return pc.resolve_model(config, state.model)[0]
+    if cli_model != state.model:
+        raise SystemExit(
+            f"the saved run is in flight at {state.current.value} with model "
+            f"'{state.model}', but --model '{cli_model}' was given. Resume it without "
+            f"--model (or with --model {state.model}), or pass --reset to start a new "
+            f"'{cli_model}' run from IDLE.")
+    return pc.resolve_model(config, cli_model)[0]
+
+
+def bootstrap(config_path=None, model=None, reset=False, check_model=True):
+    """Load config (+ make the Pegasus password authoritative) and the saved state.
+
+    ``check_model`` applies the in-flight guard of :func:`resolve_run_model`; the
+    status/stop commands pass False because they don't drive the pipeline.
+    """
     config = pc.load_config(config_path)
     pw = (config.get("pegasus") or {}).get("password")
     if pw:
         os.environ["PEGASUS_PASSWORD"] = pw
         pg.PEGASUS_PASSWORD = pw
-    model_name, _ = pc.resolve_model(config, model)
-    return config, PipelineState.load(), model_name
+    state = PipelineState.load()
+    if check_model:
+        model_name = resolve_run_model(config, state, model, reset=reset)
+    else:
+        model_name, _ = pc.resolve_model(config, model)
+    return config, state, model_name
 
 
 def cmd_stop(config, state) -> None:
@@ -222,8 +255,11 @@ def add_run_args(ap: argparse.ArgumentParser) -> None:
 
 def run_cli(args) -> None:
     """Dispatch a parsed run-args namespace (used by main() and trainbot.py 'run')."""
+    driving = not (getattr(args, "status", False) or getattr(args, "stop", False))
     config, state, model_name = bootstrap(getattr(args, "config", None),
-                                          getattr(args, "model", None))
+                                          getattr(args, "model", None),
+                                          reset=getattr(args, "reset", False),
+                                          check_model=driving)
     if getattr(args, "status", False):
         return show_status(state)
     if getattr(args, "stop", False):

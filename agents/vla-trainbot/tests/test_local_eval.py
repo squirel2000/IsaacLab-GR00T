@@ -182,3 +182,59 @@ class RunZeroEpisodesTests(unittest.TestCase):
             mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
             with self.assertRaises(RuntimeError):
                 local_eval.run({"eval": {}}, FakeState(), FakePlugin())
+
+
+class LocalEvalCheckpointHookTests(unittest.TestCase):
+    """LOCAL_EVAL hands run_eval.py `plugin.local_eval_checkpoint(checkpoint_local)` as the
+    run's checkpoint (FluxVLA needs the .safetensors FILE; run_eval.check_fluxvla_checkpoint
+    rejects a directory), while the eval tag / log names stay keyed on the run DIR name."""
+
+    def _run(self, plugin):
+        seen = {}
+
+        class FakeState:
+            def get(self, key, default=None):
+                return ("/home/asus/Gits/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/run1"
+                        if key == "checkpoint_local" else default)
+            def record_outputs(self, **kw):
+                seen.update(kw)
+
+        def fake_build(config, ckpt, run_name, plugin_):
+            seen["ckpt"], seen["run_name"] = ckpt, run_name
+            return "defaults: {}\n"
+
+        with mock.patch.object(local_eval, "build_local_eval_config", side_effect=fake_build), \
+             mock.patch.object(local_eval.subprocess, "run") as mock_run, \
+             mock.patch.object(local_eval.Path, "read_text",
+                               return_value="Episode 0 (Success: True)\n"), \
+             mock.patch.object(local_eval.Path, "exists", return_value=True), \
+             mock.patch.object(local_eval.Path, "write_text"):
+            mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            local_eval.run({"eval": {}}, FakeState(), plugin)
+        return seen
+
+    def test_plugin_hook_selects_the_checkpoint_file(self):
+        class FluxLikePlugin:
+            name = "fluxvla"
+            def eval_client_config(self):
+                return Path("agents/evalbot/harness/configs/fluxvla_gr00t_n17_openarm_o6_pourwater_clean.json")
+            def local_eval_checkpoint(self, checkpoint_local):
+                return checkpoint_local / "checkpoints" / "latest-checkpoint.safetensors"
+
+        seen = self._run(FluxLikePlugin())
+        self.assertEqual(str(seen["ckpt"]),
+                         "/home/asus/Gits/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/"
+                         "run1/checkpoints/latest-checkpoint.safetensors")
+        self.assertEqual(seen["run_name"], "run1")
+        self.assertEqual(seen["local_eval_episodes"], 1)
+
+    def test_plugin_without_hook_passes_checkpoint_local_unchanged(self):
+        class GrootLikePlugin:
+            name = "gr00t"
+            def eval_client_config(self):
+                return Path("agents/evalbot/harness/configs/gr00t_n17_pourwater_openarm_o6.json")
+
+        seen = self._run(GrootLikePlugin())
+        self.assertEqual(str(seen["ckpt"]),
+                         "/home/asus/Gits/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/run1")
+        self.assertEqual(seen["run_name"], "run1")

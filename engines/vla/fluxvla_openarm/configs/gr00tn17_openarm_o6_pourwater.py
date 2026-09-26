@@ -6,15 +6,51 @@ checkpoint's processor/statistics.json["new_embodiment"], and projector slot 10 
 Isaac-GR00T maps new_embodiment to. Structure follows the upstream RoboCasa N1.7 config
 (official-recipe port); the inference block follows the upstream dual-Franka config.
 """
-import json
-import os
 
 _base_ = ['../../FluxVLA/configs/gr00tn17/gr00tn17_qwen3vl_2b_libero_10_full_finetune.py']
 
-_DATASET_ROOT = os.environ.get(
+
+# No top-level `import`: mmengine flips a config into lazy-import mode when it sees an
+# import it judges non-builtin, and under a uv-managed Python (Pegasus) even json/os are
+# judged non-builtin (stdlib lives outside the venv/system prefix). Imports nested in
+# functions are only reached after the top-level `_base_` assignment decides the mode.
+def _env(name, default):
+    import os
+    return os.environ.get(name, default)
+
+
+def _load_json(path):
+    import json
+    with open(path, 'r') as f:
+        return json.load(f)
+
+
+def _register_overlay_transforms(overlay_root):
+    """Import fluxvla_ext so its classes land in FluxVLA's TRANSFORMS and VLAS registries.
+
+    Runs whenever this config is parsed (train.py and serve.py both parse it), before any
+    transform or model is built; dataloader workers are forked afterwards and inherit it.
+    The overlay root is APPENDED to sys.path: it also holds `tools/` and `tests/` packages,
+    which must not shadow same-named packages earlier on the path (only `fluxvla_ext` is
+    meant to resolve from here; its module paths stay `fluxvla_ext.*` for pickling).
+    """
+    import importlib
+    import os
+    import sys
+    overlay_root = os.path.normpath(overlay_root)
+    if overlay_root not in sys.path:
+        sys.path.append(overlay_root)
+    importlib.import_module('fluxvla_ext.no_letterbox')
+    importlib.import_module('fluxvla_ext.bf16_frozen_backbone')
+    return overlay_root
+
+
+_OVERLAY_ROOT = _register_overlay_transforms('{{ fileDirname }}/..')
+
+_DATASET_ROOT = _env(
     'FLUXVLA_OPENARM_DATASET',
     '/data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21')
-_MAX_STEPS = int(os.environ.get('FLUXVLA_OPENARM_MAX_STEPS', '150000'))
+_MAX_STEPS = int(_env('FLUXVLA_OPENARM_MAX_STEPS', '150000'))   # = baseline (user decision 2026-09-25)
 _STATISTIC_NAME = 'openarm_o6_pourwater'
 _EMBODIMENT_KEY = 'openarm_o6'
 _EMBODIMENT_ID = 10
@@ -22,9 +58,7 @@ _N17_INIT_CKPT = './checkpoints/GR00T-N1.7-3B'
 _QWEN_TOKENIZER_PATH = 'fluxvla/models/third_party_models/qwen3_tokenizer'
 _HORIZON = 40
 _TASK_DESCRIPTION = 'take the mug on the mug mat, and pour water from the bottle into the mug.'
-# No `with` block: mmengine keeps every non-dunder top-level name in the config dict, and
-# FluxVLA dumps the config into the work dir, so no file object may be left bound to a name.
-_N17_STATISTICS = json.load(open('{{ fileDirname }}/openarm_o6_pourwater_n17_statistics.json'))
+_N17_STATISTICS = _load_json('{{ fileDirname }}/openarm_o6_pourwater_n17_statistics.json')
 
 _MODALITY_KEYS = ['left_arm', 'right_arm', 'left_hand', 'right_hand']
 _RELATIVE_GROUPS = ('left_arm', 'right_arm')
@@ -148,7 +182,10 @@ _QWEN3_VL_CONFIG = dict(
 _ACTIVE_TRACKERS = ('jsonl', )
 
 model = dict(
-    type='GrootN17VLA',
+    # Overlay GrootN17VLA subclass (fluxvla_ext/bf16_frozen_backbone.py): same weights and
+    # state-dict keys, but hands the frozen vlm_backbone to FSDP as an ignored module so it
+    # stays bf16 while keep_params_fp32=True keeps the trainable action head in fp32.
+    type='GrootN17VLABf16FrozenBackbone',
     model_path=_N17_INIT_CKPT,
     embodiment_tag=_EMBODIMENT_KEY,
     processor_kwargs=dict(
@@ -165,7 +202,7 @@ model = dict(
         select_layer=16,
         reproject_vision=False,
         use_flash_attention=True,
-        load_bf16=False,
+        load_bf16=True,   # frozen backbone stays bf16 (FSDP-ignored, see model.type) = baseline's 986 BF16 backbone tensors
         qwen3_runtime='compat_457',
     ),
     vla_head=dict(type='GrootN17ActionHead'),
@@ -259,7 +296,7 @@ train_dataloader = dict(
                         state_dropout_prob=0.2,
                     ),
                     dict(
-                        type='GrootN17ImageAugmentation',
+                        type='GrootN17ImageAugmentationNoLetterbox',   # overlay: no LetterBoxPad (Isaac-GR00T parity)
                         embodiment_tag=_EMBODIMENT_KEY,
                         image_key='images',
                         output_image_key='images',
@@ -290,7 +327,7 @@ train_dataloader = dict(
                         ),
                         # RoboCasa's 180 fits one camera; three cameras tokenize to ~219,
                         # so use the upstream 3-camera (dual-Franka) value, same as inference.
-                        max_len=256,
+                        max_len=320,   # no-letterbox 3-cam prompt is 291 tokens (= Isaac-GR00T's input_ids length); was 256
                         add_system=False,
                         add_assistant_stub=False,
                         task_pos='after_images',
@@ -366,6 +403,10 @@ runner = dict(
     enable_gradient_checkpointing=False,
     enable_mixed_precision_training=True,
     mixed_precision_dtype='bf16',
+    # Baseline parity: fp32 master weights for the trainable action head (baseline: 1074 F32
+    # action_head tensors) under bf16 autocast; the frozen backbone is excluded from this
+    # fp32 unification via the FSDP ignored-module hook, so it is not upcast (the old
+    # 80 GB / 2.25 s/step run). False would make the head bf16 and AdamW updates round to 0.
     keep_params_fp32=True,
     seed=42,
     sharding_strategy='no-shard',
@@ -400,7 +441,7 @@ inference = dict(
                 state_dropout_prob=0.0,
             ),
             dict(
-                type='GrootN17ImageAugmentation',
+                type='GrootN17ImageAugmentationNoLetterbox',   # overlay: no LetterBoxPad (Isaac-GR00T parity)
                 embodiment_tag=_EMBODIMENT_KEY,
                 image_key='images',
                 output_image_key='images',
@@ -429,7 +470,7 @@ inference = dict(
                     padding_side='left',
                     trust_remote_code=False,
                 ),
-                max_len=256,
+                max_len=320,   # no-letterbox 3-cam prompt is 291 tokens (= Isaac-GR00T's input_ids length); was 256
                 add_system=False,
                 add_assistant_stub=False,
                 task_pos='after_images',

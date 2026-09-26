@@ -81,6 +81,12 @@ def run(config: dict, state, plugin) -> None:
         log.info("EVAL disabled (config eval.enabled=false) — skipping closed-loop eval.")
         state.record_outputs(eval_skipped=True)
         return
+    if not getattr(plugin, "supports_remote_eval", True):
+        log.info("EVAL skipped: model plugin '%s' has no remote (H100) eval path "
+                 "(supports_remote_eval=False); LOCAL_EVAL still runs.",
+                 getattr(plugin, "name", "?"))
+        state.record_outputs(eval_skipped=True)
+        return
 
     _, model_cfg = pc.resolve_model(config, state.model)
     output_dir = state.get("output_dir") or str(model_cfg["output_dir"])

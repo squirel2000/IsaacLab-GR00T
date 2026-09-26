@@ -53,6 +53,27 @@ models:
     nproc_per_node: 1
     use_lora: 1
 
+  # FluxVLA GR00T N1.7 (engines/vla/FluxVLA + engines/vla/fluxvla_openarm overlay).
+  # Launch: python agents/vla-trainbot/trainbot.py run --model fluxvla_gr00t_n17 --reset
+  # Remote EVAL is always skipped for this model (plugin supports_remote_eval=False);
+  # LOCAL_EVAL runs on asus-4090 against <run>/checkpoints/latest-checkpoint.safetensors.
+  fluxvla_gr00t_n17:
+    train_cwd: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/FluxVLA
+    env_activate: 'source /data/VLA/<you>/IsaacLab-GR00T/engines/vla/FluxVLA/.venv/bin/activate'
+    import_check: 'python -c "import fluxvla"'
+    fluxvla_config: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py
+    view_tool: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/fluxvla_openarm/tools/make_lerobot_v21_view.py
+    h100_datasets_dir: /data/VLA/datasets
+    dataset_key: OpenArm_O6_PourWater_Sim_Dataset_0519      # v2.0 SOURCE (reuse-check)
+    dataset_path: /data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21   # v2.1 view (built if missing)
+    output_dir: /data/VLA/<you>/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/<run_name>
+    max_steps: 150000
+    nproc_per_node: 1
+    tmpdir: /data/tmp
+    hf_home: /data/.cache/huggingface
+    force_gpu: 0              # per-model pin; overrides training.force_gpu for this model only
+    auto_resume: true         # relaunch into the same output_dir -> --resume-from latest-checkpoint.pt
+
 training:
   gpu_idle_threshold_util: 10
   gpu_idle_threshold_mem_gb: 5.0

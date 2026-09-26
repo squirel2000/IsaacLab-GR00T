@@ -99,5 +99,84 @@ class RunnerTests(unittest.TestCase):
         self.assertIs(state.current, Stage.DONE)
 
 
+MODELS_CONFIG = {"active_model": "gr00t_n17",
+                 "models": {"gr00t_n17": {}, "dm05": {}, "fluxvla_gr00t_n17": {}}}
+
+
+class ResolveRunModelTests(unittest.TestCase):
+    """A resume without --model must keep the in-flight run's model (review I2)."""
+
+    def setUp(self):
+        self.path = Path(tempfile.mkdtemp()) / "pipeline_state.json"
+
+    def _state(self, current, model):
+        state = PipelineState(self.path, current=current, model=model)
+        state.save()
+        return state
+
+    def test_in_flight_resume_without_cli_model_uses_saved_model(self):
+        state = self._state(Stage.TRAINING, "fluxvla_gr00t_n17")
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, None), "fluxvla_gr00t_n17")
+
+    def test_in_flight_resume_with_matching_cli_model_is_allowed(self):
+        state = self._state(Stage.DOWNLOADING, "fluxvla_gr00t_n17")
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, "fluxvla_gr00t_n17"),
+                         "fluxvla_gr00t_n17")
+
+    def test_in_flight_resume_with_different_cli_model_refuses(self):
+        state = self._state(Stage.TRAINING, "fluxvla_gr00t_n17")
+        with self.assertRaises(SystemExit) as cm:
+            pr.resolve_run_model(MODELS_CONFIG, state, "gr00t_n17")
+        msg = str(cm.exception)
+        self.assertIn("fluxvla_gr00t_n17", msg)
+        self.assertIn("--reset", msg)
+
+    def test_reset_lets_a_different_cli_model_through(self):
+        state = self._state(Stage.TRAINING, "fluxvla_gr00t_n17")
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, "gr00t_n17", reset=True),
+                         "gr00t_n17")
+
+    def test_reset_without_cli_model_uses_active_model(self):
+        state = self._state(Stage.TRAINING, "fluxvla_gr00t_n17")
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, None, reset=True), "gr00t_n17")
+
+    def test_fresh_idle_run_keeps_cli_then_active_model(self):
+        state = self._state(Stage.IDLE, "fluxvla_gr00t_n17")
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, None), "gr00t_n17")
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, "dm05"), "dm05")
+
+    def test_done_run_is_not_in_flight(self):
+        state = self._state(Stage.DONE, "fluxvla_gr00t_n17")
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, "dm05"), "dm05")
+
+    def test_in_flight_state_without_model_falls_back_to_active_model(self):
+        state = self._state(Stage.TRAINING, None)
+        self.assertEqual(pr.resolve_run_model(MODELS_CONFIG, state, None), "gr00t_n17")
+
+    def test_bootstrap_resumes_saved_model_and_run_pipeline_keeps_it(self):
+        state = self._state(Stage.TRAINING, "fluxvla_gr00t_n17")
+        with mock.patch.object(pr.pc, "load_config", lambda *_a, **_k: dict(MODELS_CONFIG)), \
+             mock.patch.object(pr.PipelineState, "load", classmethod(lambda cls, *a, **k: state)):
+            _, loaded, name = pr.bootstrap(None, None)
+        self.assertIs(loaded, state)
+        self.assertEqual(name, "fluxvla_gr00t_n17")
+
+    def test_bootstrap_refuses_model_switch_unless_reset(self):
+        state = self._state(Stage.TRAINING, "fluxvla_gr00t_n17")
+        with mock.patch.object(pr.pc, "load_config", lambda *_a, **_k: dict(MODELS_CONFIG)), \
+             mock.patch.object(pr.PipelineState, "load", classmethod(lambda cls, *a, **k: state)):
+            with self.assertRaises(SystemExit):
+                pr.bootstrap(None, "gr00t_n17")
+            _, _, name = pr.bootstrap(None, "gr00t_n17", reset=True)
+        self.assertEqual(name, "gr00t_n17")
+
+    def test_bootstrap_for_status_or_stop_does_not_refuse(self):
+        state = self._state(Stage.TRAINING, "fluxvla_gr00t_n17")
+        with mock.patch.object(pr.pc, "load_config", lambda *_a, **_k: dict(MODELS_CONFIG)), \
+             mock.patch.object(pr.PipelineState, "load", classmethod(lambda cls, *a, **k: state)):
+            _, _, name = pr.bootstrap(None, "gr00t_n17", check_model=False)
+        self.assertEqual(name, "gr00t_n17")
+
+
 if __name__ == "__main__":
     unittest.main()

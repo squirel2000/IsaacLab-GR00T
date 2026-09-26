@@ -65,6 +65,15 @@ font-size:14px;padding:10px 4px;margin-right:20px;cursor:pointer}
 .hwstat{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
 .hwstat .n{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
 .hwstat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+
+/* GPU process list (Task 13: what's running on each GPU) */
+.gpucard .procs{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
+.procrow{display:flex;align-items:baseline;gap:8px;font-size:12px;padding:3px 0;flex-wrap:wrap}
+.procrow .script{font-family:ui-monospace,Consolas,monospace;color:var(--text)}
+.procrow .script[title]{cursor:help}
+.procrow .mine{color:var(--accent);font-weight:600}
+.procrow .meta{color:var(--muted)}
+.badge{border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:11px;color:var(--muted)}
 </style>
 <script>
 (function(){var k='gr00t-dash-theme',t=localStorage.getItem(k)||'dark';
@@ -125,17 +134,13 @@ if(window.__rebuildCharts) window.__rebuildCharts();};})();
 <h2>GPUs <span class="muted" id="hwupdated" style="text-transform:none;letter-spacing:0"></span></h2>
 <div id="hwerror" class="muted" style="display:none;margin-bottom:12px"></div>
 <div id="gpus" class="muted">Loading…</div>
+<div class="small">Processes from /proc (CUDA_VISIBLE_DEVICES) · updated every 60s <span id="hwtrunc"></span></div>
 
 <h2>CPU / memory</h2>
 <div class="hwgrid" id="cpustats"><div class="muted">Loading…</div></div>
 
-<h2>Processes</h2>
-<div class="small">process name often shows "[Not Found]" — the shared box's PID namespace isn't
-  visible from here, so nvidia-smi can see the GPU-level PID but not resolve its name; PID and GPU memory are still accurate.</div>
-<div class="panel"><table>
-  <thead><tr><th>GPU</th><th>PID</th><th>process</th><th>GPU memory</th></tr></thead>
-  <tbody id="hwprocs"><tr><td class="muted">Loading…</td></tr></tbody>
-</table></div>
+<h2>Other jobs <span class="muted" style="text-transform:none;letter-spacing:0">(no CUDA_VISIBLE_DEVICES set, or its value didn't match a known GPU)</span></h2>
+<div class="panel" id="hwother"><span class="muted">Loading…</span></div>
 
 </div>
 
@@ -321,6 +326,25 @@ async function tick(){
   }catch(e){ $('sub').textContent = 'waiting for pipeline… ('+e+')'; }
 }
 
+// One row per job (round 3: was one row per process -- children inherit
+// CUDA_VISIBLE_DEVICES, so a single job used to fan out into dataloader workers, torchrun's
+// own launcher, compile workers, etc., each as its own row).
+function jobRow(j){
+  const nameCls = j.mine ? 'script mine' : 'script';
+  const mine = j.mine ? `<span class="badge" style="color:var(--accent);border-color:var(--accent)">mine</span>` : '';
+  const chain = (j.chain||[]).map(esc).join(' → ');
+  // gpus===[] means CUDA_VISIBLE_DEVICES was set but didn't resolve to any known GPU (e.g. a
+  // uuid not in this snapshot) -- distinct from "all" (unset).
+  const unresolved = Array.isArray(j.gpus) && j.gpus.length===0
+    ? `<span class="badge" title="CUDA_VISIBLE_DEVICES didn't match any known GPU">unresolved GPU</span>` : '';
+  const children = j.n_children ? `<span class="badge">+${j.n_children} child processes</span>` : '';
+  return `<div class="procrow" title="${esc(j.main_script && j.main_script.full || '')}">
+    <span class="${nameCls}">${chain}</span>
+    ${mine}${unresolved}${children}
+    <span class="meta">pid ${j.root_pid} · ${esc(j.user)} · up ${esc(j.etime)} · ${esc(j.cwd)}</span>
+  </div>`;
+}
+
 function renderHw(hw){
   if(hw.error){
     $('hwerror').style.display = 'block';
@@ -329,10 +353,21 @@ function renderHw(hw){
     $('hwerror').style.display = 'none';
   }
   $('hwupdated').textContent = hw.updated_at ? ('updated ' + hw.updated_at) : '';
+  $('hwtrunc').textContent = hw.procs_truncated ? `· (${hw.procs_truncated} candidates not shown, probe capped)` : '';
 
   const gpus = hw.gpus || [];
+  const jobs = hw.jobs || [];
+  // "all" (CUDA_VISIBLE_DEVICES unset) and unresolved (CVD set but matched no known GPU,
+  // gpus===[]) jobs are shown once below, not duplicated onto every GPU card.
+  const onGpu = idx => jobs.filter(j => Array.isArray(j.gpus) && j.gpus.length>0 && j.gpus.includes(idx));
+  const other = jobs.filter(j => j.gpus === 'all' || (Array.isArray(j.gpus) && j.gpus.length===0));
+
   $('gpus').innerHTML = gpus.length ? gpus.map(g=>{
     const memPct = g.mem_total_mb ? Math.round(100*g.mem_used_mb/g.mem_total_mb) : 0;
+    const gjobs = onGpu(g.index);
+    const jobsHtml = gjobs.length
+      ? `<div class="procs">${gjobs.map(jobRow).join('')}</div>`
+      : `<div class="procs muted">(no CUDA_VISIBLE_DEVICES-scoped job on this GPU)</div>`;
     return `<div class="gpucard">
       <div class="head"><b>GPU ${g.index} — ${esc(g.name)}</b>
         <span class="muted">${g.temp_c!=null?g.temp_c+'°C':''}</span></div>
@@ -342,8 +377,11 @@ function renderHw(hw){
         <div><div class="barlabel"><span>memory</span><span>${g.mem_used_mb??'—'} / ${g.mem_total_mb??'—'} MiB</span></div>
           <div class="bar"><div style="width:${memPct}%"></div></div></div>
       </div>
+      ${jobsHtml}
     </div>`;
   }).join('') : '<span class="muted">(no GPUs reported yet)</span>';
+
+  $('hwother').innerHTML = other.length ? other.map(jobRow).join('') : '<span class="muted">(none)</span>';
 
   const cpu = hw.cpu;
   $('cpustats').innerHTML = cpu ? `
@@ -352,11 +390,6 @@ function renderHw(hw){
     <div class="hwstat"><div class="n">${cpu.load5.toFixed(2)} / ${cpu.load15.toFixed(2)}</div><div class="l">load (5m / 15m)</div></div>
     <div class="hwstat"><div class="n">${(cpu.mem_used_mb/1024).toFixed(1)} / ${(cpu.mem_total_mb/1024).toFixed(1)} GB</div><div class="l">memory</div></div>
   ` : '<span class="muted">(no data yet)</span>';
-
-  const apps = hw.apps || [];
-  $('hwprocs').innerHTML = apps.length
-    ? apps.map(a=>`<tr><td>${a.gpu_index??'—'}</td><td>${a.pid}</td><td>${esc(a.name)}</td><td>${a.mem_mb} MiB</td></tr>`).join('')
-    : `<tr><td class="muted" colspan="4">(no GPU processes reported)</td></tr>`;
 }
 
 async function tickHw(){

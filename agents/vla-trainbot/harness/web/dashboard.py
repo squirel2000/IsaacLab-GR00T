@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import re
 import socket
 import threading
 import time
@@ -146,15 +147,91 @@ def _status_payload(config: dict) -> dict:
 # --------------------------------------------------------------------------- #
 #  Pegasus GPU/CPU snapshot (mirrors auto_finetune/webui.py's Server tab query)
 # --------------------------------------------------------------------------- #
-_HW_QUERY_CMD = (
+_HW_QUERY_CMD_BASE = (
     "echo ===GPU===; "
     "nvidia-smi --query-gpu=index,uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu "
     "--format=csv,noheader,nounits; "
     "echo ===APPS===; "
     "nvidia-smi --query-compute-apps=gpu_uuid,pid,process_name,used_memory --format=csv,noheader,nounits; "
     "echo ===CPU===; "
-    "nproc; cat /proc/loadavg; free -m | awk 'NR==2{print $2, $3}'"
+    "nproc; cat /proc/loadavg; free -m | awk 'NR==2{print $2, $3}'; "
 )
+
+# nvidia-smi's compute-app PIDs are host-namespace and unmappable to the container's own
+# process tree (process_name comes back "[Not Found]" -- verified 2026-09-25), but the
+# container's own /proc IS readable (same user), so find candidate GPU-using processes by
+# matching python/torchrun with train/serve/eval in their command line, or by having
+# CUDA_VISIBLE_DEVICES set, instead of going through nvidia-smi's PID list.
+#
+# This is deliberately narrowed *before* the per-process loop (fix for a review finding,
+# 2026-09-26): the first cut (candidate-finding) forks a fixed, small number of processes
+# regardless of box size (one `ps`, one `grep`), but the per-process loop below forks ~5
+# processes per candidate, and Pegasus is shared with other users who between them can have
+# 60-100+ python processes running (verified live) -- unfiltered, that loop alone was ~300+
+# forks every poll. Narrowing to args that actually look like training/inference, or
+# processes with CUDA_VISIBLE_DEVICES set, cuts the candidate count by an order of magnitude
+# before any per-pid work happens, and a `head -n 80` hard-caps the remainder; the number of
+# candidates dropped by the cap is reported back as ===PROCS_TRUNCATED=== so the UI/caller
+# knows when the box is busy enough that the cap actually bit.
+# `<defunct>` zombies match the args grep but have no real environ/cwd (reading them errors
+# out) and aren't running anything -- excluded up front.
+# Caps ``$allpids`` (expected: one pid per line, already produced by the caller) to 80 and
+# reports how many were dropped as ``$trunc``, leaving the capped list in ``$pids``. Factored
+# out of ``_PROCS_PROBE_CMD`` so a test can run *this exact snippet* (not a hand-written
+# stand-in) against a synthetic ``$allpids`` via ``bash -c`` and check ``$trunc`` directly --
+# see ``ProcsCapSnippetTests`` in test_dashboard.py, added after a review finding (round 2)
+# that both counts here used to silently always be 0 (grep BRE vs ERE bug, see comment below).
+_PROCS_CAP_SNIPPET = (
+    # Both counts MUST use `-E` (extended regex): in POSIX basic regex (grep's default) `+`
+    # is a literal character, not "one or more", so `grep -c '^[0-9]+$'` never matches a bare
+    # digit string. That bug shipped once already -- confirmed locally with 100 synthetic
+    # pids capped at 80: printed `total=0 kept=0 trunc=0` instead of `trunc=20`.
+    "total=$(printf '%s\\n' \"$allpids\" | grep -cE '^[0-9]+$'); "
+    "pids=$(printf '%s\\n' \"$allpids\" | head -n 80); "
+    "kept=$(printf '%s\\n' \"$pids\" | grep -cE '^[0-9]+$'); "
+    "trunc=$((total - kept)); [ \"$trunc\" -lt 0 ] && trunc=0; "
+)
+
+_PROCS_PROBE_CMD = (
+    "echo ===PROCS===; "
+    "argpids=$(ps -eo pid=,args= | grep -v defunct | "
+    "grep -E '(torchrun|torch\\.distributed\\.run|python[0-9.]*).*\\b(train|serve|eval)\\b' | "
+    "awk '{print $1}'); "
+    "cvdpids=$(grep -al 'CUDA_VISIBLE_DEVICES=' /proc/[0-9]*/environ 2>/dev/null | "
+    "sed -E 's#/proc/([0-9]+)/environ#\\1#'); "
+    "allpids=$(printf '%s\\n%s\\n' \"$argpids\" \"$cvdpids\" | grep -E '^[0-9]+$' | sort -un); "
+    + _PROCS_CAP_SNIPPET +
+    # One combined `ps -o pid=,ppid=,user=,etime=,args=` per candidate (not four separate
+    # `ps -o X= -p $pid` calls) -- halves the per-candidate fork count on top of the
+    # candidate-set narrowing above.
+    "for pid in $pids; do "
+    "read -r _ ppid user etime args <<< \"$(ps -o pid=,ppid=,user=,etime=,args= -p $pid 2>/dev/null)\"; "
+    "[ -z \"$args\" ] && continue; "            # candidate pid exited between selection and here
+    "cwd=$(readlink /proc/$pid/cwd 2>/dev/null); "
+    # The stderr redirect must precede the input redirect: bash opens `< file` itself (not
+    # `tr`) and, on a permission error, writes the "Permission denied" diagnostic to the
+    # then-still-live stderr *before* a trailing `2>/dev/null` would take effect -- verified
+    # live on Pegasus 2026-09-25, where it spliced mid-record into the tab-separated stdout
+    # and corrupted parsing. Put `2>/dev/null` first so it's already in effect when the
+    # `< /proc/$pid/environ` open is attempted.
+    "cvd=$(tr '\\0' '\\n' 2>/dev/null < /proc/$pid/environ | sed -n 's/^CUDA_VISIBLE_DEVICES=//p'); "
+    "args300=$(printf '%s' \"$args\" | cut -c1-300); "
+    "printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"$pid\" \"$ppid\" \"$user\" \"$etime\" \"$cvd\" \"$cwd\" \"$args300\"; "
+    "done | LC_ALL=C tr -cd '[:print:]\\n\\t'; "
+    "echo ===PROCS_TRUNCATED===; echo \"$trunc\""
+)
+
+# Cheap stand-in for ticks where the (expensive) process probe isn't due -- see
+# ``_PegasusHwCache._PROCS_EVERY_N_TICKS``. Keeps the same ``===PROCS===``/
+# ``===PROCS_TRUNCATED===`` markers so ``parse_pegasus_hw`` doesn't need two code paths.
+_PROCS_SKIP_CMD = "echo ===PROCS===; echo ===PROCS_TRUNCATED===; echo 0"
+
+# Full probe (used every Nth tick) vs. the light one used the rest of the time.
+_HW_QUERY_CMD = _HW_QUERY_CMD_BASE + _PROCS_PROBE_CMD
+_HW_QUERY_CMD_LIGHT = _HW_QUERY_CMD_BASE + _PROCS_SKIP_CMD
+
+# Own runs live under this prefix on Pegasus (see task-13 brief); mark them distinctly in the UI.
+_OWN_RUN_PREFIX = "/data/VLA/tingying/"
 
 
 def _to_int(s: str) -> int | None:
@@ -164,23 +241,52 @@ def _to_int(s: str) -> int | None:
         return None
 
 
-def parse_pegasus_hw(text: str) -> dict:
-    """Parse ``_HW_QUERY_CMD``'s output into
-    ``{gpus: [{index,name,util,mem_used_mb,mem_total_mb,temp_c}],
-       apps: [{gpu_index,pid,name,mem_mb}], cpu: {...} | None}`` (pure — unit-tested).
+def _sections(text: str, names: tuple[str, ...]) -> dict[str, list[str]]:
+    """Split ``echo ===NAME===``-delimited command output into named line-lists.
 
-    Compute-app rows only carry the GPU's uuid, not its index, so the GPU section's own
-    uuid->index mapping (parsed first) resolves ``apps[i]["gpu_index"]``.
+    A marker not in ``names`` (e.g. ``===PROCS===`` when a caller only wants ``("GPU",)``)
+    resets the current section to "none" rather than letting its lines leak into whatever
+    section came before it.
     """
-    sections: dict[str, list[str]] = {"GPU": [], "APPS": [], "CPU": []}
+    sections: dict[str, list[str]] = {n: [] for n in names}
     cur = None
     for raw in text.splitlines():
         ln = raw.strip()
-        if ln in ("===GPU===", "===APPS===", "===CPU==="):
-            cur = ln.strip("=")
+        if ln.startswith("===") and ln.endswith("==="):
+            name = ln.strip("=")
+            cur = name if name in names else None
             continue
         if cur and ln:
             sections[cur].append(ln)
+    return sections
+
+
+def _procs_truncated(text: str) -> int:
+    """Parse the ``===PROCS_TRUNCATED===`` count ``_PROCS_PROBE_CMD``/``_PROCS_SKIP_CMD``
+    always emit -- how many candidate processes the remote ``head -n 80`` cap dropped this
+    probe (0 when under the cap, or when the process probe didn't run this tick)."""
+    lines = _sections(text, ("PROCS_TRUNCATED",))["PROCS_TRUNCATED"]
+    if not lines:
+        return 0
+    return _to_int(lines[0]) or 0
+
+
+def parse_pegasus_hw(text: str) -> dict:
+    """Parse ``_HW_QUERY_CMD``'s output into
+    ``{gpus: [{index,name,util,mem_used_mb,mem_total_mb,temp_c,procs,jobs}],
+       apps: [{gpu_index,pid,name,mem_mb}], cpu: {...} | None,
+       procs: [...], procs_truncated: int, jobs: [...]}`` (pure — unit-tested).
+
+    Compute-app rows only carry the GPU's uuid, not its index, so the GPU section's own
+    uuid->index mapping (parsed first) resolves ``apps[i]["gpu_index"]`` and each process's
+    ``CUDA_VISIBLE_DEVICES`` (see ``parse_pegasus_procs``/``_cvd_to_gpus``).
+
+    ``apps`` is kept for compatibility (some callers/tests still read it) but the dashboard no
+    longer renders it (round-3 user-feedback fix, 2026-09-26): it only ever shows nvidia-smi's
+    own host-namespace PIDs with ``process_name`` = "[Not Found]", which was never actionable.
+    ``jobs`` (from ``group_pegasus_jobs``) is what the UI renders instead of raw ``procs``.
+    """
+    sections = _sections(text, ("GPU", "APPS", "CPU"))
 
     uuid_to_index: dict[str, int] = {}
     gpus = []
@@ -216,7 +322,250 @@ def parse_pegasus_hw(text: str) -> dict:
         except (ValueError, IndexError):
             cpu = None
 
-    return {"gpus": gpus, "apps": apps, "cpu": cpu}
+    procs = parse_pegasus_procs(text)
+    for p in procs:
+        p["gpus"] = _cvd_to_gpus(p["cvd"], uuid_to_index)
+    jobs = group_pegasus_jobs(procs)
+    for g in gpus:
+        g["procs"] = [p for p in procs
+                     if p["gpus"] == "all" or g["index"] in p["gpus"]]
+        g["jobs"] = [j for j in jobs
+                    if j["gpus"] == "all" or g["index"] in j["gpus"]]
+
+    return {"gpus": gpus, "apps": apps, "cpu": cpu, "procs": procs,
+            "procs_truncated": _procs_truncated(text), "jobs": jobs}
+
+
+def parse_pegasus_procs(text: str) -> list[dict]:
+    """Parse the ``===PROCS===`` section of ``_HW_QUERY_CMD``'s output into
+    ``[{pid,ppid,user,etime,cvd,cwd,args,mine}]`` (pure — unit-tested).
+
+    Each line is ``pid\\tppid\\tuser\\tetime\\tcvd\\tcwd\\targs`` (tab-separated; ``args`` is
+    everything after the 6th tab, truncated to ~300 chars remotely). ``cvd`` is the raw
+    ``CUDA_VISIBLE_DEVICES`` value (may be empty/unset, an index list, or a uuid list) --
+    resolving it to GPU indices is ``_cvd_to_gpus``'s job, not this function's, so this parser
+    stays independent of any particular ``nvidia-smi`` snapshot's uuid->index mapping.
+
+    This is the raw, *uncollapsed* candidate list -- every matched process, one row each,
+    parent/child links (``ppid``) intact. An earlier version collapsed a torchrun parent into
+    its child here; that's superseded by ``group_pegasus_jobs``, which needs the full,
+    unflattened tree to build a job's whole launch chain (shell wrapper -> torchrun -> rank
+    script), not just its immediate parent (round-3 user-feedback fix, 2026-09-26: users don't
+    want one row per process at all, they want one row per *job*).
+    """
+    procs = []
+    for ln in _sections(text, ("PROCS",))["PROCS"]:
+        parts = ln.split("\t")
+        if len(parts) < 7:
+            continue
+        pid, ppid, user, etime, cvd, cwd = parts[:6]
+        args = "\t".join(parts[6:])
+        procs.append({"pid": _to_int(pid), "ppid": _to_int(ppid), "user": user,
+                      "etime": etime, "cvd": cvd, "cwd": cwd, "args": args,
+                      "mine": _OWN_RUN_PREFIX in cwd or _OWN_RUN_PREFIX in args})
+    return procs
+
+
+def _cvd_to_gpus(cvd: str, uuid_to_index: dict[str, int]) -> "list[int] | str":
+    """Resolve a raw ``CUDA_VISIBLE_DEVICES`` value to GPU indices (pure — unit-tested).
+
+    An empty string here is ambiguous by construction, not by nvidia semantics: the remote
+    probe's ``sed -n 's/^CUDA_VISIBLE_DEVICES=//p'`` produces the same empty string whether
+    the variable was truly unset (nvidia's "all GPUs visible") or explicitly set to the empty
+    string ``CUDA_VISIBLE_DEVICES=""`` (which, if it ever happened, would mean "no GPUs") --
+    the shell pipeline that built ``cvd`` cannot tell those two apart, so both are treated as
+    ``"all"`` (the far more common real-world case; a genuine empty-string CVD is not a
+    scenario we've seen on Pegasus). Entries may be plain indices ("0", "0,1") or GPU uuids;
+    uuids are resolved via the same GPU-section uuid->index map ``parse_pegasus_hw`` builds
+    for ``apps``. A non-empty ``cvd`` whose token(s) don't resolve to any known GPU (e.g. a
+    uuid not in this snapshot's GPU list) returns ``[]`` -- distinct from ``"all"`` -- so a
+    caller can route it to an "unresolved" bucket instead of silently matching every GPU.
+    """
+    cvd = (cvd or "").strip()
+    if not cvd:
+        return "all"
+    out = []
+    for tok in cvd.split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        if tok.lstrip("-").isdigit():
+            out.append(int(tok))
+        elif tok in uuid_to_index:
+            out.append(uuid_to_index[tok])
+    return out
+
+
+# --------------------------------------------------------------------------- #
+#  Job grouping (Task 13, round 3 -- one row per job, not one row per process)
+# --------------------------------------------------------------------------- #
+# Children inherit CUDA_VISIBLE_DEVICES (and often duplicate their parent's whole argv, e.g.
+# multiprocessing dataloader-worker forks), so a single training job legitimately fans out into
+# a wrapper shell script, a `sleep`/`tail` watchdog or two, a torchrun launcher, a rank process,
+# several dataloader-worker forks, and a handful of torch compile-worker `__main__.py`
+# children -- all candidates by this probe's own rules, and all one job to a human. This groups
+# ``parse_pegasus_procs``'s flat, uncollapsed list back into one entry per connected process
+# tree ("job"), so the UI shows exactly what a user launched, not what the kernel forked.
+_TRIVIAL_HELPER_BASENAMES = {"sleep", "tail", "grep"}
+_SHELL_BASENAMES = {"bash", "sh", "-bash", "-sh", "dash"}
+
+
+def _first_token(args: str) -> str:
+    args = (args or "").strip()
+    return args.split()[0] if args else ""
+
+
+def _basename(path: str) -> str:
+    return path.rsplit("/", 1)[-1] if path else ""
+
+
+def _is_trivial_helper(args: str) -> bool:
+    """A process that's only ever noise: never its own job, never part of a launch chain --
+    counted toward a job's ``n_children`` if it happens to be a descendant of one, otherwise
+    dropped outright (never promoted to be a job root on its own)."""
+    args = (args or "").strip()
+    if not args:
+        return True                                 # no info at all -- can't be a real job
+    base = _basename(_first_token(args))
+    if base in _TRIVIAL_HELPER_BASENAMES:
+        return True
+    if base in _SHELL_BASENAMES:
+        # A *bare* shell (no script/command argument) is noise; `bash run_x.sh` or
+        # `bash -c "..."` is a real launch step and stays.
+        rest = [t for t in args.split()[1:] if not t.startswith("-")]
+        return len(rest) == 0
+    return False
+
+
+def _is_launcher(args: str) -> bool:
+    return "torchrun" in args or "torch.distributed.run" in args
+
+
+def _node_role(args: str) -> str:
+    """Classify one process's command line for job-grouping purposes: "launcher" (torchrun),
+    "script" (some other python file, e.g. a training/eval script or a torch compile worker),
+    or "other" (a shell wrapper, or anything else)."""
+    if _is_launcher(args):
+        return "launcher"
+    if re.search(r"\S*\.py\b", args or ""):
+        return "script"
+    return "other"
+
+
+def _chain_label(args: str) -> str:
+    """The basename to show for one node in a job's launch chain."""
+    if _is_launcher(args):
+        return "torchrun"
+    m = re.search(r"(\S*\.py)\b", args or "")
+    if m:
+        return _basename(m.group(1))
+    parts = (args or "").strip().split()
+    if parts and _basename(parts[0]) in _SHELL_BASENAMES:
+        # `bash run_x.sh ...` -> show the script, not the shell binary.
+        for tok in parts[1:]:
+            if not tok.startswith("-"):
+                return _basename(tok)
+    return _basename(_first_token(args)) or "(unknown)"
+
+
+def _job_gpus(tree: list[dict]) -> "list[int] | str":
+    """Union of GPUs across a job's whole tree. In practice every member shares the same
+    CUDA_VISIBLE_DEVICES (children inherit it), so this is almost always a single value
+    repeated; union handles the odd case without extra bookkeeping."""
+    gpus: set[int] = set()
+    any_all = False
+    for p in tree:
+        g = p.get("gpus")
+        if g == "all":
+            any_all = True
+        elif isinstance(g, list):
+            gpus.update(g)
+    if gpus:
+        return sorted(gpus)
+    return "all" if any_all else []
+
+
+def group_pegasus_jobs(procs: list[dict]) -> list[dict]:
+    """Group ``parse_pegasus_procs``'s flat, uncollapsed candidate list (each dict must also
+    carry a resolved ``gpus`` field, as ``parse_pegasus_hw`` attaches via ``_cvd_to_gpus``)
+    into one entry per job (pure — unit-tested).
+
+    A job is a connected tree of candidate processes (linked by ``ppid``) whose root is the
+    top-most candidate ancestor -- i.e. a process whose own ``ppid`` isn't itself a candidate
+    in this list. (Any non-candidate process in between, e.g. one the probe's narrowing
+    excluded, breaks that connectivity and starts a new job; that's a known limitation of
+    grouping from a candidate-only snapshot, not a bug.) A trivial helper (``sleep``, ``tail``,
+    ``grep``, a bare ``bash``/``sh``) is never a job's root on its own -- it's dropped if it
+    has no candidate parent, or folded into its job's ``n_children`` count if it does.
+
+    Each returned job is ``{root_pid, chain: [str,...], main_script: {base, full},
+    cwd, user, etime, gpus, n_children, mine, pids: [int,...]}``:
+
+    - ``chain``: the root's own script/command basename, then each intermediate launcher's
+      basename, down to (and including) ``main_script``'s basename -- e.g.
+      ``["run_x.sh", "torchrun", "train.py"]``.
+    - ``main_script``: the shallowest node (fewest hops from the root) whose args contain a
+      ``.py`` file and aren't a torchrun launcher -- the rank/main process, not a deeper
+      dataloader-worker or compile-worker fork (those are always children of it, hence deeper).
+      Falls back to the root itself if no tree member looks like a python script.
+    - ``mine``: from the *root* only (cwd or args under ``/data/VLA/tingying/``), not any
+      descendant -- matches how a user thinks of "is this my job", not "does any subprocess
+      happen to live under my path".
+    - ``n_children``: tree size minus 1 (the root itself isn't a "child").
+    """
+    by_pid = {p["pid"]: p for p in procs if p["pid"] is not None}
+    children_of: dict[int, list[dict]] = {}
+    for p in procs:
+        children_of.setdefault(p["ppid"], []).append(p)
+
+    roots = [p for p in procs
+            if p["pid"] is not None and p["ppid"] not in by_pid
+            and not _is_trivial_helper(p["args"])]
+
+    jobs = []
+    for root in roots:
+        # BFS the tree, tracking depth (hops from root) as we go.
+        tree = [root]
+        depth = {root["pid"]: 0}
+        frontier = [root]
+        while frontier:
+            nxt = []
+            for cur in frontier:
+                for c in children_of.get(cur["pid"], []):
+                    if c["pid"] in depth:            # defends against a malformed/cyclic ppid
+                        continue
+                    depth[c["pid"]] = depth[cur["pid"]] + 1
+                    tree.append(c)
+                    nxt.append(c)
+            frontier = nxt
+
+        script_nodes = [p for p in tree if _node_role(p["args"]) == "script"]
+        main = min(script_nodes, key=lambda p: (depth[p["pid"]], p["pid"])) if script_nodes else root
+
+        # Ancestor path from `main` up to `root`, for the launch chain.
+        path = [main]
+        cur = main
+        while cur["pid"] != root["pid"]:
+            cur = by_pid.get(cur["ppid"])
+            if cur is None:                          # shouldn't happen -- tree came from by_pid
+                break
+            path.append(cur)
+        path.reverse()
+
+        m = re.search(r"\S*\.py\b", main["args"] or "")
+        main_full = m.group(0) if m else main["args"]
+
+        jobs.append({
+            "root_pid": root["pid"],
+            "chain": [_chain_label(p["args"]) for p in path],
+            "main_script": {"base": _basename(main_full) or "(unknown)", "full": main_full},
+            "cwd": root["cwd"], "user": root["user"], "etime": root["etime"],
+            "gpus": _job_gpus(tree),
+            "n_children": len(tree) - 1,
+            "mine": _OWN_RUN_PREFIX in (root["cwd"] or "") or _OWN_RUN_PREFIX in (root["args"] or ""),
+            "pids": [p["pid"] for p in tree],
+        })
+    return jobs
 
 
 class _PegasusHwCache:
@@ -230,27 +579,61 @@ class _PegasusHwCache:
     ``connect_with_retry``/``pg.sh`` use a requests session without a connect/read timeout.
     ``_ITER_TIMEOUT_S`` bounds each refresh so a stuck network call cannot freeze the cache;
     the worker is a daemon and may finish independently.
+
+    The process probe (``_PROCS_PROBE_CMD``) is much more expensive than the GPU/CPU query --
+    it forks several processes per candidate on the remote box -- so it only runs every
+    ``_PROCS_EVERY_N_TICKS`` ticks (~60s at the default 5s ``interval``, slowed from ~30s per
+    a round-3 user-feedback fix, 2026-09-26); GPU util/mem still refreshes every tick, and
+    ``procs``/``procs_truncated``/``jobs`` are carried over from the last probe on the ticks
+    in between.
     """
     _ITER_TIMEOUT_S = 90.0
+    _PROCS_EVERY_N_TICKS = 12
 
     def __init__(self, config: dict, interval: float = 5.0, start: bool = True):
         self._config = config
         self._interval = interval
         self._session = None
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pegasus-hw")
-        self.value: dict = {"gpus": [], "apps": [], "cpu": None,
-                            "error": "not fetched yet", "updated_at": None}
+        self._tick_count = 0
+        self._last_procs: list = []
+        self._last_procs_truncated = 0
+        self._last_jobs: list = []
+        self.value: dict = {"gpus": [], "apps": [], "cpu": None, "procs": [], "jobs": [],
+                            "procs_truncated": 0, "error": "not fetched yet", "updated_at": None}
         if start:
             threading.Thread(target=self._loop, daemon=True).start()
 
     def _fetch_once(self) -> dict:
         if self._session is None:
             self._session = gpu_monitor.connect_with_retry(self._config)
-        out, rc = pg.sh(self._session, _HW_QUERY_CMD, timeout=20)
+        # tick 0 is due so the first fetch ever made always has real process data, not a
+        # 30s-long "not fetched yet" gap.
+        due = (self._tick_count % self._PROCS_EVERY_N_TICKS) == 0
+        self._tick_count += 1
+        cmd = _HW_QUERY_CMD if due else _HW_QUERY_CMD_LIGHT
+        out, rc = pg.sh(self._session, cmd, timeout=20)
         if rc != 0:
             raise RuntimeError(f"hw query failed (rc={rc}): {out.strip()[:200]}")
+        parsed = parse_pegasus_hw(out)
+        if due:
+            self._last_procs = parsed["procs"]
+            self._last_procs_truncated = parsed["procs_truncated"]
+            self._last_jobs = parsed["jobs"]
+        else:
+            # This tick's command didn't run the process probe -- reuse the last one's
+            # results, but recompute each GPU's `procs`/`jobs` against the freshly parsed GPU
+            # list (util/mem still update every tick even though `procs`/`jobs` don't).
+            parsed["procs"] = self._last_procs
+            parsed["procs_truncated"] = self._last_procs_truncated
+            parsed["jobs"] = self._last_jobs
+            for g in parsed["gpus"]:
+                g["procs"] = [p for p in self._last_procs
+                             if p["gpus"] == "all" or g["index"] in p["gpus"]]
+                g["jobs"] = [j for j in self._last_jobs
+                            if j["gpus"] == "all" or g["index"] in j["gpus"]]
         # Use local time to match pipeline_state.py's `_now()` timestamps.
-        return {**parse_pegasus_hw(out), "error": None,
+        return {**parsed, "error": None,
                 "updated_at": datetime.datetime.now().isoformat()}
 
     def _tick(self) -> None:

@@ -1,9 +1,28 @@
 import unittest
 from pathlib import Path
 
+import torch
 from mmengine import Config
 
+# The config imports fluxvla_ext (-> fluxvla) at parse time; fluxvla's radio_model.py probes the
+# GPU compute capability at import, so CPU-only runs need the same shim as tools/smoke_dataloader.py.
+if not torch.cuda.is_available():
+    torch.cuda.get_device_capability = lambda *args, **kwargs: (8, 9)
+
 CFG = Path(__file__).resolve().parents[1] / "configs" / "gr00tn17_openarm_o6_pourwater.py"
+
+
+class LazyImportDetectionTest(unittest.TestCase):
+    def test_config_is_not_lazy_even_when_stdlib_looks_foreign(self):
+        # On Pegasus the venv's Python is uv-managed: its stdlib lives outside both the venv
+        # prefix and the system prefix, so mmengine's _is_builtin_module() calls json/os
+        # "non-builtin" and a top-level `import json` flips the file into lazy-import mode
+        # (ConfigParsingError: `_base_` inheritance chain type mismatch). Simulate that.
+        from unittest import mock
+        import mmengine.config.config as mm_config
+        with mock.patch.object(mm_config, "_is_builtin_module",
+                               lambda name: name.startswith("mmengine.config")):
+            self.assertFalse(Config._is_lazy_import(str(CFG)))
 
 
 class Gr00tN17ConfigTest(unittest.TestCase):
@@ -18,6 +37,11 @@ class Gr00tN17ConfigTest(unittest.TestCase):
         self.assertEqual(c.runner.lr_scheduler.warmup_ratio, 0.05)
         self.assertEqual(c.train_dataloader.per_device_batch_size * c.runner.grad_accumulation_steps, 32)
         self.assertTrue(c.model.freeze_vlm_backbone)
+        self.assertTrue(c.model.vlm_backbone.load_bf16)
+        self.assertTrue(c.runner.keep_params_fp32)   # fp32 head masters; frozen bf16 backbone is FSDP-ignored
+        self.assertEqual(c.model.type, "GrootN17VLABf16FrozenBackbone")
+        self.assertEqual(c.inference_model.type, "GrootN17VLABf16FrozenBackbone")
+        self.assertEqual(c.runner.max_steps, 150000)
         self.assertEqual(c.model.state_dropout_prob, 0.2)
         self.assertEqual(c.train_dataloader.dataset.datasets[0].train_episode_fraction, 0.9)
 

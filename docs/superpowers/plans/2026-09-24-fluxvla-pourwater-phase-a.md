@@ -17,12 +17,12 @@
 - Scope is Phase A only (FluxVLA GR00T N1.7). DiT4DiT (Phase B) gets its own plan after Gate A passes. Cosmos3-Edge (Phase C) is out of scope.
 - Parity recipe, copied from the baseline checkpoint's own `finetune_params.txt` (`artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_sim0519_lr5e5_0921/`): dataset `OpenArm_O6_PourWater_Sim_Dataset_0519`, global batch 32, LR 5e-5, warmup ratio 0.05, weight decay 1e-5, state dropout 0.2, action horizon 40, arms RELATIVE / hands ABSOLUTE, LLM + vision frozen, projector + action head trained, color jitter brightness 0.3 / contrast 0.4 / saturation 0.5 / hue 0.08, embodiment projector slot 10 (`new_embodiment`). The step count matches the baseline checkpoint pinned in Task 7.
 - Normalization statistics for FluxVLA come from the baseline checkpoint's `processor/statistics.json["new_embodiment"]`, never recomputed.
-- Measurement rules: same three cameras (`head`, `wrist_L`, `wrist_R`), clean and randomized tiers reported separately, **100 episodes per model per tier** (user decision 2026-09-24; baseline and FluxVLA use the same n), success parsed from `*_combined_episodes.log` (never video filenames), 95% Wilson interval.
+- Measurement rules: same three cameras (`head`, `wrist_L`, `wrist_R`), **clean tier only** (user decision 2026-09-25: the rand tier is mostly out-of-distribution / beyond the arm workspace, so it measures reachability, not framework parity; its configs are kept for later model-generalization studies), **100 episodes per model per tier** (user decision 2026-09-24; baseline and FluxVLA use the same n), success parsed from `*_combined_episodes.log` (never video filenames), 95% Wilson interval.
 - **Gate A passes** when, on each tier, the FluxVLA and baseline 95% Wilson intervals overlap.
 - asus-4090 has one 24 GB GPU: one policy server plus one Isaac Sim at a time. Always serve in `bf16`.
 - Conda env `fluxvla` (Python 3.10) is used for FluxVLA only. The evalbot client runs in `env_isaaclab`. Never install into other envs.
 - Do not start any GPU job on asus-4090 while `agents/vla-trainbot/var/pipeline_state.json` in the main checkout shows a DM0.5 run in `DOWNLOADING` or `LOCAL_EVAL`.
-- Pegasus: use HTTPS git remotes only. Use conda `-p` prefixes under `/data`. Run every command via `ALL_PROXY=socks5h://127.0.0.1:1080 /home/asus/Gits/IsaacLab-GR00T/.venv-pegasus/bin/python agents/tools/common/pegasus.py ...`. Below this is written `$PEG`:
+- Pegasus: use HTTPS git remotes only. Pegasus has no conda binary: FluxVLA's env is the uv venv `/data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/.venv` (same convention as `engines/vla/Isaac-GR00T/.venv`), and everything lives in the Pegasus repo mirror `/data/VLA/tingying/IsaacLab-GR00T/` (FluxVLA + overlay under `engines/vla/`, training outputs under `artifacts/checkpoints/fluxvla/gr00t_n17/`). Run every command via `ALL_PROXY=socks5h://127.0.0.1:1080 /home/asus/Gits/IsaacLab-GR00T/.venv-pegasus/bin/python agents/tools/common/pegasus.py ...`. Below this is written `$PEG`:
   `PEG="env ALL_PROXY=socks5h://127.0.0.1:1080 /home/asus/Gits/IsaacLab-GR00T/.venv-pegasus/bin/python agents/tools/common/pegasus.py"`
 - **Where tasks run:** Tasks 1–6 (code) run in the worktree `.claude/worktrees/fluxvla-integration`. Tasks 7–11 (GPU and data) run in the main checkout `/home/asus/Gits/IsaacLab-GR00T`, because the worktree has no `engines/sim/IsaacLab` checkout, datasets, or checkpoints. Task 7 needs no new code and runs on the current branch as soon as the GPU is free. Tasks 8–11 need Tasks 1–6, which the user commits and then checks out in the main checkout.
 - Pre-existing, out of scope: 4 tests in `agents/evalbot/tests/test_dm05_client_adapter.py` already fail (the fixture uses `video.camera`; the adapter expects `video.camera_head`). Test commands below run only the files this plan touches.
@@ -1420,7 +1420,7 @@ If `*_combined_episodes.log` files with 100 episodes exist for both tiers of thi
 
 - [ ] **Step 2: Write the backend JSONs and eval config**
 
-Copy `gr00t_n17_openarm_o6_pourwater_3cam_clean.json` → `gr00t_n17_openarm_o6_pourwater_3cam_sim0519_clean.json` and change only `"model_path": "artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_sim0519_lr5e5_0921"`. Do the same for `_rand` from `..._3cam_rand.json`. The top-level directory is the final 150k model. Its `finetune_params.txt` shows `--max-steps 150000`, so `BASELINE_STEPS=150000`.
+Build `gr00t_n17_openarm_o6_pourwater_3cam_sim0519_{clean,rand}.json` from `gr00t_n17_pourwater_openarm_o6.json` (server_repo/client_pythonpath = `engines/vla/Isaac-GR00T`, the repo that trained this checkpoint), setting `model_path` to `artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_sim0519_lr5e5_0921` and `task` to `Isaac-Pour-Water-OpenArm-DexHand-v0` / `Isaac-Pour-Water-Rand-OpenArm-DexHand-v0`. **Do NOT copy `..._3cam_{clean,rand}.json`**: those point at the deprecated `engines/vla/Isaac-GR00T_n1d7`, whose N1.7 processor (embodiment→projector map, action processing) differs; serving this checkpoint there dropped clean SR from ~67% to ~18% with the motions still looking right (found 2026-09-25). The top-level directory is the final 150k model. Its `finetune_params.txt` shows `--max-steps 150000`, so `BASELINE_STEPS=150000`.
 
 `baseline_n17_sim0519_eval_config.yaml`: `defaults`/`env` verbatim from `pourwater_eval_config.yaml`, plus:
 
@@ -1472,11 +1472,11 @@ Runs in the main checkout (branch with Tasks 1–6 checked out). Uses `$PEG` fro
 
 **Interfaces:**
 - Produces, on Pegasus:
-  - Repo: `/data/VLA/tingying/FluxVLA` @ `3fe5d10`.
-  - Env: `/data/VLA/tingying/conda_envs/fluxvla`.
-  - Overlay copy: `/data/VLA/tingying/fluxvla_openarm/`.
+  - Repo: `/data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA` @ `3fe5d10`.
+  - Env: `/data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/.venv`.
+  - Overlay copy: `/data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm/`.
   - Data view: `/data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21`.
-  - Init weights: `/data/VLA/tingying/FluxVLA/checkpoints/GR00T-N1.7-3B`.
+  - Init weights: `/data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/checkpoints/GR00T-N1.7-3B`.
 - Produces: the confirmed work-dir layout `<work_dir>/dataset_statistics.json` + `<work_dir>/checkpoints/step-*.safetensors`.
 
 - [ ] **Step 0: Prepare the main checkout**
@@ -1520,18 +1520,18 @@ python -c "import fluxvla, torch; print('fluxvla', fluxvla.__file__, 'cuda', tor
 - [ ] **Step 2: Upload the overlay and run setup**
 
 ```bash
-$PEG put engines/vla/fluxvla_openarm /data/VLA/tingying/fluxvla_openarm
+$PEG put engines/vla/fluxvla_openarm /data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm
 $PEG run --script engines/vla/fluxvla_openarm/tools/pegasus_setup.sh
 ```
 
-Expected: the last line is `fluxvla /data/VLA/tingying/FluxVLA/fluxvla/__init__.py cuda True 2.x`. If `command -v conda` is empty on Pegasus, locate conda with `$PEG run "ls -d /data/*/miniconda3 /data/*/miniforge3 /opt/conda 2>/dev/null"`, set `CONDA_SH` explicitly in the script, and re-run.
+Expected: the last line is `fluxvla /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/fluxvla/__init__.py cuda True 2.x`. If `command -v conda` is empty on Pegasus, locate conda with `$PEG run "ls -d /data/*/miniconda3 /data/*/miniforge3 /opt/conda 2>/dev/null"`, set `CONDA_SH` explicitly in the script, and re-run.
 
 - [ ] **Step 3: Pick a GPU and run a 50-step training smoke**
 
 ```bash
 $PEG run "nvidia-smi --query-gpu=index,utilization.gpu,memory.used --format=csv"
-$PEG run "source \$(dirname \$(dirname \$(command -v conda)))/etc/profile.d/conda.sh && conda activate /data/VLA/tingying/conda_envs/fluxvla && cd /data/VLA/tingying/FluxVLA && CUDA_VISIBLE_DEVICES=<IDLE_GPU> FLUXVLA_OPENARM_MAX_STEPS=50 FLUXVLA_OPENARM_DATASET=/data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21 torchrun --standalone --nproc-per-node 1 scripts/train.py --config /data/VLA/tingying/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py --work-dir /data/VLA/tingying/fluxvla_runs/smoke_n17 --cfg-options runner.save_iter_interval=50 2>&1 | tail -40"
-$PEG run "ls -la /data/VLA/tingying/fluxvla_runs/smoke_n17 /data/VLA/tingying/fluxvla_runs/smoke_n17/checkpoints"
+$PEG run "source /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/.venv/bin/activate && cd /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA && CUDA_VISIBLE_DEVICES=<IDLE_GPU> FLUXVLA_OPENARM_MAX_STEPS=50 FLUXVLA_OPENARM_DATASET=/data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21 torchrun --standalone --nproc-per-node 1 scripts/train.py --config /data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py --work-dir /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/smoke_n17 --cfg-options runner.save_iter_interval=50 2>&1 | tail -40"
+$PEG run "ls -la /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/smoke_n17 /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/smoke_n17/checkpoints"
 ```
 
 `<IDLE_GPU>` is the index showing ~0% util and <5 GB used. Never take the GPU a running DM0.5/vla-trainbot job holds (`agents/tools/common/h100.py`'s `who_is_training` lists them).
@@ -1552,13 +1552,13 @@ git add engines/vla/fluxvla_openarm/tools/pegasus_setup.sh var/reports/fluxvla_p
 
 **Interfaces:**
 - Consumes: `BASELINE_STEPS` (Task 7) and the Pegasus env (Task 8).
-- Produces: `/data/VLA/tingying/fluxvla_runs/n17_pourwater_parity_<YYYYMMDD>/`, with a final checkpoint at step `BASELINE_STEPS`.
+- Produces: `/data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/n17_pourwater_parity_<YYYYMMDD>/`, with a final checkpoint at step `BASELINE_STEPS`.
 
 - [ ] **Step 1: Launch detached**
 
 ```bash
 RUN=n17_pourwater_parity_$(date +%Y%m%d)
-$PEG run "source \$(dirname \$(dirname \$(command -v conda)))/etc/profile.d/conda.sh && conda activate /data/VLA/tingying/conda_envs/fluxvla && cd /data/VLA/tingying/FluxVLA && mkdir -p /data/VLA/tingying/fluxvla_runs/$RUN && CUDA_VISIBLE_DEVICES=<IDLE_GPU> FLUXVLA_OPENARM_MAX_STEPS=<BASELINE_STEPS> FLUXVLA_OPENARM_DATASET=/data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21 nohup torchrun --standalone --nproc-per-node 1 scripts/train.py --config /data/VLA/tingying/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py --work-dir /data/VLA/tingying/fluxvla_runs/$RUN > /data/VLA/tingying/fluxvla_runs/$RUN/train.log 2>&1 & echo PID \$!"
+$PEG run "source /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/.venv/bin/activate && cd /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA && mkdir -p /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN && CUDA_VISIBLE_DEVICES=<IDLE_GPU> FLUXVLA_OPENARM_MAX_STEPS=<BASELINE_STEPS> FLUXVLA_OPENARM_DATASET=/data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21 nohup torchrun --standalone --nproc-per-node 1 scripts/train.py --config /data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py --work-dir /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN > /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN/train.log 2>&1 & echo PID \$!"
 ```
 
 Expected: `PID <n>`.
@@ -1566,7 +1566,7 @@ Expected: `PID <n>`.
 - [ ] **Step 2: Verify it really started** (60–120 s later)
 
 ```bash
-$PEG run "ps -p <PID> -o pid,etime,cmd; tail -5 /data/VLA/tingying/fluxvla_runs/$RUN/train.log; nvidia-smi --query-gpu=index,utilization.gpu,memory.used --format=csv"
+$PEG run "ps -p <PID> -o pid,etime,cmd; tail -5 /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN/train.log; nvidia-smi --query-gpu=index,utilization.gpu,memory.used --format=csv"
 ```
 
 Expected: the process is alive, the log shows step/loss lines, and the chosen GPU shows high util. An absent process with no loss lines is a failed launch, not a finished one: read the log tail.
@@ -1592,8 +1592,8 @@ Runs in the main checkout on asus-4090, subject to the GPU constraint.
 - [ ] **Step 1: Package on Pegasus (inference files only) and download**
 
 ```bash
-$PEG run "cd /data/VLA/tingying/fluxvla_runs/$RUN && mkdir -p pkg/checkpoints && cp -L checkpoints/latest-checkpoint.safetensors pkg/checkpoints/ && cp dataset_statistics.json pkg/ && cp *.py *.yaml *.json pkg/ 2>/dev/null; tar -C pkg -cf /data/VLA/tingying/fluxvla_runs/$RUN.tar . && sha256sum /data/VLA/tingying/fluxvla_runs/$RUN.tar"
-$PEG get /data/VLA/tingying/fluxvla_runs/$RUN.tar artifacts/checkpoints/fluxvla/gr00t_n17/$RUN.tar
+$PEG run "cd /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN && mkdir -p pkg/checkpoints && cp -L checkpoints/latest-checkpoint.safetensors pkg/checkpoints/ && cp dataset_statistics.json pkg/ && cp *.py *.yaml *.json pkg/ 2>/dev/null; tar -C pkg -cf /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN.tar . && sha256sum /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN.tar"
+$PEG get /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/$RUN.tar artifacts/checkpoints/fluxvla/gr00t_n17/$RUN.tar
 sha256sum artifacts/checkpoints/fluxvla/gr00t_n17/$RUN.tar
 mkdir -p artifacts/checkpoints/fluxvla/gr00t_n17/$RUN && tar -C artifacts/checkpoints/fluxvla/gr00t_n17/$RUN -xf artifacts/checkpoints/fluxvla/gr00t_n17/$RUN.tar
 ```
@@ -1667,11 +1667,10 @@ sleep 120; ps -p "$(cat /tmp/claude-1000/fluxvla_phase_a.pid)" && tail -5 agents
 cd agents/evalbot/harness && ~/miniforge3/envs/env_isaaclab/bin/python analysis/wilson_table.py --n-expected 100 \
   "Isaac-GR00T N1.7:clean:../var/eval/logs/n17_sim0519_clean_combined_episodes.log" \
   "FluxVLA GR00T N1.7:clean:../var/eval/logs/fluxvla_n17_pourwater_clean_combined_episodes.log" \
-  "Isaac-GR00T N1.7:rand:../var/eval/logs/n17_sim0519_rand_combined_episodes.log" \
-  "FluxVLA GR00T N1.7:rand:../var/eval/logs/fluxvla_n17_pourwater_rand_combined_episodes.log"; cd -
+; cd -
 ```
 
-Expected: a 4-row Markdown table, then `Gate A (clean): PASS|FAIL` and `Gate A (rand): PASS|FAIL`.
+Expected: a 2-row Markdown table, then `Gate A (clean): PASS|FAIL` (clean tier only, user decision 2026-09-25).
 
 - [ ] **Step 3: Write the report**
 

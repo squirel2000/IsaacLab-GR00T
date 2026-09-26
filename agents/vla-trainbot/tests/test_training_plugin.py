@@ -52,6 +52,18 @@ class TrainingPluginProtocolTests(unittest.TestCase):
             Incomplete()
 
 
+class HookDefaultsTests(unittest.TestCase):
+    """Optional hooks added for non-GR00T checkpoint layouts (Task 12). Their defaults
+    must reproduce the pre-hook gr00t_n17/dm05 behavior exactly."""
+
+    def test_supports_remote_eval_defaults_true(self):
+        self.assertTrue(FakePlugin().supports_remote_eval)
+
+    def test_local_eval_checkpoint_defaults_to_the_extracted_dir_itself(self):
+        d = Path("/x/artifacts/checkpoints/fake/run1")
+        self.assertEqual(FakePlugin().local_eval_checkpoint(d), d)
+
+
 class LoadPluginTests(unittest.TestCase):
     def test_load_plugin_unknown_name_raises(self):
         with self.assertRaises(SystemExit):

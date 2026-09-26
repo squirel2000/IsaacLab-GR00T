@@ -198,8 +198,8 @@ exhaust the 24 GB 4090 — always `bf16`).
 
 1. **Smoke**: 5 episodes per model, to prove server ↔ adapter ↔ IsaacLab wiring.
 2. **Formal**: the same measurement rules as the DM0.5 comparison — same camera set,
-   same scene variant (clean and randomized reported separately), **100 episodes per
-   model per tier** (user decision 2026-09-24), success read from episode logs (never from video filenames), 95% Wilson
+   the **clean** scene variant only (user decision 2026-09-25: the randomized tier is largely
+   out-of-distribution and partly beyond the arm workspace), **100 episodes per model** (user decision 2026-09-24), success read from episode logs (never from video filenames), 95% Wilson
    interval on each success rate.
 3. **Comparison table** (one report under `var/reports/`): Isaac-GR00T N1.7 baseline ·
    FluxVLA GR00T N1.7 · FluxVLA DiT4DiT · FluxVLA Cosmos3-Edge — success rate + CI,

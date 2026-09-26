@@ -3,7 +3,7 @@ defaults:
   target: 100                 # episodes per (checkpoint x tier) combination
   max_attempts: 12
   jobs: 1                     # sequential on the 4090 -- one IsaacSim + one policy server at a time
-  headless: true
+  headless: false           # user rule 2026-09-25: every asus-4090 eval shows the IsaacSim window
   save_video: true
   filter: true
   # multitask MUST be false here. gr00t_infer_agent.py's --multitask branch reads
@@ -26,13 +26,16 @@ env:
   isaaclab_repo: engines/sim/IsaacLab
   isaaclab_conda_env: env_isaaclab
   conda_sh:
+  display:                  # used when headless is false (same values as eval_config.yaml)
+    DISPLAY: ":0"
+    XAUTHORITY: /run/user/1000/gdm/Xauthority
+    XDG_RUNTIME_DIR: /run/user/1000
+    XDG_SESSION_TYPE: x11
 
 runs:
   - tag: fluxvla_n17_pourwater_clean
     config: fluxvla_gr00t_n17_openarm_o6_pourwater_clean.json
     policy: fluxvla
     save_id: fluxvla_n17_pourwater_clean
-  - tag: fluxvla_n17_pourwater_rand
-    config: fluxvla_gr00t_n17_openarm_o6_pourwater_rand.json
-    policy: fluxvla
-    save_id: fluxvla_n17_pourwater_rand
+  # rand tier removed from Gate A (user decision 2026-09-25): mostly out-of-distribution / beyond the
+  # arm workspace, so it measures reachability rather than framework parity. Its backend JSON is kept.

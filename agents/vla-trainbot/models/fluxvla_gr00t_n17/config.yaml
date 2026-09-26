@@ -1,0 +1,19 @@
+# agents/vla-trainbot/models/fluxvla_gr00t_n17/config.yaml
+# Reference copy of this model's config shape (the real values live in the gitignored
+# harness/config/config.yaml under `models.fluxvla_gr00t_n17`; see config.example.yaml for
+# the commented template). Launch: python agents/vla-trainbot/trainbot.py run --model fluxvla_gr00t_n17 --reset
+train_cwd: /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA
+env_activate: 'source /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/.venv/bin/activate'
+import_check: 'python -c "import fluxvla"'
+fluxvla_config: /data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm/configs/gr00tn17_openarm_o6_pourwater.py
+view_tool: /data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm/tools/make_lerobot_v21_view.py
+h100_datasets_dir: /data/VLA/datasets
+dataset_key: OpenArm_O6_PourWater_Sim_Dataset_0519          # the v2.0 SOURCE (reuse-check)
+dataset_path: /data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21   # v2.1 view FluxVLA reads
+output_dir: /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/gr00t_n17/<run_name>
+max_steps: 150000
+nproc_per_node: 1
+tmpdir: /data/tmp
+hf_home: /data/.cache/huggingface
+force_gpu: 0              # Pegasus GPU1 is held by another user's job; overrides training.force_gpu
+auto_resume: true         # a relaunch into the same output_dir continues from latest-checkpoint.pt

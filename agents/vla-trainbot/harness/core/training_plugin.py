@@ -4,6 +4,7 @@ it holds no per-model knowledge (checkpoint shape, launch command, log format).
 
     models/gr00t_n17/plugin.py   -> class Plugin(TrainingPlugin): ...
     models/dm05/plugin.py        -> class Plugin(TrainingPlugin): ...
+    models/fluxvla_gr00t_n17/plugin.py -> class Plugin(TrainingPlugin): ...
 
 `core.pipeline_config.resolve_model` picks the active model name; `load_plugin` imports
 and instantiates that model's `Plugin` class.
@@ -25,6 +26,10 @@ class TrainingPlugin(ABC):
 
     name: str
     checkpoint_output_dir: str    # workspace-relative; e.g. "artifacts/checkpoints/dm05/"
+    # False = this model has no closed-loop eval path on the H100, so the remote EVAL stage
+    # is skipped (recorded as eval_skipped) regardless of the global eval.enabled. Default
+    # True keeps eval.enabled as the only switch (gr00t_n17/dm05 behavior).
+    supports_remote_eval: bool = True
 
     @abstractmethod
     def prepare_dataset(self, dataset_key: str, cfg: dict, s=None) -> Path:
@@ -79,6 +84,15 @@ class TrainingPlugin(ABC):
         model path (found 2026-09-25, Task 11's first dm05 LOCAL_EVAL: the checkpoint
         loaded fine, but PEFT's base-model load then tried to resolve
         '/data/VLA/.../opendm/checkpoints/DM05' as a HuggingFace repo id and crashed)."""
+
+    def local_eval_checkpoint(self, checkpoint_local: Path) -> Path:
+        """Map the extracted local run directory (DOWNLOADING's `checkpoint_local`) to what
+        LOCAL_EVAL passes as the eval run's `checkpoint:`. Default: the directory itself
+        (gr00t/dm05 -- evalbot's resolve_checkpoint descends into checkpoint-*/ on its own).
+        Override when the model's server needs a specific file inside it, e.g. FluxVLA's
+        `<run>/checkpoints/latest-checkpoint.safetensors`. The eval tag/log names stay keyed
+        on the directory's name either way."""
+        return checkpoint_local
 
     @abstractmethod
     def resolve_best_checkpoint(self, run_dir: Path) -> Path:

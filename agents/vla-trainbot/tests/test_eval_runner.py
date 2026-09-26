@@ -1,5 +1,6 @@
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -94,6 +95,45 @@ class TestSkipWhenDisabled(unittest.TestCase):
         # eval.enabled false -> must return immediately (no network) and record the skip.
         eval_runner.run({"eval": {"enabled": False}}, FakeState(), FakePlugin())
         self.assertTrue(rec.get("eval_skipped"))
+
+    def test_plugin_without_remote_eval_support_skips_even_when_enabled(self):
+        # fluxvla_gr00t_n17 has no Isaac Sim path on Pegasus: its plugin opts out with
+        # supports_remote_eval = False, which must win over a global eval.enabled: true
+        # (and must not touch the network -- connect_with_retry would raise here).
+        rec = {}
+
+        class FakeState:
+            model = "fluxvla_gr00t_n17"
+            def get(self, *a, **k):
+                return None
+            def record_outputs(self, **kw):
+                rec.update(kw)
+
+        class NoRemoteEvalPlugin(FakePlugin):
+            supports_remote_eval = False
+
+        with unittest.mock.patch.object(eval_runner, "connect_with_retry",
+                                        side_effect=AssertionError("must not connect")):
+            eval_runner.run({"eval": {"enabled": True}}, FakeState(), NoRemoteEvalPlugin())
+        self.assertTrue(rec.get("eval_skipped"))
+
+    def test_duck_typed_plugin_without_the_attribute_keeps_todays_behavior(self):
+        # FakePlugin has no supports_remote_eval attribute: eval.enabled alone decides,
+        # so with enabled: true the stage proceeds to connect (today's behavior).
+        class FakeState:
+            model = "gr00t_n17"
+            def get(self, *a, **k):
+                return None
+            def record_outputs(self, **kw):
+                raise AssertionError("must not record a skip")
+
+        config = {"eval": {"enabled": True},
+                  "models": {"gr00t_n17": {"train_cwd": "/r/engines/vla/Isaac-GR00T",
+                                           "output_dir": "/o/run1"}}}
+        with unittest.mock.patch.object(eval_runner, "connect_with_retry",
+                                        side_effect=RuntimeError("connect reached")):
+            with self.assertRaisesRegex(RuntimeError, "connect reached"):
+                eval_runner.run(config, FakeState(), FakePlugin())
 
 
 if __name__ == "__main__":

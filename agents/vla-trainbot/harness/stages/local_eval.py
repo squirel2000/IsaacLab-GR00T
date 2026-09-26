@@ -59,8 +59,12 @@ def run(config: dict, state, plugin) -> None:
     if not checkpoint_local:
         raise SystemExit("no checkpoint_local in state; DOWNLOADING must run first")
     run_name = Path(checkpoint_local).name
+    # Plugin hook (TrainingPlugin.local_eval_checkpoint); duck-typed plugins without it get
+    # checkpoint_local unchanged, exactly as before the hook existed.
+    to_eval = getattr(plugin, "local_eval_checkpoint", None)
+    eval_checkpoint = str(to_eval(Path(checkpoint_local))) if to_eval else checkpoint_local
 
-    cfg_text = build_local_eval_config(config, checkpoint_local, run_name, plugin)
+    cfg_text = build_local_eval_config(config, eval_checkpoint, run_name, plugin)
     cfg_path = Path(tempfile.mkstemp(suffix=".yaml", prefix="local_eval_")[1])
     cfg_path.write_text(cfg_text, encoding="utf-8")
     log.info("Running local eval for %s (config: %s)", run_name, cfg_path)

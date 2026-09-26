@@ -73,5 +73,50 @@ class PickTests(unittest.TestCase):
         self.assertEqual(gm.pick_idle_gpu(gpus, 10, 5.0, priority=[1, 0]), 0)
 
 
+class ForcedGpuTests(unittest.TestCase):
+    """models.<name>.force_gpu overrides training.force_gpu for that model only; absent
+    (or null) falls back to the global value -- today's behavior for gr00t_n17/dm05."""
+
+    class _State:
+        def __init__(self, model):
+            self.model = model
+
+    def _cfg(self, global_force, model_block):
+        return {"training": {"force_gpu": global_force},
+                "active_model": "gr00t_n17",
+                "models": {"gr00t_n17": {}, "fluxvla_gr00t_n17": model_block}}
+
+    def test_model_level_value_wins(self):
+        self.assertEqual(gm.forced_gpu(self._cfg(1, {"force_gpu": 0}),
+                                       self._State("fluxvla_gr00t_n17")), 0)
+
+    def test_model_without_key_uses_global(self):
+        self.assertEqual(gm.forced_gpu(self._cfg(1, {}), self._State("gr00t_n17")), 1)
+        self.assertIsNone(gm.forced_gpu(self._cfg(None, {}), self._State("gr00t_n17")))
+
+    def test_model_level_null_uses_global(self):
+        self.assertEqual(gm.forced_gpu(self._cfg(1, {"force_gpu": None}),
+                                       self._State("fluxvla_gr00t_n17")), 1)
+
+    def test_state_without_model_or_models_block_uses_global(self):
+        self.assertEqual(gm.forced_gpu({"training": {"force_gpu": 0}}, object()), 0)
+
+    def test_run_uses_the_model_level_pin(self):
+        rec = {}
+
+        class State(self._State):
+            def record_output(self, k, v):
+                rec[k] = v
+
+        cfg = self._cfg(1, {"force_gpu": 0})
+        cfg["training"].update(gpu_idle_threshold_util=10, gpu_idle_threshold_mem_gb=5.0)
+        from unittest import mock
+        with mock.patch.object(gm, "connect_with_retry", return_value=object()), \
+             mock.patch.object(gm, "query_gpus", return_value=[{"index": 0, "util": 0, "mem_gb": 0.0}]), \
+             mock.patch.object(gm, "wait_for_idle_gpu", side_effect=AssertionError("must not wait")):
+            self.assertEqual(gm.run(cfg, State("fluxvla_gr00t_n17")), 0)
+        self.assertEqual(rec["gpu_id"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
