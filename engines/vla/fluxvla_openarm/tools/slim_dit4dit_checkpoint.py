@@ -142,9 +142,15 @@ class _LazySafetensors(Mapping):
     def __init__(self, handle):
         self._h = handle
         self._keys = list(handle.keys())
+        self._key_set = frozenset(self._keys)
 
     def __getitem__(self, key):
         return self._h.get_tensor(key)
+
+    def __contains__(self, key) -> bool:
+        # Mapping.__contains__ would call get_tensor, which raises SafetensorError (not KeyError)
+        # for an absent key; answer from the header instead (and never read a tensor).
+        return key in self._key_set
 
     def __iter__(self):
         return iter(self._keys)
@@ -191,6 +197,13 @@ def main(argv: Optional[list[str]] = None) -> int:
                 if not te_keys:
                     ap.exit(2, 'error: SRC prompt cache does not match --prompt and SRC has no '
                                'vlm_backbone.text_encoder.* weights to re-encode it.\n')
+                if cache_is_valid(sd):
+                    print('[slim] WARNING: SRC holds a valid prompt cache for DIFFERENT token ids; '
+                          're-encoding --prompt with the SRC text encoder. This re-encoded '
+                          f'embedding (device {args.device}) is not bit-identical to a '
+                          'training-time GPU embedding; the cache filled during training is '
+                          'preferred -- serve with the training prompt if possible.',
+                          file=sys.stderr)
                 cfg_dir = args.text_encoder_config or str(Path(args.tokenizer).parent / 'text_encoder')
                 print(f'[slim] encoding prompt with SRC text encoder ({len(te_keys)} tensors, '
                       f'config {cfg_dir}, device {args.device}) ...')

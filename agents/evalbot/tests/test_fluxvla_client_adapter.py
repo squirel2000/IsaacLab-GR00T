@@ -104,6 +104,30 @@ class AdapterTest(unittest.TestCase):
         np.testing.assert_array_equal(out["action.left_hand"][0], np.arange(14, 20))
         np.testing.assert_array_equal(out["action.right_hand"][0], np.arange(20, 26))
 
+    def test_execute_steps_truncates_the_chunk(self):
+        # Receding horizon: execute only the first k rows of each predicted chunk, then the
+        # rollout re-queries (it steps through however many rows the adapter returns).
+        chunk = np.arange(16 * 26, dtype=np.float32).reshape(16, 26)
+        out = FluxVLAClientAdapter("h", 1, execute_steps=8,
+                                   _transport=FakeTransport(chunk=chunk)).get_action(make_obs())
+        self.assertEqual(out["action.left_arm"].shape, (8, 7))
+        np.testing.assert_array_equal(out["action.right_hand"], chunk[:8, 20:26])
+
+    def test_execute_steps_default_keeps_the_whole_chunk(self):
+        chunk = np.zeros((16, 26), np.float32)
+        out = FluxVLAClientAdapter("h", 1, _transport=FakeTransport(chunk=chunk)).get_action(make_obs())
+        self.assertEqual(out["action.left_arm"].shape, (16, 7))
+
+    def test_execute_steps_larger_than_chunk_keeps_the_whole_chunk(self):
+        chunk = np.zeros((16, 26), np.float32)
+        out = FluxVLAClientAdapter("h", 1, execute_steps=40,
+                                   _transport=FakeTransport(chunk=chunk)).get_action(make_obs())
+        self.assertEqual(out["action.left_arm"].shape, (16, 7))
+
+    def test_execute_steps_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            FluxVLAClientAdapter("h", 1, execute_steps=0, _transport=FakeTransport())
+
     def test_action_width_mismatch_raises(self):
         a = FluxVLAClientAdapter("h", 1, _transport=FakeTransport(chunk=np.zeros((40, 32), np.float32)))
         with self.assertRaises(ValueError):
@@ -162,6 +186,30 @@ class AdapterTest(unittest.TestCase):
                                                             np.arange(200, 206), np.arange(300, 306)]))
         self.assertEqual(out["action.left_arm"].shape, (40, 7))
         self.assertEqual(out["action.right_hand"].shape, (40, 6))
+
+
+class FactoryWiringTest(unittest.TestCase):
+    """policy_client_factory passes the backend JSON's execute_steps to the adapter."""
+
+    def _build(self, cfg):
+        import json
+        import tempfile
+        import types
+        from unittest import mock
+        from utils import policy_client_factory
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "backend.json"
+            p.write_text(json.dumps(dict({"policy": "fluxvla"}, **cfg)))
+            with mock.patch("utils.fluxvla_client_adapter.FluxVLAClientAdapter") as cls:
+                policy_client_factory.build_policy_client(types.SimpleNamespace(
+                    policy="fluxvla", policy_config=str(p), host=None, port=None))
+            return cls.call_args.kwargs
+
+    def test_execute_steps_is_forwarded(self):
+        self.assertEqual(self._build({"execute_steps": 8})["execute_steps"], 8)
+
+    def test_execute_steps_defaults_to_none(self):
+        self.assertIsNone(self._build({})["execute_steps"])
 
 
 class ZmqTransportTest(unittest.TestCase):

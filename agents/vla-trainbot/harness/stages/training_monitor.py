@@ -191,7 +191,8 @@ def _launch(s, cfg: dict, state) -> dict:
     info = {"runid": runid, "state_abs": state_abs, "state_rel": state_rel,
             "zip_name": cfg["zip_name"], "started": datetime.datetime.now().isoformat()}
     state.record_outputs(runid=runid, state_abs=state_abs,        # persist BEFORE launching
-                         state_rel=state_rel, zip_name=cfg["zip_name"])
+                         state_rel=state_rel, zip_name=cfg["zip_name"],
+                         runid_history=_next_runid_history(state, runid))
 
     log.info("Launching run %s (detached) ...", runid)
     pg.put_file(s, rf._tmp_write(rf.wrapper_script(cfg, state_abs), "wrapper.sh"),
@@ -232,16 +233,30 @@ def start_or_reattach(s, cfg: dict, state) -> dict:
     return _launch(s, cfg, state)
 
 
-def _prior_segment_logs(s, cfg: dict, info: dict) -> list[str]:
+def _next_runid_history(state, runid: str) -> list[str]:
+    """This pipeline run's launch history plus ``runid`` (``--reset`` wipes state -> empty)."""
+    return list(state.get("runid_history") or []) + [runid]
+
+
+def _prior_segment_logs(s, cfg: dict, info: dict, state=None) -> list[str]:
     """run.log paths of EARLIER relaunches for this output_dir (excludes the live run), ordered.
 
     Each ``--resume`` relaunch made a fresh ``<run_name>_<ts>`` state dir whose run.log holds
     only the post-resume steps; reading these first (chronologically) rebuilds the full
     pre-resume curve so the dashboard/report show step 0 → now, not just since the last resume.
+
+    Only launches recorded in THIS pipeline run's ``runid_history`` count: a ``--reset`` fresh
+    start must not backfill an earlier, aborted run of the same run_name as a resume segment.
+    States written before the history existed fall back to the state-dir glob.
     """
-    run_name, root = cfg["run_name"], cfg["state_root"]
-    out, _ = pg.sh(s, f"ls -d {shlex.quote(root)}/{shlex.quote(run_name)}_* 2>/dev/null | sort")
+    root = cfg["state_root"]
     cur = str(info["state_abs"]).rstrip("/")
+    history = state.get("runid_history") if state is not None else None
+    if history is not None:
+        return [pg.relpath(f"{root}/{rid}") + "/run.log" for rid in history
+                if f"{root}/{rid}".rstrip("/") != cur]
+    run_name = cfg["run_name"]
+    out, _ = pg.sh(s, f"ls -d {shlex.quote(root)}/{shlex.quote(run_name)}_* 2>/dev/null | sort")
     dirs = [d.strip().rstrip("/") for d in out.splitlines() if d.strip()]
     return [pg.relpath(d) + "/run.log" for d in dirs if d != cur]
 
@@ -276,7 +291,7 @@ def monitor(s, cfg: dict, info: dict, state, plugin) -> bool:
                     latest[k] = r[k]
 
     # Backfill the full curve from earlier relaunch segments (each read once, fully).
-    prior = _prior_segment_logs(s, cfg, info)
+    prior = _prior_segment_logs(s, cfg, info, state)
     for i, rel in enumerate(prior):
         full = rf.fetch(s, rel, 0).decode("utf-8", "replace")
         recs, last_step, last_total = extract_metrics(plugin, full, last_step, last_total, train_total)

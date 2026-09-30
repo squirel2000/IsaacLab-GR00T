@@ -118,11 +118,21 @@ if(window.__rebuildCharts) window.__rebuildCharts();};})();
     <button class="mini" id="scale-log" onclick="setLossScale('logarithmic')">log</button>
   </span>
 </h2>
-<div class="panel"><div class="small">loss (train + eval) · train color changes at each resume</div><canvas id="lossChart"></canvas>
+<div class="panel"><div class="small">loss (train + eval) · train color changes at each resume<span id="lossTotalNote" style="display:none"> · FluxVLA: total train loss (= action + future video, split below)</span></div><canvas id="lossChart"></canvas>
   <div class="muted" id="nopts" style="display:none">No metrics yet.</div></div>
 <div class="grid2" style="margin-top:12px">
   <div class="panel"><div class="small">learning rate</div><canvas id="lrChart"></canvas></div>
-  <div class="panel"><div class="small">gradient norm</div><canvas id="gradChart"></canvas></div>
+  <div class="panel" id="gradPanel"><div class="small">gradient norm</div><canvas id="gradChart"></canvas></div>
+</div>
+
+<div id="fluxvlaLossPanel" style="display:none;margin-top:12px">
+  <div class="grid2">
+    <div class="panel"><div class="small">FluxVLA action loss (log)</div><canvas id="fluxvlaActionChart"></canvas></div>
+    <div class="panel"><div class="small">FluxVLA future video loss (log)</div><canvas id="fluxvlaVideoChart"></canvas></div>
+  </div>
+  <div class="muted" style="font-size:11px;margin-top:4px">The two components of the train loss above
+    (DiT4DiT: train loss = action loss + future video loss) · sampled from FluxVLA's per-step
+    metrics jsonl on Pegasus (not the local metrics.jsonl) · refreshed every ~60s</div>
 </div>
 
 <h2>Run</h2>
@@ -221,6 +231,9 @@ function renderPhase(st){
 
 let lossScale = localStorage.getItem('gr00t-dash-lossscale') || 'linear';
 const LOG_SCALE_CHARTS = ['lossChart', 'gradChart'];   // both can span orders of magnitude, wandb-style
+// FluxVLA loss components: always log -- action (~0.01) and future video (~0.06) loss are
+// small, slowly-decaying values whose trend a linear axis flattens.
+const ALWAYS_LOG_CHARTS = ['fluxvlaActionChart', 'fluxvlaVideoChart'];
 
 function setLossScale(scale){
   lossScale = scale;
@@ -242,7 +255,8 @@ function setLossScale(scale){
 function lineChart(id, datasets){
   if(!window.Chart) return;
   if(charts[id]){ charts[id].data.datasets = datasets; charts[id].update('none'); return; }
-  const useLog = LOG_SCALE_CHARTS.includes(id) && lossScale === 'logarithmic';
+  const useLog = ALWAYS_LOG_CHARTS.includes(id) ||
+                 (LOG_SCALE_CHARTS.includes(id) && lossScale === 'logarithmic');
   // Chart.js's default grid color (rgba(0,0,0,.1)) is nearly invisible against our dark
   // theme's background -- pull the real border/text/muted colors from the CSS custom
   // properties (canvas can't read var() itself) so gridlines/ticks/legend show in both themes.
@@ -286,8 +300,25 @@ function renderPlots(series){
   ]);
   lineChart('lrChart', [{label:'lr', data:pts(series.lr), borderColor:'#3fb950',
      borderWidth:2, pointRadius:0, tension:.25}]);
-  lineChart('gradChart', [{label:'grad_norm', data:pts(series.grad_norm), borderColor:'#d29922',
-     borderWidth:2, pointRadius:0, tension:.25}]);
+  // FluxVLA never logs grad norm (clip_grad_norm_'s return value is discarded) -- hide the
+  // panel instead of showing an empty chart.
+  const hasGrad = !!(series.grad_norm && series.grad_norm.steps && series.grad_norm.steps.length);
+  $('gradPanel').style.display = hasGrad ? 'block' : 'none';
+  if(hasGrad){
+    lineChart('gradChart', [{label:'grad_norm', data:pts(series.grad_norm), borderColor:'#d29922',
+       borderWidth:2, pointRadius:0, tension:.25}]);
+  }
+  // FluxVLA loss components: hide the panel when the run logs none (non-DiT4DiT models).
+  const hasFluxvlaLoss = ['action_loss','video_loss']
+    .some(k => series[k] && series[k].steps && series[k].steps.length);
+  $('fluxvlaLossPanel').style.display = hasFluxvlaLoss ? 'block' : 'none';
+  $('lossTotalNote').style.display = hasFluxvlaLoss ? 'inline' : 'none';
+  if(hasFluxvlaLoss){
+    lineChart('fluxvlaActionChart', [{label:'action loss', data:pts(series.action_loss),
+       borderColor:'#6ea8fe', borderWidth:2, pointRadius:0, tension:.25}]);
+    lineChart('fluxvlaVideoChart', [{label:'future video loss', data:pts(series.video_loss),
+       borderColor:'#bc8cff', borderWidth:2, pointRadius:0, tension:.25}]);
+  }
 }
 window.__stop = async function(){
   if(!confirm('Stop the current training run? This kills the detached job on the server.')) return;

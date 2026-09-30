@@ -17,6 +17,7 @@ import argparse
 import datetime
 import json
 import re
+import shlex
 import socket
 import threading
 import time
@@ -58,8 +59,15 @@ def _series(metrics: list, key: str) -> dict:
             "segs": _downsample([g for _, _, g in pts])}
 
 
+def _series_from_pairs(pairs: list) -> dict:
+    """``[[step, value], ...] -> {steps, vals}``: ``_series``'s shape without ``segs`` (FluxVLA's
+    jsonl is not resume-segmented), downsampled to the same ``_MAX_POINTS`` cap."""
+    pairs = _downsample(list(pairs or []))
+    return {"steps": [p[0] for p in pairs], "vals": [p[1] for p in pairs]}
+
+
 def build_status(state_dict: dict, progress: dict, metrics: list,
-                 partial_bytes: int | None = None) -> dict:
+                 partial_bytes: int | None = None, fluxvla_loss: dict | None = None) -> dict:
     """Assemble the JSON the dashboard polls (pure)."""
     data = state_dict.get("data", {})
     stages = state_dict.get("stages", {})
@@ -71,6 +79,7 @@ def build_status(state_dict: dict, progress: dict, metrics: list,
             if s["name"] == "DONE":
                 s["status"] = "done"
     train_loss = _series(metrics, "loss")
+    fluxvla_loss = fluxvla_loss or {}
     return {
         "current": current,
         "model": state_dict.get("model", state_dict.get("profile")),
@@ -83,6 +92,10 @@ def build_status(state_dict: dict, progress: dict, metrics: list,
             "eval_loss": _series(metrics, "eval_loss"),
             "lr": _series(metrics, "lr"),
             "grad_norm": _series(metrics, "grad_norm"),
+            # FluxVLA loss components, sampled from Pegasus by _PegasusHwCache (empty for
+            # models whose jsonl has no Action/Future Video Loss keys).
+            "action_loss": _series_from_pairs(fluxvla_loss.get("action_loss")),
+            "video_loss": _series_from_pairs(fluxvla_loss.get("video_loss")),
         },
         "partial_download_bytes": partial_bytes,
         "updated_at": progress.get("updated_at"),
@@ -113,7 +126,7 @@ def _cached_metrics() -> list:
     return _metrics_cache["data"]
 
 
-def _status_payload(config: dict) -> dict:
+def _status_payload(config: dict, fluxvla_loss: dict | None = None) -> dict:
     state_dict = json.loads(STATE_PATH.read_text(encoding="utf-8")) if STATE_PATH.exists() else {}
     progress = pp.read()
     metrics = _cached_metrics()
@@ -141,7 +154,122 @@ def _status_payload(config: dict) -> dict:
                     partial = f.stat().st_size
     except Exception:                            # noqa: BLE001
         partial = None
-    return build_status(state_dict, progress, metrics, partial)
+    return build_status(state_dict, progress, metrics, partial, fluxvla_loss)
+
+
+# --------------------------------------------------------------------------- #
+#  FluxVLA Action/Future-Video loss (sampled from Pegasus, not the local metrics.jsonl)
+# --------------------------------------------------------------------------- #
+def parse_fluxvla_loss_components(text: str) -> dict:
+    """Parse ``_fluxvla_loss_cmd``'s ``step action_loss video_loss`` lines into
+    ``{"action_loss": [[step, v], ...], "video_loss": [[step, v], ...]}``. Any line that is not
+    exactly ``<int> <float> <float>`` (partial write, stderr noise) is skipped, never raised."""
+    action: list = []
+    video: list = []
+    for raw in (text or "").splitlines():
+        parts = raw.split()
+        if len(parts) != 3:
+            continue
+        try:
+            step = int(parts[0])
+            action_loss = float(parts[1])
+            video_loss = float(parts[2])
+        except ValueError:
+            continue
+        action.append([step, action_loss])
+        video.append([step, video_loss])
+    return {"action_loss": action, "video_loss": video}
+
+
+def _fluxvla_model_name(config: dict, state_dict: dict) -> str | None:
+    """The active model (``state["model"]``, else the older ``state["profile"]``, else
+    ``active_model``) if it is a ``fluxvla*`` model, else None."""
+    model_name = state_dict.get("model", state_dict.get("profile")) or config.get("active_model")
+    if not model_name or not str(model_name).startswith("fluxvla"):
+        return None
+    return model_name
+
+
+def _resolve_fluxvla_run_dir(config: dict, state_dict: dict) -> str | None:
+    """The active ``fluxvla*`` model's run dir (None for any other model, so no remote probe is
+    spent on it). The ``output_dir`` TRAINING recorded in ``state["data"]`` wins over the static
+    config value, so a relaunch into a fresh directory is picked up."""
+    model_name = _fluxvla_model_name(config, state_dict)
+    if model_name is None:
+        return None
+    model_cfg = (config.get("models") or {}).get(model_name) or {}
+    run_dir = (state_dict.get("data") or {}).get("output_dir") or model_cfg.get("output_dir")
+    return str(run_dir) if run_dir else None
+
+
+def _resolve_fluxvla_run_dir_reloading(config: dict, state_dict: dict, loader) -> tuple:
+    """``_resolve_fluxvla_run_dir``, re-reading config.yaml (via ``loader``) when the active
+    ``fluxvla*`` model is missing from the current config, so a model block added after the
+    dashboard started still gets its panel. Returns ``(config, run_dir)``; a failed reload
+    keeps the old config."""
+    run_dir = _resolve_fluxvla_run_dir(config, state_dict)
+    model_name = _fluxvla_model_name(config, state_dict)
+    if run_dir or model_name is None or model_name in (config.get("models") or {}):
+        return config, run_dir
+    try:
+        fresh = loader()
+    except Exception:                              # noqa: BLE001
+        return config, run_dir
+    return fresh, _resolve_fluxvla_run_dir(fresh, state_dict)
+
+
+_FLUXVLA_LOSS_MAX_POINTS = 2000
+
+# Remote stdlib-only python3 probe: reads every non-`run-metrics.jsonl` file in the run dir in
+# name order (each `--resume` starts a new `<config>_<timestamp>.jsonl`; a later file's value
+# for a re-run step wins), keeps rows with both Action and Future Video Loss, downsamples to
+# ~_FLUXVLA_LOSS_MAX_POINTS plus the latest row and prints `step action_loss video_loss`.
+# Vanished files and partial lines are skipped.
+_FLUXVLA_LOSS_SCRIPT = f"""
+import glob, json, os
+run_dir = os.environ["FLUXVLA_RUN_DIR"]
+files = sorted(
+    p for p in glob.glob(os.path.join(run_dir, "*.jsonl"))
+    if os.path.basename(p) != "run-metrics.jsonl"
+)
+rows = {{}}
+for fp in files:
+    try:
+        fh = open(fp, "r", errors="replace")
+    except OSError:
+        continue
+    with fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            step = d.get("VLA Train/Step")
+            al = d.get("VLA Train/Action Loss")
+            vl = d.get("VLA Train/Future Video Loss")
+            if step is None or al is None or vl is None:
+                continue
+            rows[int(step)] = (float(al), float(vl))
+steps = sorted(rows)
+n = len(steps)
+stride = max(1, n // {_FLUXVLA_LOSS_MAX_POINTS} + 1)
+last = steps[-1] if steps else None
+for st in steps:
+    if st % stride == 0 or st == last:
+        al, vl = rows[st]
+        print(st, al, vl)
+"""
+
+
+def _fluxvla_loss_cmd(run_dir: str) -> str:
+    """The remote command that runs ``_FLUXVLA_LOSS_SCRIPT`` for ``run_dir``. ``run_dir`` is
+    passed via the environment (one layer of shell quoting, none in the python text), and the
+    output is ASCII-sanitized for the Jupyter channel."""
+    return (f"export FLUXVLA_RUN_DIR={shlex.quote(run_dir)}; "
+            f"python3 <<'PYEOF' | LC_ALL=C tr -cd '[:print:]\\n'\n{_FLUXVLA_LOSS_SCRIPT}\nPYEOF")
 
 
 # --------------------------------------------------------------------------- #
@@ -599,8 +727,12 @@ class _PegasusHwCache:
         self._last_procs: list = []
         self._last_procs_truncated = 0
         self._last_jobs: list = []
+        self._last_fluxvla_run_dir: str | None = None
+        self._last_fluxvla_action_loss: list = []
+        self._last_fluxvla_video_loss: list = []
         self.value: dict = {"gpus": [], "apps": [], "cpu": None, "procs": [], "jobs": [],
-                            "procs_truncated": 0, "error": "not fetched yet", "updated_at": None}
+                            "procs_truncated": 0, "action_loss": [], "video_loss": [],
+                            "error": "not fetched yet", "updated_at": None}
         if start:
             threading.Thread(target=self._loop, daemon=True).start()
 
@@ -632,9 +764,39 @@ class _PegasusHwCache:
                              if p["gpus"] == "all" or g["index"] in p["gpus"]]
                 g["jobs"] = [j for j in self._last_jobs
                             if j["gpus"] == "all" or g["index"] in j["gpus"]]
+        if due:
+            self._refresh_fluxvla_loss()
         # Use local time to match pipeline_state.py's `_now()` timestamps.
-        return {**parsed, "error": None,
+        return {**parsed, "action_loss": self._last_fluxvla_action_loss,
+                "video_loss": self._last_fluxvla_video_loss, "error": None,
                 "updated_at": datetime.datetime.now().isoformat()}
+
+    def _refresh_fluxvla_loss(self) -> None:
+        """Probe FluxVLA's metrics jsonl for Action/Future Video loss on the process probe's
+        ~60s cadence. Never raises: a failed probe keeps the last data, but a run-dir change
+        clears the old run's points first so they are never shown for the new run."""
+        try:
+            state_dict = (json.loads(STATE_PATH.read_text(encoding="utf-8"))
+                         if STATE_PATH.exists() else {})
+        except Exception:                          # noqa: BLE001
+            return
+        self._config, run_dir = _resolve_fluxvla_run_dir_reloading(
+            self._config, state_dict, pc.load_config)
+        if run_dir != self._last_fluxvla_run_dir:
+            self._last_fluxvla_run_dir = run_dir
+            self._last_fluxvla_action_loss = []
+            self._last_fluxvla_video_loss = []
+        if not run_dir:
+            return
+        try:
+            out, rc = pg.sh(self._session, _fluxvla_loss_cmd(run_dir), timeout=30)
+            if rc != 0:
+                return                              # keep last good data
+            parsed_loss = parse_fluxvla_loss_components(out)
+            self._last_fluxvla_action_loss = parsed_loss["action_loss"]
+            self._last_fluxvla_video_loss = parsed_loss["video_loss"]
+        except Exception:                           # noqa: BLE001 - keep last good data
+            pass
 
     def _tick(self) -> None:
         """One refresh attempt, bounded by ``_ITER_TIMEOUT_S``. Split out from ``_loop``
@@ -683,7 +845,7 @@ def make_handler(config: dict):
         def do_GET(self):
             try:
                 if self.path.startswith("/api/status"):
-                    payload = json.dumps(_status_payload(config)).encode("utf-8")
+                    payload = json.dumps(_status_payload(config, hw_cache.value)).encode("utf-8")
                     self._send(payload, "application/json")
                 elif self.path.startswith("/api/pegasus_hw"):
                     payload = json.dumps(hw_cache.value).encode("utf-8")

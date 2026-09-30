@@ -74,6 +74,54 @@ models:
     force_gpu: 0              # per-model pin; overrides training.force_gpu for this model only
     auto_resume: true         # relaunch into the same output_dir -> --resume-from latest-checkpoint.pt
 
+  # FluxVLA DiT4DiT (Phase B pour-water comparison against fluxvla_gr00t_n17 above).
+  # Launch: python agents/vla-trainbot/trainbot.py run --model fluxvla_dit4dit --reset
+  # Remote EVAL is always skipped for this model (plugin supports_remote_eval=False);
+  # LOCAL_EVAL runs on asus-4090 against <run>/checkpoints/slim-latest.safetensors (the
+  # packaged checkpoint has its 8.3B-param Cosmos text encoder already dropped -- see
+  # models/fluxvla_dit4dit/plugin.py's pre_package_cmd/package_checkpoint).
+  fluxvla_dit4dit:
+    train_cwd: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/FluxVLA
+    env_activate: 'source /data/VLA/<you>/IsaacLab-GR00T/engines/vla/FluxVLA/.venv/bin/activate'
+    import_check: 'python -c "import fluxvla"'
+    fluxvla_config: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/fluxvla_openarm/configs/dit4dit_openarm_o6_pourwater.py
+    view_tool: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/fluxvla_openarm/tools/make_lerobot_v21_view.py
+    h100_datasets_dir: /data/VLA/datasets
+    dataset_key: OpenArm_O6_PourWater_Sim_Dataset_0519      # v2.0 SOURCE (reuse-check)
+    dataset_path: /data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21   # v2.1 view (built if missing)
+    output_dir: /data/VLA/<you>/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/dit4dit/<run_name>
+    max_steps: 150000
+    nproc_per_node: 1
+    tmpdir: /data/tmp
+    hf_home: /data/.cache/huggingface
+    force_gpu: 0              # per-model pin; overrides training.force_gpu for this model only
+    auto_resume: true         # relaunch into the same output_dir -> --resume-from latest-checkpoint.pt
+    per_device_batch_size: 4  # -> FLUXVLA_DIT4DIT_BS (bs4, no grad accumulation)
+    grad_checkpointing: true  # -> FLUXVLA_DIT4DIT_GRAD_CKPT (bs4 without it OOMs on 80 GB)
+
+  # FluxVLA DiT4DiT v2 (fluxvla_dit4dit + train-only AugVideo + StateDropout p=0.2, 20K
+  # schedule; overlay config dit4dit_openarm_o6_pourwater_v2.py).
+  # Launch: python agents/vla-trainbot/trainbot.py run --model fluxvla_dit4dit_v2 --reset
+  # Same packaging / LOCAL_EVAL contract as fluxvla_dit4dit (models/fluxvla_dit4dit_v2/plugin.py).
+  fluxvla_dit4dit_v2:
+    train_cwd: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/FluxVLA
+    env_activate: 'source /data/VLA/<you>/IsaacLab-GR00T/engines/vla/FluxVLA/.venv/bin/activate'
+    import_check: 'python -c "import fluxvla"'
+    fluxvla_config: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/fluxvla_openarm/configs/dit4dit_openarm_o6_pourwater_v2.py
+    view_tool: /data/VLA/<you>/IsaacLab-GR00T/engines/vla/fluxvla_openarm/tools/make_lerobot_v21_view.py
+    h100_datasets_dir: /data/VLA/datasets
+    dataset_key: OpenArm_O6_PourWater_Sim_Dataset_0519      # v2.0 SOURCE (reuse-check)
+    dataset_path: /data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21   # v2.1 view (built if missing)
+    output_dir: /data/VLA/<you>/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/dit4dit/dit4dit_pourwater_v2_aug_sd_20k_0928
+    max_steps: 20000         # v2 recipe: 20K cosine schedule (v1: 150000)
+    nproc_per_node: 1
+    tmpdir: /data/tmp
+    hf_home: /data/.cache/huggingface
+    force_gpu: 0              # per-model pin; overrides training.force_gpu for this model only
+    auto_resume: true         # relaunch into the same output_dir -> --resume-from latest-checkpoint.pt
+    per_device_batch_size: 4  # -> FLUXVLA_DIT4DIT_BS (bs4, no grad accumulation)
+    grad_checkpointing: true  # -> FLUXVLA_DIT4DIT_GRAD_CKPT (bs4 without it OOMs on 80 GB)
+
 training:
   gpu_idle_threshold_util: 10
   gpu_idle_threshold_mem_gb: 5.0

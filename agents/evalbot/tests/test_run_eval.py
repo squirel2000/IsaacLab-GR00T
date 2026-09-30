@@ -154,5 +154,92 @@ class FluxVLAWiringTest(unittest.TestCase):
                 run_eval.try_load_run(run, cfg_dir)
 
 
+class FluxVLADit4DitConfigTest(unittest.TestCase):
+    """The DiT4DiT backend JSON must point serve.py at the DiT4DiT overlay config
+    (dit4dit_openarm_o6_pourwater.py), not the N1.7 overlay it was copied from -- that miss
+    would serve N1.7's architecture against a DiT4DiT checkpoint until the first inference."""
+
+    DIT4DIT_JSON = (Path(__file__).resolve().parent.parent / "harness" / "configs"
+                     / "fluxvla_dit4dit_openarm_o6_pourwater_clean.json")
+
+    def test_server_cmd_points_config_at_the_dit4dit_overlay(self):
+        cfg = json.loads(self.DIT4DIT_JSON.read_text())
+        cmd = run_eval.server_cmd("fluxvla", cfg, Path("/ckpt/run/checkpoints/slim-latest.safetensors"))
+        expected = run_eval.resolve_path("engines/vla/fluxvla_openarm/configs/dit4dit_openarm_o6_pourwater.py")
+        self.assertEqual(Path(cmd[cmd.index("--config") + 1]), expected)
+
+    def test_model_path_keeps_the_run_id_placeholder_under_the_dit4dit_tree(self):
+        cfg = json.loads(self.DIT4DIT_JSON.read_text())
+        self.assertEqual(
+            cfg["model_path"],
+            "artifacts/checkpoints/fluxvla/dit4dit/RUN_ID/checkpoints/slim-latest.safetensors",
+        )
+
+    def test_task_description_matches_the_n17_clean_config_byte_for_byte(self):
+        """Same dataset (OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21) backs both the N1.7
+        and DiT4DiT configs -- the prompt cache baked into the DiT4DiT checkpoint was built from
+        that dataset's tasks.jsonl string, so the served prompt must match it exactly (a mismatch
+        raises "prompt cache miss" server-side, not a silent wrong answer)."""
+        n17_json = (Path(__file__).resolve().parent.parent / "harness" / "configs"
+                    / "fluxvla_gr00t_n17_openarm_o6_pourwater_clean.json")
+        dit4dit_cfg = json.loads(self.DIT4DIT_JSON.read_text())
+        n17_cfg = json.loads(n17_json.read_text())
+        self.assertEqual(dit4dit_cfg["task_description"], n17_cfg["task_description"])
+
+
+
+class FluxVLADit4DitV2ConfigTest(unittest.TestCase):
+    """DiT4DiT v2 recipe (aug + state dropout + 20K): its backend JSON is v1's with only the
+    overlay config swapped to the v2 config, and its one-run eval YAML is v1's windowed/clean
+    template with the v2 tag."""
+
+    CONFIGS = Path(__file__).resolve().parent.parent / "harness" / "configs"
+    V1_JSON = CONFIGS / "fluxvla_dit4dit_openarm_o6_pourwater_clean.json"
+    V2_JSON = CONFIGS / "fluxvla_dit4dit_v2_openarm_o6_pourwater_clean.json"
+    V1_YAML = CONFIGS / "fluxvla_dit4dit_pourwater_eval_config.yaml"
+    V2_YAML = CONFIGS / "fluxvla_dit4dit_v2_pourwater_eval_config.yaml"
+
+    def test_server_cmd_points_config_at_the_v2_overlay(self):
+        cfg = json.loads(self.V2_JSON.read_text())
+        cmd = run_eval.server_cmd("fluxvla", cfg, Path("/ckpt/run/checkpoints/slim-latest.safetensors"))
+        expected = run_eval.resolve_path(
+            "engines/vla/fluxvla_openarm/configs/dit4dit_openarm_o6_pourwater_v2.py")
+        self.assertEqual(Path(cmd[cmd.index("--config") + 1]), expected)
+        self.assertTrue(expected.is_file())
+
+    def test_json_differs_from_v1_only_in_fluxvla_config(self):
+        v1, v2 = json.loads(self.V1_JSON.read_text()), json.loads(self.V2_JSON.read_text())
+        self.assertEqual(v2["model_path"],
+                         "artifacts/checkpoints/fluxvla/dit4dit/RUN_ID/checkpoints/slim-latest.safetensors")
+        v1.pop("fluxvla_config")
+        v2.pop("fluxvla_config")
+        self.assertEqual(v1, v2)
+
+    def test_eval_yaml_is_windowed_clean_target_100_with_one_v2_run(self):
+        import yaml
+        v1, v2 = yaml.safe_load(self.V1_YAML.read_text()), yaml.safe_load(self.V2_YAML.read_text())
+        self.assertEqual(v2["defaults"], v1["defaults"])
+        self.assertEqual(v2["env"], v1["env"])
+        self.assertIs(v2["defaults"]["headless"], False)
+        self.assertEqual(v2["defaults"]["target"], 100)
+        self.assertEqual(v2["runs"], [{
+            "tag": "fluxvla_dit4dit_v2_pourwater_clean",
+            "config": "fluxvla_dit4dit_v2_openarm_o6_pourwater_clean.json",
+            "policy": "fluxvla",
+            "save_id": "fluxvla_dit4dit_v2_pourwater_clean",
+        }])
+
+    def test_v2_run_resolves_through_load_run(self):
+        import yaml
+        with tempfile.TemporaryDirectory() as d:
+            ckpt = Path(d) / "run" / "checkpoints" / "slim-latest.safetensors"
+            ckpt.parent.mkdir(parents=True)
+            ckpt.write_bytes(b"x")
+            (ckpt.parent.parent / "dataset_statistics.json").write_text("{}")
+            run = dict(yaml.safe_load(self.V2_YAML.read_text())["runs"][0], checkpoint=str(ckpt))
+            loaded = run_eval.load_run(run, self.CONFIGS)
+            self.assertEqual(Path(loaded["ckpt"]), ckpt)
+
+
 if __name__ == "__main__":
     unittest.main()

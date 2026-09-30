@@ -158,6 +158,7 @@ def build_policy_client(args_cli):
             action_split=[tuple(x) for x in config.get("action_split", DEFAULT_ACTION_SPLIT)],
             timeout_s=float(config.get("timeout_s", 30.0)),
             connect_timeout=float(config.get("connect_timeout", 900.0)),
+            execute_steps=config.get("execute_steps"),
         )
 
     raise ValueError(

@@ -1,6 +1,7 @@
 """Unit tests for training_monitor pure logic: log parsing + cfg building."""
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -157,6 +158,42 @@ class InfoFromStateTests(unittest.TestCase):
         info = tm.info_from_state(cfg, self.FakeState({"runid": "r1"}))
         self.assertEqual(info["zip_name"], "fromcfg.zip")
         self.assertEqual(info["state_abs"], "/data/x/r1")
+
+
+class PriorSegmentLogsTests(unittest.TestCase):
+    """Only THIS pipeline run's earlier launches are resume segments. A --reset wipes state,
+    so an aborted earlier run under the same run_name must not be backfilled as a 'resume'
+    segment (the dashboard would otherwise draw two loss and two LR lines)."""
+    FakeState = InfoFromStateTests.FakeState
+    CFG = {"run_name": "dit4dit_v2", "state_root": "/data/VLA/tingying/pegasus_runs"}
+
+    def _info(self, runid):
+        return {"state_abs": f"{self.CFG['state_root']}/{runid}"}
+
+    def test_history_excludes_the_live_run(self):
+        st = self.FakeState({"runid_history": ["dit4dit_v2_1", "dit4dit_v2_2"]})
+        out = tm._prior_segment_logs(None, self.CFG, self._info("dit4dit_v2_2"), st)
+        self.assertEqual(out, ["VLA/tingying/pegasus_runs/dit4dit_v2_1/run.log"])
+
+    def test_fresh_run_after_reset_has_no_prior_segments(self):
+        # the aborted dit4dit_v2_0 dir still exists on the server, but it is not in history
+        st = self.FakeState({"runid_history": ["dit4dit_v2_1"]})
+        with unittest.mock.patch.object(tm.pg, "sh", side_effect=AssertionError("no glob")):
+            out = tm._prior_segment_logs(None, self.CFG, self._info("dit4dit_v2_1"), st)
+        self.assertEqual(out, [])
+
+    def test_legacy_state_without_history_falls_back_to_glob(self):
+        root = self.CFG["state_root"]
+        listing = f"{root}/dit4dit_v2_0\n{root}/dit4dit_v2_1\n"
+        with unittest.mock.patch.object(tm.pg, "sh", return_value=(listing, 0)):
+            out = tm._prior_segment_logs(None, self.CFG, self._info("dit4dit_v2_1"),
+                                         self.FakeState({}))
+        self.assertEqual(out, ["VLA/tingying/pegasus_runs/dit4dit_v2_0/run.log"])
+
+    def test_next_runid_history_appends(self):
+        self.assertEqual(tm._next_runid_history(self.FakeState({}), "a"), ["a"])
+        self.assertEqual(tm._next_runid_history(self.FakeState({"runid_history": ["a"]}), "b"),
+                         ["a", "b"])
 
 
 if __name__ == "__main__":

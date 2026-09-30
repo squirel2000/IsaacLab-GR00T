@@ -92,8 +92,14 @@ class FluxVLAClientAdapter:
         timeout_s: float = 30.0,
         connect_timeout: float = 900.0,
         unnorm_key: str = "",
+        execute_steps: int | None = None,
         _transport: Any | None = None,
     ) -> None:
+        # Receding horizon: return only the first `execute_steps` rows of each chunk (None = all),
+        # so the rollout re-queries (replans) sooner.
+        if execute_steps is not None and int(execute_steps) < 1:
+            raise ValueError(f"execute_steps must be >= 1 (got {execute_steps})")
+        self._execute_steps = None if execute_steps is None else int(execute_steps)
         self._img_map = tuple(img_key_map)
         self._split = tuple(action_split)
         self._task = task_description
@@ -171,6 +177,8 @@ class FluxVLAClientAdapter:
         width = sum(w for _, w in self._split)
         if chunk.ndim != 2 or chunk.shape[1] != width:
             raise ValueError(f"action_split covers {width} dims but the server returned shape {chunk.shape}")
+        if self._execute_steps is not None:
+            chunk = chunk[: self._execute_steps]
         out: dict[str, np.ndarray] = {}
         off = 0
         for name, w in self._split:

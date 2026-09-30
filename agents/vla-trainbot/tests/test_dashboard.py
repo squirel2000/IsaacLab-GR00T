@@ -1,4 +1,5 @@
 """Unit tests for dashboard.build_status + pipeline_progress merge."""
+import json
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,359 @@ class BuildStatusTests(unittest.TestCase):
                                 [{"step": i, "loss": 1.0} for i in big])
         self.assertLessEqual(len(out["loss"]["steps"]), dash._MAX_POINTS + 1)
         self.assertEqual(out["loss"]["steps"][-1], 4999)   # last point kept
+
+    def test_fluxvla_loss_series_default_empty(self):
+        # No fluxvla_loss argument at all -- must degrade to empty series, not KeyError/None
+        # (Phase A N1.7 FluxVLA run has no Action/Future Video keys at all).
+        out = dash.build_status({"current": "TRAINING"}, {}, [])
+        self.assertEqual(out["series"]["action_loss"], {"steps": [], "vals": []})
+        self.assertEqual(out["series"]["video_loss"], {"steps": [], "vals": []})
+
+    def test_fluxvla_loss_series_populated_from_cache(self):
+        fluxvla_loss = {"action_loss": [[10, 0.5], [20, 0.3]],
+                        "video_loss": [[10, 0.1], [20, 0.08]]}
+        out = dash.build_status({"current": "TRAINING"}, {}, [], fluxvla_loss=fluxvla_loss)
+        self.assertEqual(out["series"]["action_loss"], {"steps": [10, 20], "vals": [0.5, 0.3]})
+        self.assertEqual(out["series"]["video_loss"], {"steps": [10, 20], "vals": [0.1, 0.08]})
+        # existing keys are untouched
+        self.assertIn("train_loss", out["series"])
+        self.assertIn("eval_loss", out["series"])
+        self.assertIn("lr", out["series"])
+        self.assertIn("grad_norm", out["series"])
+
+
+class ParseFluxvlaLossComponentsTests(unittest.TestCase):
+    """`parse_fluxvla_loss_components` parses the compact `step action_loss video_loss`
+    lines `_fluxvla_loss_cmd`'s remote python emits -- one line per (downsampled) step."""
+
+    def test_parses_realistic_lines(self):
+        text = "173 0.158 0.0394\n500 0.12 0.03\n"
+        out = dash.parse_fluxvla_loss_components(text)
+        self.assertEqual(out["action_loss"], [[173, 0.158], [500, 0.12]])
+        self.assertEqual(out["video_loss"], [[173, 0.0394], [500, 0.03]])
+
+    def test_skips_malformed_line(self):
+        text = "173 0.158 0.0394\nnot a valid line\n500 0.12 0.03\n"
+        out = dash.parse_fluxvla_loss_components(text)
+        self.assertEqual(out["action_loss"], [[173, 0.158], [500, 0.12]])
+        self.assertEqual(out["video_loss"], [[173, 0.0394], [500, 0.03]])
+
+    def test_skips_partial_trailing_line(self):
+        # a line cut mid-transmission (network hiccup truncating the last chunk)
+        text = "173 0.158 0.0394\n500 0.12 0.039xyz"
+        out = dash.parse_fluxvla_loss_components(text)
+        self.assertEqual(out["action_loss"], [[173, 0.158]])
+        self.assertEqual(out["video_loss"], [[173, 0.0394]])
+
+    def test_empty_input_is_empty_not_error(self):
+        self.assertEqual(dash.parse_fluxvla_loss_components(""),
+                         {"action_loss": [], "video_loss": []})
+        self.assertEqual(dash.parse_fluxvla_loss_components(None),
+                         {"action_loss": [], "video_loss": []})
+
+    def test_ignores_blank_lines_and_whitespace(self):
+        text = "\n  \n173 0.158 0.0394\n\n"
+        out = dash.parse_fluxvla_loss_components(text)
+        self.assertEqual(out["action_loss"], [[173, 0.158]])
+
+
+class ResolveFluxvlaRunDirTests(unittest.TestCase):
+    """`_resolve_fluxvla_run_dir` picks the active model's run dir, but only probes for a
+    `fluxvla*` model -- never for gr00t_n17/dm05 (no Action/Future Video Loss keys exist for
+    those, so probing would just be a wasted remote round trip every 60s)."""
+
+    CONFIG = {"active_model": "gr00t_n17",
+             "models": {"gr00t_n17": {"output_dir": "/data/x/gr00t_run"},
+                        "fluxvla_dit4dit": {"output_dir": "/data/x/dit4dit_run"}}}
+
+    def test_non_fluxvla_model_returns_none(self):
+        state = {"model": "gr00t_n17"}
+        self.assertIsNone(dash._resolve_fluxvla_run_dir(self.CONFIG, state))
+
+    def test_unknown_fluxvla_model_reloads_config(self):
+        # A model block added to config.yaml after the dashboard started must still resolve.
+        fresh = {"models": {**self.CONFIG["models"],
+                            "fluxvla_dit4dit_v2": {"output_dir": "/data/x/v2_run"}}}
+        calls = []
+        cfg, run_dir = dash._resolve_fluxvla_run_dir_reloading(
+            self.CONFIG, {"model": "fluxvla_dit4dit_v2"}, lambda: calls.append(1) or fresh)
+        self.assertEqual(run_dir, "/data/x/v2_run")
+        self.assertIs(cfg, fresh)
+        self.assertEqual(calls, [1])
+
+    def test_known_model_does_not_reload(self):
+        cfg, run_dir = dash._resolve_fluxvla_run_dir_reloading(
+            self.CONFIG, {"model": "fluxvla_dit4dit"}, lambda: self.fail("must not reload"))
+        self.assertEqual(run_dir, "/data/x/dit4dit_run")
+        self.assertIs(cfg, self.CONFIG)
+
+    def test_reload_failure_keeps_old_config(self):
+        def boom():
+            raise OSError("config unreadable")
+        cfg, run_dir = dash._resolve_fluxvla_run_dir_reloading(
+            self.CONFIG, {"model": "fluxvla_dit4dit_v2"}, boom)
+        self.assertIsNone(run_dir)
+        self.assertIs(cfg, self.CONFIG)
+
+    def test_fluxvla_model_returns_configured_output_dir(self):
+        state = {"model": "fluxvla_dit4dit"}
+        self.assertEqual(dash._resolve_fluxvla_run_dir(self.CONFIG, state),
+                         "/data/x/dit4dit_run")
+
+    def test_falls_back_to_profile_key_back_compat(self):
+        # pipeline_state.json on Pegasus currently still writes "profile", not "model"
+        # (matches build_status's own state.get("model", state.get("profile")) fallback).
+        state = {"profile": "fluxvla_dit4dit"}
+        self.assertEqual(dash._resolve_fluxvla_run_dir(self.CONFIG, state),
+                         "/data/x/dit4dit_run")
+
+    def test_data_output_dir_wins_over_model_config(self):
+        # once TRAINING records the resolved output_dir into state.data, that's the run
+        # actually on disk -- matches eval_runner.py's own precedent.
+        state = {"model": "fluxvla_dit4dit", "data": {"output_dir": "/data/x/relaunched_run"}}
+        self.assertEqual(dash._resolve_fluxvla_run_dir(self.CONFIG, state),
+                         "/data/x/relaunched_run")
+
+    def test_no_model_resolves_active_model_from_config(self):
+        config = {"active_model": "fluxvla_dit4dit",
+                 "models": {"fluxvla_dit4dit": {"output_dir": "/data/x/dit4dit_run"}}}
+        state = {}
+        self.assertEqual(dash._resolve_fluxvla_run_dir(config, state),
+                         "/data/x/dit4dit_run")
+
+    def test_no_model_anywhere_and_non_fluxvla_active_model_returns_none(self):
+        state = {}
+        self.assertIsNone(dash._resolve_fluxvla_run_dir(self.CONFIG, state))
+
+    def test_unknown_model_returns_none_not_crash(self):
+        state = {"model": "fluxvla_ghost"}
+        self.assertIsNone(dash._resolve_fluxvla_run_dir(self.CONFIG, state))
+
+
+class FluxvlaLossCmdTests(unittest.TestCase):
+    """Runs the real remote extraction command (the one string sent to Pegasus via
+    `pg.sh`) locally with `bash -c` against a synthetic run dir -- not a hand-written
+    stand-in -- so a shell/python-quoting bug in the actual remote script is caught here,
+    not live on Pegasus."""
+
+    def _write_jsonl(self, path: Path, rows: list[dict]) -> None:
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+    def test_single_file_extracts_action_and_video_loss(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            self._write_jsonl(run_dir / "cfg_2026_09_27_01_54_42.jsonl", [
+                {"VLA Train/Step": 1, "VLA Train/Action Loss": 0.5,
+                 "VLA Train/Future Video Loss": 0.1},
+                {"VLA Train/Step": 2, "VLA Train/Action Loss": 0.4,
+                 "VLA Train/Future Video Loss": 0.09},
+            ])
+            cmd = dash._fluxvla_loss_cmd(str(run_dir))
+            r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = dash.parse_fluxvla_loss_components(r.stdout)
+            self.assertEqual(out["action_loss"], [[1, 0.5], [2, 0.4]])
+            self.assertEqual(out["video_loss"], [[1, 0.1], [2, 0.09]])
+
+    def test_run_metrics_jsonl_is_ignored(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            self._write_jsonl(run_dir / "run-metrics.jsonl", [
+                {"VLA Train/Step": 99, "VLA Train/Action Loss": 9.9,
+                 "VLA Train/Future Video Loss": 9.9},
+            ])
+            self._write_jsonl(run_dir / "cfg_ts.jsonl", [
+                {"VLA Train/Step": 1, "VLA Train/Action Loss": 0.5,
+                 "VLA Train/Future Video Loss": 0.1},
+            ])
+            cmd = dash._fluxvla_loss_cmd(str(run_dir))
+            r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = dash.parse_fluxvla_loss_components(r.stdout)
+            self.assertEqual(out["action_loss"], [[1, 0.5]])   # run-metrics.jsonl's row absent
+
+    def test_missing_keys_do_not_produce_a_row(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            self._write_jsonl(run_dir / "cfg_ts.jsonl", [
+                {"VLA Train/Step": 1, "VLA Train/Loss": 0.2},   # N1.7 Phase A shape: no
+                                                                # Action/Future Video keys
+            ])
+            cmd = dash._fluxvla_loss_cmd(str(run_dir))
+            r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip(), "")
+
+    def test_malformed_trailing_line_is_skipped_not_fatal(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            path = run_dir / "cfg_ts.jsonl"
+            path.write_text(
+                json.dumps({"VLA Train/Step": 1, "VLA Train/Action Loss": 0.5,
+                           "VLA Train/Future Video Loss": 0.1}) + "\n"
+                '{"VLA Train/Step": 2, "VLA Train/Action Lo',   # truncated mid-write, no \n
+                encoding="utf-8")
+            cmd = dash._fluxvla_loss_cmd(str(run_dir))
+            r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = dash.parse_fluxvla_loss_components(r.stdout)
+            self.assertEqual(out["action_loss"], [[1, 0.5]])
+
+    def test_later_file_wins_on_overlapping_steps(self):
+        # a --resume relaunch starts a NEW <config>_<timestamp>.jsonl in the same dir;
+        # sorted-by-name + later-wins means the resumed run's value for a re-run step
+        # overrides the pre-resume file's value for that same step.
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            self._write_jsonl(run_dir / "cfg_2026_01_01_00_00_00.jsonl", [
+                {"VLA Train/Step": 5, "VLA Train/Action Loss": 1.0,
+                 "VLA Train/Future Video Loss": 1.0},
+            ])
+            self._write_jsonl(run_dir / "cfg_2026_02_02_00_00_00.jsonl", [
+                {"VLA Train/Step": 5, "VLA Train/Action Loss": 0.2,
+                 "VLA Train/Future Video Loss": 0.2},
+            ])
+            cmd = dash._fluxvla_loss_cmd(str(run_dir))
+            r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = dash.parse_fluxvla_loss_components(r.stdout)
+            self.assertEqual(out["action_loss"], [[5, 0.2]])   # the later file's value
+
+    def test_downsamples_to_roughly_2000_points_plus_latest(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            self._write_jsonl(run_dir / "cfg_ts.jsonl", [
+                {"VLA Train/Step": i, "VLA Train/Action Loss": 0.1,
+                 "VLA Train/Future Video Loss": 0.1}
+                for i in range(1, 20001)            # 20k steps -> way more than 2000 raw rows
+            ])
+            cmd = dash._fluxvla_loss_cmd(str(run_dir))
+            r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = dash.parse_fluxvla_loss_components(r.stdout)
+            steps = [s for s, _ in out["action_loss"]]
+            self.assertLess(len(steps), 2100)
+            self.assertEqual(steps[-1], 20000)      # latest row always kept
+
+    def test_run_dir_with_spaces_is_shell_safe(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td) / "run with spaces"
+            run_dir.mkdir()
+            self._write_jsonl(run_dir / "cfg_ts.jsonl", [
+                {"VLA Train/Step": 1, "VLA Train/Action Loss": 0.5,
+                 "VLA Train/Future Video Loss": 0.1},
+            ])
+            cmd = dash._fluxvla_loss_cmd(str(run_dir))
+            r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = dash.parse_fluxvla_loss_components(r.stdout)
+            self.assertEqual(out["action_loss"], [[1, 0.5]])
+
+
+class FluxvlaLossCacheTests(unittest.TestCase):
+    """`_PegasusHwCache` also probes for FluxVLA loss components on the same ~60s
+    (every-Nth-tick) cadence as the process probe, degrading gracefully and never crashing
+    the poller on a probe failure, and clearing stale data on a run change."""
+
+    HW_OUTPUT = ("===GPU===\n0, GPU-aaaa, H100, 10, 100, 81559, 40\n"
+                "===APPS===\n===CPU===\n32\n0.1 0.1 0.1 1/1 1\n1000 100\n"
+                "===PROCS===\n===PROCS_TRUNCATED===\n0\n")
+
+    def setUp(self):
+        self._orig_sh = dash.pg.sh
+        self._orig_state_path = dash.STATE_PATH
+        self._tmpdir = tempfile.mkdtemp()
+        dash.STATE_PATH = Path(self._tmpdir) / "pipeline_state.json"
+        self.addCleanup(setattr, dash.pg, "sh", self._orig_sh)
+        self.addCleanup(setattr, dash, "STATE_PATH", self._orig_state_path)
+        self.loss_calls: list[str] = []
+        self.loss_output = "1 0.5 0.1\n2 0.4 0.09\n"
+        self.loss_rc = 0
+
+    def _write_state(self, model: str, run_dir: str | None = None) -> None:
+        data = {"model": model}
+        if run_dir:
+            data_block = {"output_dir": run_dir}
+        else:
+            data_block = {}
+        dash.STATE_PATH.write_text(json.dumps({"model": model, "data": data_block}),
+                                   encoding="utf-8")
+
+    def _fake_sh(self, session, cmd, timeout=20):
+        if cmd == dash._HW_QUERY_CMD or cmd == dash._HW_QUERY_CMD_LIGHT:
+            return self.HW_OUTPUT, 0
+        self.loss_calls.append(cmd)
+        return self.loss_output, self.loss_rc
+
+    def _cache(self, config):
+        dash.pg.sh = self._fake_sh
+        cache = dash._PegasusHwCache(config, start=False)
+        cache._session = object()
+        return cache
+
+    def test_fluxvla_model_populates_action_and_video_loss(self):
+        config = {"active_model": "fluxvla_dit4dit",
+                  "models": {"fluxvla_dit4dit": {"output_dir": "/data/run"}}}
+        self._write_state("fluxvla_dit4dit", "/data/run")
+        cache = self._cache(config)
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [[1, 0.5], [2, 0.4]])
+        self.assertEqual(cache.value["video_loss"], [[1, 0.1], [2, 0.09]])
+        self.assertEqual(len(self.loss_calls), 1)
+
+    def test_non_fluxvla_model_never_probes(self):
+        config = {"active_model": "gr00t_n17",
+                  "models": {"gr00t_n17": {"output_dir": "/data/run"}}}
+        self._write_state("gr00t_n17", "/data/run")
+        cache = self._cache(config)
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [])
+        self.assertEqual(cache.value["video_loss"], [])
+        self.assertEqual(self.loss_calls, [])
+
+    def test_probe_failure_keeps_last_good_data(self):
+        config = {"active_model": "fluxvla_dit4dit",
+                  "models": {"fluxvla_dit4dit": {"output_dir": "/data/run"}}}
+        self._write_state("fluxvla_dit4dit", "/data/run")
+        cache = self._cache(config)
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [[1, 0.5], [2, 0.4]])
+        self.loss_rc = 1                            # next probe fails
+        cache._tick_count = 0                        # force another "due" tick
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [[1, 0.5], [2, 0.4]])  # unchanged
+        self.assertIsNone(cache.value["error"])       # a failed loss probe alone doesn't
+                                                      # surface as a top-level cache error
+
+    def test_run_change_clears_stale_data(self):
+        config = {"active_model": "fluxvla_dit4dit",
+                  "models": {"fluxvla_dit4dit": {"output_dir": "/data/run_a"}}}
+        self._write_state("fluxvla_dit4dit", "/data/run_a")
+        cache = self._cache(config)
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [[1, 0.5], [2, 0.4]])
+        # run changes (new resume dir) -- old run's points must NOT linger even if the new
+        # probe itself hasn't returned data yet.
+        self._write_state("fluxvla_dit4dit", "/data/run_b")
+        self.loss_output = ""                        # new run has no rows yet
+        cache._tick_count = 0
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [])
+        self.assertEqual(cache.value["video_loss"], [])
+
+    def test_model_switch_clears_stale_data(self):
+        config = {"active_model": "fluxvla_dit4dit",
+                  "models": {"fluxvla_dit4dit": {"output_dir": "/data/run"},
+                             "gr00t_n17": {"output_dir": "/data/other"}}}
+        self._write_state("fluxvla_dit4dit", "/data/run")
+        cache = self._cache(config)
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [[1, 0.5], [2, 0.4]])
+        self._write_state("gr00t_n17", "/data/other")
+        cache._tick_count = 0
+        cache._tick()
+        self.assertEqual(cache.value["action_loss"], [])
+        self.assertEqual(cache.value["video_loss"], [])
 
 
 class ParsePegasusHwTests(unittest.TestCase):

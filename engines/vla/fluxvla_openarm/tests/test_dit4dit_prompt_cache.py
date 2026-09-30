@@ -10,7 +10,9 @@ return tiny fake Cosmos components (never the real 8B encoder).
 
 Run: PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES="" ~/miniforge3/envs/fluxvla/bin/python engines/vla/fluxvla_openarm/tests/test_dit4dit_prompt_cache.py -v
 """
+import contextlib
 import importlib.util
+import io
 import json
 import sys
 import tempfile
@@ -211,6 +213,15 @@ class PromptCacheTest(unittest.TestCase):
         self.assertTrue(torch.equal(miss, ref))
         self.assertTrue(torch.equal(hit, ref))
 
+    def test_warns_when_encoder_is_not_bf16(self):
+        ids = _tokens([5, 6, 7, 8])
+        with self.assertLogs("fluxvla_ext.dit4dit_prompt_cache", level="WARNING") as logs:
+            _build()._encode_lang_tokens(ids, torch.device("cpu"), torch.bfloat16)   # fp32 fake
+        self.assertIn("not bit-identical", "\n".join(logs.output))
+        with self.assertNoLogs("fluxvla_ext.dit4dit_prompt_cache", level="WARNING"):
+            _build(te_dtype=torch.bfloat16)._encode_lang_tokens(ids, torch.device("cpu"),
+                                                                torch.bfloat16)
+
     def test_drop_text_encoder_removes_params_keeps_fsdp_semantics(self):
         full, slim = _build(), _build(drop=True)
         self.assertTrue(any(k.startswith("text_encoder.") for k in full.state_dict()))
@@ -305,13 +316,28 @@ class SlimToolTest(unittest.TestCase):
     def test_slim_tool_end_to_end_with_tiny_qwen_text_encoder(self):
         """main(): SRC without a filled cache + --prompt -> tokenize with the real Cosmos tokenizer,
         rebuild a (tiny) Qwen2.5-VL text encoder from SRC's weights, fill the cache, write DST."""
+        with tempfile.TemporaryDirectory() as tmp:
+            self._slim_end_to_end(Path(tmp), src_cache="invalid")
+
+    def test_slim_tool_source_without_cache_keys(self):
+        """Regression: a SRC with no prompt_cache_* keys at all (the RoboCasa checkpoint) must be
+        slimmable with --prompt (the lazy SRC mapping must answer `in` from the header)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            self._slim_end_to_end(Path(tmp), src_cache="absent")
+
+    def test_slim_tool_warns_when_reencoding_a_stale_valid_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            err = self._slim_end_to_end(Path(tmp), src_cache="stale")
+        self.assertIn("WARNING", err)
+        self.assertIn("not bit-identical", err)
+
+    def _slim_end_to_end(self, tmp, src_cache):
         if not (COSMOS_DIR / "tokenizer").exists():
             self.skipTest("local Cosmos tokenizer not present")
         from safetensors.torch import load_file, save_file
         from transformers import AutoConfig, Qwen2_5_VLConfig, Qwen2_5_VLForConditionalGeneration
         from fluxvla.models.backbones.vlms.cosmos25 import Cosmos25Backbone
         tool = _import_slim_tool()
-        tmp = Path(tempfile.mkdtemp())
         # the real Cosmos text-encoder config, shrunk to 2 layers x hidden 16 (vocab kept)
         d = AutoConfig.from_pretrained(str(COSMOS_DIR / "text_encoder")).to_dict()
         d["text_config"].update(hidden_size=16, intermediate_size=32, num_hidden_layers=2,
@@ -342,14 +368,19 @@ class SlimToolTest(unittest.TestCase):
         src_sd["vlm_backbone.transformer.w"] = torch.randn(4, 4)
         src_sd["vlm_backbone.vae.w"] = torch.randn(2)
         src_sd["vla_head.w"] = torch.randn(3)
-        src_sd["vlm_backbone.prompt_cache_tokens"] = torch.zeros(1, SEQ, dtype=torch.long)
-        src_sd["vlm_backbone.prompt_cache_embeds"] = torch.zeros(1, SEQ, width, dtype=torch.bfloat16)
-        src_sd["vlm_backbone.prompt_cache_valid"] = torch.tensor(0, dtype=torch.uint8)
+        if src_cache != "absent":
+            src_sd["vlm_backbone.prompt_cache_tokens"] = torch.zeros(1, SEQ, dtype=torch.long)
+            src_sd["vlm_backbone.prompt_cache_embeds"] = torch.zeros(1, SEQ, width,
+                                                                     dtype=torch.bfloat16)
+            src_sd["vlm_backbone.prompt_cache_valid"] = torch.tensor(
+                1 if src_cache == "stale" else 0, dtype=torch.uint8)
         src, dst = tmp / "src.safetensors", tmp / "dst.safetensors"
         save_file(src_sd, str(src))
         prompt = "take the mug on the mug mat, and pour water from the bottle into the mug."
-        rc = tool.main([str(src), str(dst), "--prompt", prompt,
-                        "--tokenizer", str(COSMOS_DIR / "tokenizer"), "--text-encoder-config", str(te_dir)])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = tool.main([str(src), str(dst), "--prompt", prompt, "--tokenizer",
+                            str(COSMOS_DIR / "tokenizer"), "--text-encoder-config", str(te_dir)])
         self.assertEqual(rc, 0)
         out = load_file(str(dst))
         self.assertFalse(any(k.startswith("vlm_backbone.text_encoder.") for k in out))
@@ -370,7 +401,7 @@ class SlimToolTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             tool.main([str(dst), str(tmp / "dst3.safetensors"), "--prompt", "something else",
                        "--tokenizer", str(COSMOS_DIR / "tokenizer")])
-
+        return err.getvalue()
 
 if __name__ == "__main__":
     unittest.main()

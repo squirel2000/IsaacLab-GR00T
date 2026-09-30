@@ -10,7 +10,12 @@ same padded prompt on every call (cosmos25.py:512-547, call site :917). At serve
 * any other token ids are a miss: with an encoder they are re-encoded (and, when all rows are
   identical, replace the cache); without one they raise -- a stale embedding is never reused;
 * ``drop_text_encoder=True`` removes the encoder after construction, so the served state dict
-  has no ``text_encoder.*`` keys (see tools/slim_dit4dit_checkpoint.py).
+  has no ``text_encoder.*`` keys (see tools/slim_dit4dit_checkpoint.py);
+* ``transformer_torch_dtype`` (e.g. ``'fp32'``) re-types only the Cosmos transformer's parameters
+  after construction, leaving the frozen text encoder / VAE in ``torch_dtype`` (bf16). Training
+  uses it so the RoboCasa warm start's F32 transformer weights are not rounded through the bf16
+  meta-built target dtype by ``DiT4DiTVLA.load_state_dict`` (dit4dit_vla.py:92-97) before the
+  runner's ``pre_fsdp_param_dtype='fp32'`` upcast.
 
 The buffers are filled during training on the first forward, so every training checkpoint
 already carries the cache. Checkpoints without the buffers (the RoboCasa warm start) still load:
@@ -25,6 +30,7 @@ import torch
 import torch.nn as nn
 
 from fluxvla.engines import VLM_BACKBONES
+from fluxvla.engines.utils.name_map import str_to_dtype
 from fluxvla.models.backbones.vlms.cosmos25 import Cosmos25Backbone
 
 logger = logging.getLogger(__name__)
@@ -60,11 +66,22 @@ class Cosmos25BackbonePromptCache(Cosmos25Backbone):
     Args:
         drop_text_encoder: Remove the text encoder after construction (serving). The model
             then needs a checkpoint whose cache matches the serving prompt's token ids.
+        transformer_torch_dtype: Optional dtype for the transformer's parameters only (see
+            module docstring). ``None`` keeps ``torch_dtype``.
         **kwargs: Passed to :class:`Cosmos25Backbone`.
     """
 
-    def __init__(self, *args, drop_text_encoder: bool = False, **kwargs) -> None:
+    def __init__(self, *args, drop_text_encoder: bool = False,
+                 transformer_torch_dtype: Optional[Any] = None, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        if transformer_torch_dtype is not None:
+            dtype = (str_to_dtype(transformer_torch_dtype)
+                     if isinstance(transformer_torch_dtype, str) else transformer_torch_dtype)
+            # Parameters only (meta tensors stay meta): buffers keep the upstream construction
+            # dtype, which the architecture-only build deliberately avoids casting (cosmos25.py).
+            for param in self.transformer.parameters():
+                if param.dtype != dtype:
+                    param.data = param.data.to(dtype)
         width = text_encoder_embed_width(self.text_encoder.config)
         cross_in = getattr(getattr(self.transformer, 'config', None),
                            'crossattn_proj_in_channels', None)
@@ -143,6 +160,9 @@ class Cosmos25BackbonePromptCache(Cosmos25Backbone):
         # Encode one row in the cache dtype, store it, and serve every call (this one included)
         # from the buffer, so a miss and later hits are bit-identical. The real encoder runs in
         # bf16, so storing its output in the bf16 buffer is lossless.
+        # Bit-identity with the upstream uncached path relies on the text encoder staying bf16
+        # (an FSDP-ignored module, kept in its checkpoint dtype by the runner); warn otherwise.
+        self._warn_if_encoder_not_cache_dtype()
         embeds = super()._encode_lang_tokens(input_ids[:1], encoder_device,
                                              self.prompt_cache_embeds.dtype)
         with torch.no_grad():
@@ -150,6 +170,19 @@ class Cosmos25BackbonePromptCache(Cosmos25Backbone):
             self.prompt_cache_tokens.copy_(input_ids[:1])
             self.prompt_cache_valid.fill_(1)
         return self._from_cache(batch, device, dtype)
+
+    def _warn_if_encoder_not_cache_dtype(self) -> None:
+        """Warn once if the encoder's (first) parameter dtype differs from the cache dtype."""
+        if getattr(self, '_warned_encoder_dtype', False):
+            return
+        cache_dtype = self.prompt_cache_embeds.dtype
+        param = next(iter(self.text_encoder.parameters()), None)
+        if param is not None and param.dtype != cache_dtype:
+            self._warned_encoder_dtype = True
+            logger.warning(
+                'DiT4DiT prompt cache: text encoder runs in %s but the cache is %s; the '
+                'cached embedding is rounded and is not bit-identical to the uncached path.',
+                param.dtype, cache_dtype)
 
     def _text_encoder_device(self) -> torch.device:
         for param in self.text_encoder.parameters():
