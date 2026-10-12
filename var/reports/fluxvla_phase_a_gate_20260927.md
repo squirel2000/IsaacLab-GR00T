@@ -2,6 +2,9 @@
 
 ## 結論:Gate A **PASS**
 
+> **更新（2026-10-05）：** 原本的數字（59 對 72）是在 env 的 reset 漏設拇指 `thumb_cmc_yaw` 的情況下測得的（修正前拇指約 0.3，訓練資料是 1.05）。修正 env、兩邊使用相同的 eval 設定之後：Isaac-GR00T N1.7 是 **85/100**（[76.7%, 90.7%]），FluxVLA GR00T N1.7 是 **90/100**（[82.6%, 94.5%]），**Gate A 仍然 PASS**。詳見 `fluxvla_n17_inference_ablation_20261001.md`。
+
+
 | Arm | Tier | Success | SR | 95% Wilson CI |
 |---|---|---|---|---|
 | Isaac-GR00T N1.7(sim0519,150k,baseline) | clean | 59/100 | 59.0% | [49.2%, 68.1%] |

@@ -15,8 +15,19 @@ class EpisodeDataSaver:
         # Cumulative across all episodes in this run — matches LeRobot's global `index` column.
         self._global_index = 0
 
-    def save_episode(self, episode_counter, image_list, action_list, joint_pos_list, episode_result):
-        """Save video and action data for the episode."""
+    def save_episode(self, episode_counter, image_list, action_list, joint_pos_list, episode_result,
+                      obs_diag_list=None, final_diag=None, first_step_diag=None):
+        """Save video and action data for the episode.
+
+        obs_diag_list: optional list of per-step dicts (one per step, same length as
+            action_list), e.g. from utils.obj_pose_diag.extract_step_diag_columns. Keys
+            vary by task -- only whatever a given task actually exposes. Written as
+            extra parquet columns; a step's dict may be missing a key another step has
+            (e.g. a column that only showed up from a given frame onward), in which
+            case that cell is left null (None/NaN) rather than dropping the column.
+        final_diag / first_step_diag: optional dicts written verbatim into
+            episode_XXX_meta.json under those same keys.
+        """
         # Determine category folder based on termination reason
         category_folder = episode_result
 
@@ -59,8 +70,9 @@ class EpisodeDataSaver:
         np.savetxt(csv_path, np.hstack((episode_actions, episode_joint_pos)), delimiter=",", header=header, comments="")
 
         # LeRobot-style parquet (loose layout — sits inside the existing episode_NNN folder).
-        self._save_episode_parquet(episode_dir, episode_counter, episode_actions, episode_joint_pos)
-        self._save_episode_meta(episode_dir, episode_counter, episode_result, len(action_list))
+        self._save_episode_parquet(episode_dir, episode_counter, episode_actions, episode_joint_pos, obs_diag_list)
+        self._save_episode_meta(episode_dir, episode_counter, episode_result, len(action_list),
+                                 final_diag, first_step_diag)
 
         num_joints = episode_actions.shape[1]
         num_plots_per_fig = 4
@@ -92,8 +104,16 @@ class EpisodeDataSaver:
             plt.savefig(os.path.join(episode_dir, f"actions_ep{episode_counter:03d}_part{fig_idx+1}.png"))
             plt.close(fig)
 
-    def _save_episode_parquet(self, episode_dir, episode_counter, episode_actions, episode_joint_pos):
-        """Write a LeRobot-v2-style parquet (loose layout — same schema, kept inside episode_NNN/)."""
+    def _save_episode_parquet(self, episode_dir, episode_counter, episode_actions, episode_joint_pos,
+                               obs_diag_list=None):
+        """Write a LeRobot-v2-style parquet (loose layout — same schema, kept inside episode_NNN/).
+
+        obs_diag_list (optional): per-step dicts of extra diagnostic columns (object
+        pose / subtask / hand position -- see utils.obj_pose_diag). These are additive:
+        the existing columns (observation.state, action, timestamp, ...) are untouched,
+        and a task that doesn't supply obs_diag_list (or supplies only empty dicts)
+        produces exactly the same parquet as before this feature existed.
+        """
         actions = np.asarray(episode_actions, dtype=np.float64)
         states = np.asarray(episode_joint_pos, dtype=np.float64)
         num_steps = actions.shape[0]
@@ -112,9 +132,23 @@ class EpisodeDataSaver:
             "index": global_index,
             "task_index": np.zeros(num_steps, dtype=np.int64),
         })
+
+        if obs_diag_list:
+            # Union of keys across all steps, in first-seen order -- a key that only
+            # appears from some step onward still gets a full-length column, null
+            # (None) before it was available, instead of being dropped or misaligning.
+            column_names = []
+            for step_diag in obs_diag_list:
+                for key in step_diag:
+                    if key not in column_names:
+                        column_names.append(key)
+            for key in column_names:
+                df[key] = [step_diag.get(key) for step_diag in obs_diag_list]
+
         df.to_parquet(os.path.join(episode_dir, f"episode_{episode_counter:03d}.parquet"), index=False)
 
-    def _save_episode_meta(self, episode_dir, episode_counter, episode_result, num_steps):
+    def _save_episode_meta(self, episode_dir, episode_counter, episode_result, num_steps,
+                            final_diag=None, first_step_diag=None):
         meta = {
             "episode_index": episode_counter - 1,
             "episode_counter": episode_counter,
@@ -123,5 +157,9 @@ class EpisodeDataSaver:
             "task_index": 0,
             "task": self.task_description[0] if self.task_description else "",
         }
+        if final_diag is not None:
+            meta["final_diag"] = final_diag
+        if first_step_diag is not None:
+            meta["first_step_diag"] = first_step_diag
         with open(os.path.join(episode_dir, f"episode_{episode_counter:03d}_meta.json"), "w") as f:
             json.dump(meta, f, indent=2)
