@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
+import zipfile
 from pathlib import Path
 
 import run_finetune as rf
@@ -16,6 +17,8 @@ import pipeline_progress as pp
 from gpu_monitor import connect_with_retry
 from training_monitor import build_finetune_cfg, info_from_state
 from pipeline_logging import get_logger
+from pipeline_paths import REPO_ROOT
+from pipeline_retry import retry
 
 log = get_logger("download")
 
@@ -28,11 +31,62 @@ def _size(p: Path) -> int:
         return 0
 
 
-def run(config: dict, state) -> Path:
-    """DOWNLOADING stage entry point: fetch + verify the finished run's zip locally."""
+def extract_to_checkpoint_dir(zip_local: Path, checkpoint_output_dir: str) -> Path:
+    """Extract the downloaded zip's single top-level run directory into
+    `checkpoint_output_dir` (workspace-relative, e.g. "artifacts/checkpoints/gr00t/").
+
+    Replaces the old cross-machine SSH deploy: since the orchestrator now runs directly
+    on asus-4090, "deploying" a checkpoint is just placing it at its final local path.
+
+    A relative `checkpoint_output_dir` is resolved against REPO_ROOT, not the process
+    cwd, so all stages use the same checkpoint location.
+    """
+    dest_root = Path(checkpoint_output_dir)
+    if not dest_root.is_absolute():
+        dest_root = REPO_ROOT / dest_root
+    dest_root.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_local) as zf:
+        top_level = {name.split("/")[0] for name in zf.namelist() if name.strip("/")}
+        zf.extractall(dest_root)
+    if len(top_level) != 1:
+        raise RuntimeError(f"expected exactly one top-level dir in {zip_local}, found {top_level}")
+    run_dir = dest_root / next(iter(top_level))
+    _backfill_checkpoint_weight_symlinks(run_dir)
+    return run_dir
+
+
+def _backfill_checkpoint_weight_symlinks(run_dir: Path) -> None:
+    """Symlink the run dir's top-level `model-*.safetensors` into each `checkpoint-*/`
+    subdirectory that's missing them.
+
+    `package_checkpoint`'s zip deliberately excludes these files from `checkpoint-*/` to
+    avoid shipping the multi-GB weights twice (they already live at the run dir's top
+    level) — but `agents/evalbot/harness/run_eval.py`'s shared `resolve_checkpoint()`
+    auto-descends into any `checkpoint-*` subdirectory it finds, assuming it's a
+    self-contained HF checkpoint, and fails to load a model with no weight files there.
+    Found live (2026-09-19). Symlinks (not copies) keep local disk usage unchanged.
+    """
+    weight_files = list(run_dir.glob("model-*.safetensors"))
+    if not weight_files:
+        return
+    for ckpt_dir in run_dir.glob("checkpoint-*"):
+        if not ckpt_dir.is_dir():
+            continue
+        for wf in weight_files:
+            link = ckpt_dir / wf.name
+            if not link.exists():                 # exists() follows symlinks; skip if already there
+                link.symlink_to(Path("..") / wf.name)
+
+
+def run(config: dict, state, plugin) -> Path:
+    """DOWNLOADING stage entry point: fetch, verify, and extract to the final local path."""
     retry_max = int(config["training"]["connect_retry_max"])
-    _, profile = pc.resolve_profile(config, state.profile)
-    cfg = build_finetune_cfg(config, profile, state.get("gpu_id") or 0)
+    _, model_cfg = pc.resolve_model(config, state.model)
+    # No live Pegasus session here (this stage only downloads+extracts locally) --
+    # prepare_dataset(..., s=None) skips the reuse-check and just resolves the plugin's
+    # own dataset path, same as training_monitor.stop_run does for the same reason.
+    dataset_path = plugin.prepare_dataset(model_cfg["dataset_key"], model_cfg, s=None)
+    cfg = build_finetune_cfg(config, model_cfg, plugin, state.get("gpu_id") or 0, dataset_path)
     info = info_from_state(cfg, state)             # reconstructed from pipeline state
     s = connect_with_retry(config)
     local_path = Path(cfg["local_dir"]) / info["zip_name"]
@@ -60,28 +114,27 @@ def run(config: dict, state) -> Path:
     th = threading.Thread(target=_feeder, daemon=True)
     th.start()
 
-    last = None
     try:
-        for attempt in range(1, retry_max + 1):
-            try:
-                got = rf.download(s, cfg, info)     # resumable + size + sha256 verified
-                size = _size(Path(got))
-                state.record_outputs(zip_local=str(got), zip_size=size)
-                pp.update("download", done=size, total=total or size, pct=100,
-                          rate_mbps=0, eta_sec=0)
-                log.info("Downloaded + verified %s (%d bytes).", got, size)
-                return Path(got)
-            except SystemExit as e:                 # verification/status error
-                last = e
-                log.warning("download attempt %d/%d failed: %s", attempt, retry_max, e)
-                time.sleep(10)
-            except Exception as e:                  # noqa: BLE001 - network etc.: reconnect
-                last = e
-                log.warning("download attempt %d/%d errored (%s); reconnecting",
-                            attempt, retry_max, type(e).__name__)
+        def download_once():
+            got = rf.download(s, cfg, info)          # resumable + size + sha256 verified
+            size = _size(Path(got))
+            state.record_outputs(zip_local=str(got), zip_size=size)
+            pp.update("download", done=size, total=total or size, pct=100,
+                      rate_mbps=0, eta_sec=0)
+            log.info("Downloaded + verified %s (%d bytes).", got, size)
+            extracted = extract_to_checkpoint_dir(Path(got), plugin.checkpoint_output_dir)
+            plugin.postprocess_local_checkpoint(extracted, model_cfg)
+            state.record_outputs(checkpoint_local=str(extracted))
+            log.info("Extracted checkpoint to %s (final local location).", extracted)
+            return extracted
+
+        def reconnect(_attempt, error):
+            nonlocal s
+            if not isinstance(error, SystemExit):
                 s = connect_with_retry(config)
-                time.sleep(10)
-        raise RuntimeError(f"download failed after {retry_max} attempts: {last}")
+
+        return retry(download_once, attempts=retry_max, interval=10, label="download",
+                     on_error=reconnect, exceptions=(Exception, SystemExit))
     finally:
         stop.set()
         th.join(timeout=2)

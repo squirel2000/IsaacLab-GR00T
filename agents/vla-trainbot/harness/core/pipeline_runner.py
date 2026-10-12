@@ -2,19 +2,20 @@
 """End-to-end automation orchestrator for IsaacLab-GR00T fine-tuning.
 
 Walks a persistent state machine
-    IDLE -> GPU_WAIT -> TRAINING -> DOWNLOADING -> DEPLOYING -> REPORTING -> DONE
+    IDLE -> GPU_WAIT -> TRAINING -> EVAL -> DOWNLOADING -> LOCAL_EVAL -> REPORTING -> DONE
 calling one module per stage and persisting progress after each, so a restart resumes
 from where it left off (training keeps running on Pegasus regardless of local drops).
+LOCAL_EVAL runs right after DOWNLOADING lands the checkpoint locally: a full-episode-count
+closed-loop IsaacSim eval directly on this machine, no Pegasus hop needed.
 
-Wi-Fi is managed at stage boundaries: the external network (CJ86GJI4_5G) reaches Pegasus
-for GPU_WAIT/TRAINING/DOWNLOADING; the deployer switches to the LAN (OMAP-Motion-5G) to
-reach asus-4090; finalize switches back to external and confirms internet.
+Pegasus stages require network reachability. DOWNLOADING lands checkpoints at their final
+local path, with no separate deploy step.
 
 Usage (PowerShell):
     python pipeline_runner.py --reset            # start fresh from IDLE
     python pipeline_runner.py --resume           # continue after a disconnect (default)
     python pipeline_runner.py --status           # show current state, do nothing
-    python pipeline_runner.py --profile n1d5     # pick the N1.5 (conda) profile
+    python pipeline_runner.py --model gr00t_n17  # pick the training model
 """
 from __future__ import annotations
 
@@ -29,12 +30,14 @@ import pegasus as pg
 import pipeline_config as pc
 import pipeline_progress as pp
 import net_util
+import pegasus_preflight as pf
 import gpu_monitor
 import training_monitor
 import eval_runner
 import downloader
-import deployer
+import local_eval
 import report_generator
+import training_plugin as tplug
 from pipeline_state import PipelineState, Stage
 from pipeline_paths import LOGS_DIR
 from pipeline_logging import get_logger
@@ -42,7 +45,6 @@ from pipeline_logging import get_logger
 log = get_logger("pipeline")
 
 # Stages that need the external network (to reach Pegasus). EVAL also runs on the H100.
-# DEPLOYING switches to the LAN itself inside deployer.run; REPORTING is purely local.
 _PEGASUS_STAGES = {Stage.GPU_WAIT, Stage.TRAINING, Stage.EVAL, Stage.DOWNLOADING}
 
 HANDLERS = {
@@ -50,48 +52,16 @@ HANDLERS = {
     Stage.TRAINING: training_monitor.run,
     Stage.EVAL: eval_runner.run,
     Stage.DOWNLOADING: downloader.run,
-    Stage.DEPLOYING: deployer.run,
+    Stage.LOCAL_EVAL: local_eval.run,
     Stage.REPORTING: report_generator.generate,
 }
 
 
-def finalize(config: dict, state: PipelineState) -> None:
-    """收尾: return to the external (internet) Wi-Fi after the LAN deploy, confirm online,
-    then free the now-redundant H100 zip (downloaded + deployed already)."""
-    if state.get("finalized"):
-        return
-    if net_util.ensure_external(config):         # stable-ping confirmed; drops LAN if needed
-        log.info("Internet confirmed; back on the external network.")
-        _cleanup_remote_zip(config, state)       # back online -> delete the H100 zip
-        state.record_output("finalized", True)
-    else:
-        log.warning("Could not confirm internet after deploy; switch Wi-Fi to %s manually, then "
-                    "re-run `run` to finish cleanup (the H100 zip was not removed).",
-                    config["wifi"]["external"])
-
-
-def _cleanup_remote_zip(config: dict, state: PipelineState) -> None:
-    """Delete the H100-side run zip once it's downloaded + deployed (frees server space).
-
-    Uses output_dir recorded in state at the end of TRAINING; no-op if absent.
-    """
-    if state.get("remote_zip_removed") or not state.get("output_dir"):
-        return
-    try:
-        out = str(state.get("output_dir")).rstrip("/")
-        zip_path = f"{os.path.dirname(out)}/{os.path.basename(out)}.zip"
-        s = gpu_monitor.connect_with_retry(config)
-        pg.sh(s, f"rm -f {shlex.quote(zip_path)}; echo removed", timeout=60)
-        log.info("Removed H100 zip %s (freed server space).", zip_path)
-        state.record_output("remote_zip_removed", True)
-    except Exception as e:                           # noqa: BLE001
-        log.warning("could not remove H100 zip (free it manually): %s", e)
-
-
-def run_pipeline(config: dict, state: PipelineState, profile_name: str) -> None:
+def run_pipeline(config: dict, state: PipelineState, model_name: str) -> None:
     """Drive the state machine to DONE, resuming from state.current."""
-    state.set_profile(profile_name)
-    log.info("Pipeline start: profile=%s, resuming at %s", profile_name, state.current.value)
+    state.set_model(model_name)
+    plugin = tplug.load_plugin(model_name)
+    log.info("Pipeline start: model=%s, resuming at %s", model_name, state.current.value)
 
     while state.current is not Stage.DONE:
         stage = state.current
@@ -100,12 +70,16 @@ def run_pipeline(config: dict, state: PipelineState, profile_name: str) -> None:
             continue
 
         if stage in _PEGASUS_STAGES:
-            net_util.ensure_reachable(config)    # switch to external only if internet is down
+            pf.ensure_pegasus_tunnel(config)     # fail fast with a clear message if oa-proxy is down
 
         log.info("=== Stage %s (attempt %d) ===", stage.value, state.attempts(stage) + 1)
         state.begin(stage)
         try:
-            HANDLERS[stage](config, state)
+            handler = HANDLERS[stage]
+            if stage in (Stage.TRAINING, Stage.EVAL, Stage.DOWNLOADING, Stage.LOCAL_EVAL):
+                handler(config, state, plugin)
+            else:
+                handler(config, state)
         except SystemExit:
             raise
         except BaseException as e:                   # noqa: BLE001 - record any failure
@@ -116,7 +90,6 @@ def run_pipeline(config: dict, state: PipelineState, profile_name: str) -> None:
         state.complete(stage)
         log.info("Stage %s done -> next: %s", stage.value, state.current.value)
 
-    finalize(config, state)
     _print_summary(state)
 
 
@@ -125,7 +98,7 @@ def _print_summary(state: PipelineState) -> None:
     print("\n" + "=" * 60)
     print("  PIPELINE COMPLETE")
     print("=" * 60)
-    print(f"  profile     : {state.profile}")
+    print(f"  model       : {state.model}")
     print(f"  GPU used    : index {d.get('gpu_id')}")
     if d.get("eval_success_rate") is not None:
         print(f"  eval        : {d['eval_success_rate']*100:.1f}% over {d.get('eval_episodes')} eps")
@@ -140,7 +113,7 @@ def _print_summary(state: PipelineState) -> None:
 def show_status(state: PipelineState) -> None:
     """Print the current stage + per-stage record + key outputs (no side effects)."""
     print(f"current stage : {state.current.value}")
-    print(f"profile       : {state.profile}")
+    print(f"model         : {state.model}")
     for name, rec in state.stages.items():
         line = f"  {name:<12} {rec.get('status','pending'):<12} attempts={rec.get('attempts',0)}"
         if rec.get("error"):
@@ -157,15 +130,48 @@ def show_status(state: PipelineState) -> None:
 # --------------------------------------------------------------------------- #
 #  Reusable commands (shared by this module's main() and trainbot.py)
 # --------------------------------------------------------------------------- #
-def bootstrap(config_path=None, profile=None):
-    """Load config (+ make the Pegasus password authoritative) and the saved state."""
+def resolve_run_model(config: dict, state: PipelineState, cli_model: str | None = None,
+                      reset: bool = False) -> str:
+    """Pick the model for a run, never silently switching an in-flight run's model.
+
+    A run is in flight when the saved state is past IDLE and not DONE and records a model.
+    Then a resume without ``--model`` keeps ``state.model``, and a different ``--model`` is
+    refused unless ``--reset``. Fresh (IDLE/DONE) runs and ``--reset`` keep the usual
+    CLI > active_model order.
+    """
+    in_flight = state.current not in (Stage.IDLE, Stage.DONE) and bool(state.model)
+    if reset or not in_flight:
+        return pc.resolve_model(config, cli_model)[0]
+    if cli_model is None:
+        log.info("Resuming in-flight run at %s with its saved model %s",
+                 state.current.value, state.model)
+        return pc.resolve_model(config, state.model)[0]
+    if cli_model != state.model:
+        raise SystemExit(
+            f"the saved run is in flight at {state.current.value} with model "
+            f"'{state.model}', but --model '{cli_model}' was given. Resume it without "
+            f"--model (or with --model {state.model}), or pass --reset to start a new "
+            f"'{cli_model}' run from IDLE.")
+    return pc.resolve_model(config, cli_model)[0]
+
+
+def bootstrap(config_path=None, model=None, reset=False, check_model=True):
+    """Load config (+ make the Pegasus password authoritative) and the saved state.
+
+    ``check_model`` applies the in-flight guard of :func:`resolve_run_model`; the
+    status/stop commands pass False because they don't drive the pipeline.
+    """
     config = pc.load_config(config_path)
     pw = (config.get("pegasus") or {}).get("password")
     if pw:
         os.environ["PEGASUS_PASSWORD"] = pw
         pg.PEGASUS_PASSWORD = pw
-    profile_name, _ = pc.resolve_profile(config, profile)
-    return config, PipelineState.load(), profile_name
+    state = PipelineState.load()
+    if check_model:
+        model_name = resolve_run_model(config, state, model, reset=reset)
+    else:
+        model_name, _ = pc.resolve_model(config, model)
+    return config, state, model_name
 
 
 def cmd_stop(config, state) -> None:
@@ -195,10 +201,8 @@ def _pid_alive(pid: int) -> bool:
 def _acquire_single_instance_lock() -> None:
     """Refuse to start a second concurrent orchestrator.
 
-    Two runners at once fight over the Wi-Fi (one switching to the LAN for deploy, another to the
-    internet) and append to the same download file — which corrupted a checkpoint and left the
-    laptop off the external SSID. A PID lockfile enforces exactly one; a stale lock from a
-    dead/killed process (e.g. the laptop slept) is reclaimed automatically.
+    Two runners can append to the same download file. A PID lockfile enforces exactly one;
+    a stale lock from a dead or killed process is reclaimed automatically.
     """
     lock = LOGS_DIR / "pipeline.lock"
     if lock.exists():
@@ -217,45 +221,50 @@ def _acquire_single_instance_lock() -> None:
     atexit.register(lambda: lock.exists() and lock.unlink())
 
 
-def cmd_run(config, state, profile_name, reset=False) -> None:
-    """Reset (optional) then drive the pipeline; restore connectivity on failure."""
-    _acquire_single_instance_lock()                  # one orchestrator only (no Wi-Fi/download races)
+def cmd_run(config, state, model_name, reset=False) -> None:
+    """Reset (optional) then drive the pipeline; recheck connectivity on failure."""
+    _acquire_single_instance_lock()                  # one orchestrator only (no download races)
     if reset:
         state.reset()
         pp.clear()
         log.info("State reset to IDLE.")
     try:
-        run_pipeline(config, state, profile_name)
+        run_pipeline(config, state, model_name)
     except SystemExit as e:
         log.error(str(e))
         try:
-            net_util.ensure_reachable(config)    # only switches if actually offline
+            net_util.ensure_reachable(config)
         except Exception:                        # noqa: BLE001
             pass
         raise
 
 
 def add_run_args(ap: argparse.ArgumentParser) -> None:
-    """Attach the run/resume/reset/status/stop + profile/config args (shared with the CLI)."""
+    """Attach the run/resume/reset/status/stop + model/config args (shared with the CLI)."""
+    from training_plugin import MODELS_DIR
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--resume", action="store_true", help="continue from saved state (default)")
     mode.add_argument("--reset", action="store_true", help="reset to IDLE and run from the start")
     mode.add_argument("--status", action="store_true", help="print current state and exit")
     mode.add_argument("--stop", action="store_true", help="terminate the detached run and exit")
-    ap.add_argument("--profile", choices=["n1d5", "n1d7"],
-                    help="training profile (default: config active_profile)")
+    available = sorted(p.name for p in MODELS_DIR.iterdir() if (p / "plugin.py").is_file())
+    ap.add_argument("--model", choices=available,
+                    help="training model (default: config active_model)")
     ap.add_argument("--config", help="path to config.yaml (default: ./config.yaml)")
 
 
 def run_cli(args) -> None:
     """Dispatch a parsed run-args namespace (used by main() and trainbot.py 'run')."""
-    config, state, profile_name = bootstrap(getattr(args, "config", None),
-                                            getattr(args, "profile", None))
+    driving = not (getattr(args, "status", False) or getattr(args, "stop", False))
+    config, state, model_name = bootstrap(getattr(args, "config", None),
+                                          getattr(args, "model", None),
+                                          reset=getattr(args, "reset", False),
+                                          check_model=driving)
     if getattr(args, "status", False):
         return show_status(state)
     if getattr(args, "stop", False):
         return cmd_stop(config, state)
-    cmd_run(config, state, profile_name, reset=getattr(args, "reset", False))
+    cmd_run(config, state, model_name, reset=getattr(args, "reset", False))
 
 
 def main() -> None:

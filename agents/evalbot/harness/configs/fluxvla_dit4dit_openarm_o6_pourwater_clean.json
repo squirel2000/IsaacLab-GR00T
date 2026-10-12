@@ -1,0 +1,13 @@
+{
+  "policy": "fluxvla",
+  "host": "127.0.0.1",
+  "port": 3333,
+  "task": "Isaac-Pour-Water-OpenArm-DexHand-v0",
+  "fluxvla_config": "engines/vla/fluxvla_openarm/configs/dit4dit_openarm_o6_pourwater.py",
+  "model_path": "artifacts/checkpoints/fluxvla/dit4dit/RUN_ID/checkpoints/slim-latest.safetensors",
+  "server_conda_env": "fluxvla",
+  "openarm_hand_type": "linkerhand_o6",
+  "task_description": "take the mug on the mug mat, and pour water from the bottle into the mug.",
+  "timeout_s": 30.0,
+  "connect_timeout": 900.0
+}

@@ -34,7 +34,7 @@ class FakePost:
         return Response()
 
 
-def make_obs(cameras=("video.camera", "video.camera_wrist_L", "video.camera_wrist_R")):
+def make_obs(cameras=("video.camera_head", "video.camera_wrist_L", "video.camera_wrist_R")):
     obs = {c: np.zeros((1, 4, 4, 3), np.uint8) for c in cameras}
     obs.update({
         "state.left_arm": np.zeros((1, 7)), "state.right_arm": np.zeros((1, 7)),
@@ -70,7 +70,11 @@ class Dm05AdapterTest(unittest.TestCase):
         adapter = Dm05ClientAdapter(host="h", port=1, image_prompts=["Head"], _post=FakePost())
         with self.assertRaises(ValueError) as ctx:
             adapter.get_action(make_obs())
-        self.assertIn("image prompt", str(ctx.exception).lower())
+        msg = str(ctx.exception).lower()
+        self.assertIn("image prompt", msg)
+        # All 3 default cameras must be recognised, so the mismatch is 3 vs 1 prompt,
+        # not an accidental one caused by a camera key the adapter doesn't know.
+        self.assertIn("supplied 3 cameras", msg)
 
     def test_action_split_wider_than_the_response_raises(self):
         adapter = Dm05ClientAdapter(host="h", port=1, _post=FakePost(dim=14))

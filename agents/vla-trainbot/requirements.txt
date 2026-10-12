@@ -3,3 +3,6 @@
 # The live progress UI is the web dashboard (stdlib http.server) — no extra UI deps.
 paramiko>=3.0      # SSH/SFTP to the asus-4090 sim box (password auth, cross-platform)
 PyYAML>=6.0        # config.yaml
+pyarrow>=14.0      # dm05's convert_lerobot_to_jsonl.py reads LeRobot's parquet episodes
+                    # -- found missing live 2026-09-23 (Task 11's first launch attempt
+                    # failed at plugin import: ModuleNotFoundError: No module named 'pyarrow')

@@ -1,9 +1,10 @@
 # vla-trainbot — runbook
 
-Trains VLA models (GR00T N1.5/N1.6/N1.7, starVLA) into deployable checkpoints. The
+Trains VLA models (GR00T N1.5/N1.6/N1.7, starVLA, DM0.5) into deployable checkpoints. The
 harness is a resumable state machine: `GPU_WAIT → TRAINING → EVAL → DOWNLOADING →
-DEPLOYING → REPORTING → DONE`, driving a remote H100 (Pegasus) and deploying the
-verified checkpoint back to this machine.
+LOCAL_EVAL → REPORTING → DONE`, driving a remote H100 (Pegasus) for training and running
+the full closed-loop eval locally on this box (asus-4090 — there is no separate deploy hop
+since the orchestrator already runs here).
 
 ## Prerequisites
 
@@ -39,17 +40,19 @@ mimic flow; dataset metadata via
 ## Tests
 
 ```bash
-python3 -m unittest discover -s agents/vla-trainbot/tests   # 64 CPU-only tests
+python3 -m unittest discover -s agents/vla-trainbot/tests   # 110 CPU-only tests
 ```
 
 ## Troubleshooting
 
 - `run/status` exits silently with code 1 → `harness/config/config.yaml` is missing
-  (copy the example first) .
-- Full reference: [harness/PIPELINE.md](harness/PIPELINE.md); illustrated:
-  [agents/docs/pipeline_architecture.html](../docs/pipeline_architecture.html).
-- The remote H100 must have this branch's layout for the EVAL stage
-  (`agents/evalbot/harness/...` paths are resolved on the remote checkout).
+  (copy the example first).
+- **Full reference (stages, commands, config fields, known pitfalls, ablation log):
+  [harness/RUNBOOK.md](harness/RUNBOOK.md)** — this is the canonical, maintained doc;
+  update it in place rather than creating a parallel one.
+- The remote H100 needs `agents/evalbot/harness` + IsaacLab/`env_isaaclab` deployed for the
+  remote EVAL smoke stage — not yet done on this branch, so `eval.enabled: false` by
+  default (LOCAL_EVAL, which runs on asus-4090, is unaffected).
 
 ## Handoffs
 

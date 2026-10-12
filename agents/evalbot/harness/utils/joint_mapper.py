@@ -41,6 +41,30 @@ LINKERHAND_O6_JOINT = [
     'R_thumb_cmc_pitch', 'R_thumb_cmc_yaw',
 ]
 
+def map_joint_pos_to_action_order(joint_pos_flat, full_obs_joint_names, action_joint_names):
+    """Reorder a flat per-joint position array (ordered as `full_obs_joint_names`) into the
+    Isaac action-vector order (`action_joint_names`), by joint name.
+
+    Used to build a warm-start row for the rollout's action filter (`--filter_reset_mode
+    current`): the robot's current joint positions, read from
+    `obs["robot_obs"]["robot_joint_pos"]` (ordered like `full_obs_joint_names`), need to be in
+    the same 26-dim order the filter smooths actions in (`action_joint_names`, i.e.
+    `JointMapper.isaacsim_env_action_joint_names` / what `arm_action_indices()` indexes into)
+    before they can seed `LowPassFilter.reset(init=...)`.
+
+    Returns a [1, len(action_joint_names)] float64 array, matching the shape
+    `map_isaac_obs_to_gr00t_state` and `LowPassFilter.prev_output` use.
+    """
+    pos_by_name = dict(zip(full_obs_joint_names, joint_pos_flat))
+    missing = [name for name in action_joint_names if name not in pos_by_name]
+    if missing:
+        raise KeyError(
+            f"Joint(s) {missing} not present in full_obs_joint_names ({list(full_obs_joint_names)}); "
+            "cannot build the action-order warm-start vector."
+        )
+    return np.array([[pos_by_name[name] for name in action_joint_names]], dtype=np.float64)
+
+
 class JointMapper:
     """
     Handles the mapping of joint observations and actions between IsaacSim
@@ -332,6 +356,15 @@ class JointMapper:
                     env_action_values_fully_step[:, target_idx] = action_values_for_limb_step[:, i]
                 # Warnings for unmapped/missing joints are covered by _validate_joint_names and print_joint_name_info
         return env_action_values_fully_step
+
+    def current_joint_pos_action_order(self, isaac_robot_joint_pos_flat: np.ndarray) -> np.ndarray:
+        """Current joint positions -- e.g. from `obs["robot_obs"]["robot_joint_pos"]` right
+        after an env reset + stabilization -- reordered into the Isaac action-vector order
+        (`isaacsim_env_action_joint_names`). Used to warm-start the rollout's action filter
+        (`--filter_reset_mode current`) instead of resetting it to empty."""
+        return map_joint_pos_to_action_order(
+            isaac_robot_joint_pos_flat, self.isaacsim_full_obs_joint_names, self.isaacsim_env_action_joint_names,
+        )
 
       
 

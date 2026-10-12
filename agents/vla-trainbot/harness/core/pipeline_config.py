@@ -1,12 +1,10 @@
-"""Configuration loading + profile resolution for the automation pipeline.
+"""Configuration loading + model resolution for the automation pipeline.
 
 Reads ``config.yaml`` (see ``config.example.yaml``), deep-merges it over built-in
-defaults, resolves the active training profile (N1.5 conda / N1.7 uv), and builds the
-concrete training command by substituting the detected GPU id and paths into the
-profile's ``train_cmd_template``.
+defaults, and resolves the active training model/plugin.
 
-Pure helpers (``deep_merge`` / ``resolve_profile`` / ``build_train_cmd``) take plain
-dicts so they can be unit-tested without touching the filesystem.
+Pure helpers (``deep_merge`` / ``resolve_model``) take plain dicts so they can be
+unit-tested without touching the filesystem.
 """
 from __future__ import annotations
 
@@ -17,7 +15,7 @@ import yaml
 
 from pipeline_paths import CONFIG_PATH as DEFAULT_CONFIG_PATH
 
-DEFAULT_PROFILE = "n1d7"
+DEFAULT_MODEL = "gr00t_n17"
 
 # Built-in fallbacks for every non-secret, non-path knob. A user config.yaml only needs
 # to specify what differs; anything omitted falls back to these.
@@ -65,41 +63,20 @@ def load_config(path: str | os.PathLike[str] | None = None) -> dict:
     return deep_merge(DEFAULTS, user)
 
 
-def resolve_profile(config: dict, cli_profile: str | None = None) -> tuple[str, dict]:
-    """Pick the active profile: CLI flag > config['active_profile'] > 'n1d7'.
+def resolve_model(config: dict, cli_model: str | None = None) -> tuple[str, dict]:
+    """Pick the active model: CLI flag > config['active_model'] > 'gr00t_n17'.
 
-    Returns ``(name, profile_dict)`` and fails loudly if the name is unknown.
+    Returns ``(name, model_config_dict)`` and fails loudly if the name has no entry
+    under config['models'].
     """
-    profiles = config.get("profiles") or {}
-    name = cli_profile or config.get("active_profile") or DEFAULT_PROFILE
-    if name not in profiles:
+    models = config.get("models") or {}
+    name = cli_model or config.get("active_model") or DEFAULT_MODEL
+    if name not in models:
         raise SystemExit(
-            f"profile '{name}' not in config.profiles "
-            f"(have: {', '.join(sorted(profiles)) or 'none'})"
+            f"model '{name}' not in config.models "
+            f"(have: {', '.join(sorted(models)) or 'none'})"
         )
-    return name, profiles[name]
-
-
-def build_train_cmd(profile: dict, gpu_id: int) -> str:
-    """Substitute {gpu}/{dataset_path}/{output_dir}/{max_steps} into the profile template.
-
-    Collapses the YAML folded-scalar whitespace into a single clean command line, then
-    replaces each placeholder by literal string substitution (so other shell braces, if
-    any, are never touched).
-    """
-    template = profile.get("train_cmd_template")
-    if not template:
-        raise SystemExit("profile has no 'train_cmd_template'")
-    values = {
-        "gpu": str(gpu_id),
-        "dataset_path": str(profile["dataset_path"]),
-        "output_dir": str(profile["output_dir"]),
-        "max_steps": str(profile["max_steps"]),
-    }
-    cmd = " ".join(str(template).split())  # collapse newlines/extra spaces from `>` block
-    for key, val in values.items():
-        cmd = cmd.replace("{" + key + "}", val)
-    return cmd
+    return name, models[name]
 
 
 def get_secret(env_name: str, fallback: str | None = None) -> str | None:

@@ -1,0 +1,19 @@
+# robodojo-evalbot — agent settings (paths always via workspace.yaml keys)
+agent: robodojo-evalbot
+purpose: evaluate existing GR00T-N1.7 / OpenDM checkpoints on RoboDojo's own benchmark via XPolicyLab
+
+engines:
+  - robodojo                    # engines/bench/RoboDojo, pinned ee67a14
+  - isaac_gr00t                 # engines/vla/Isaac-GR00T (canonical N1.7 source; n1d7 is being retired)
+  - opendm                      # source of the OpenDM/DM05 checkpoint (mounted, not copied)
+
+harness: agents/robodojo-evalbot/harness
+checkpoints: gr00t_checkpoints   # workspace.yaml key; also reads engines/vla/opendm/checkpoints directly
+
+outputs:
+  eval_result: engines/bench/RoboDojo/eval_result   # RoboDojo's own working tree, gitignored
+  reports: var/reports
+
+entrypoints:
+  setup_env: bash agents/robodojo-evalbot/harness/setup_policy_env.sh
+  run_eval: bash agents/robodojo-evalbot/harness/run_eval.sh

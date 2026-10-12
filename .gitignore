@@ -24,6 +24,10 @@ __pycache__/
 
 /tmp/
 
+# Auto-generated per-run scratch (pegasus.py wrapper.sh, regenerated from a template + the
+# active model's cfg on every training launch — never meaningful to diff or commit).
+agents/tools/common/tmp/
+
 # Automation pipeline: local config (may hold LAN credentials)
 /config.yaml
 /agents/vla-trainbot/harness/config/config.yaml

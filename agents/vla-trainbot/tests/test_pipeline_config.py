@@ -54,49 +54,22 @@ class LoadConfigTests(unittest.TestCase):
 
 
 class ResolveProfileTests(unittest.TestCase):
-    CFG = {"active_profile": "n1d7",
-           "profiles": {"n1d5": {"train_cwd": "/a"}, "n1d7": {"train_cwd": "/b"}}}
+    CFG = {"active_model": "n1d7",
+           "models": {"n1d5": {"train_cwd": "/a"}, "n1d7": {"train_cwd": "/b"}}}
 
     def test_default_uses_active_profile(self):
-        name, prof = pc.resolve_profile(self.CFG)
+        name, prof = pc.resolve_model(self.CFG)
         self.assertEqual(name, "n1d7")
         self.assertEqual(prof["train_cwd"], "/b")
 
     def test_cli_override(self):
-        name, prof = pc.resolve_profile(self.CFG, cli_profile="n1d5")
+        name, prof = pc.resolve_model(self.CFG, cli_model="n1d5")
         self.assertEqual(name, "n1d5")
         self.assertEqual(prof["train_cwd"], "/a")
 
     def test_unknown_profile_errors(self):
         with self.assertRaises(SystemExit):
-            pc.resolve_profile(self.CFG, cli_profile="nope")
-
-
-class BuildTrainCmdTests(unittest.TestCase):
-    PROFILE = {
-        "dataset_path": "/data/ds",
-        "output_dir": "/data/out",
-        "max_steps": 100000,
-        "train_cmd_template": (
-            "CUDA_VISIBLE_DEVICES={gpu} uv run python launch.py\n"
-            "  --dataset-path {dataset_path} --output-dir {output_dir}\n"
-            "  --gpu-id {gpu} --max-steps {max_steps}"
-        ),
-    }
-
-    def test_substitutes_all_placeholders(self):
-        cmd = pc.build_train_cmd(self.PROFILE, gpu_id=1)
-        self.assertIn("CUDA_VISIBLE_DEVICES=1", cmd)
-        self.assertIn("--gpu-id 1", cmd)              # gpu replaced in BOTH positions
-        self.assertIn("--dataset-path /data/ds", cmd)
-        self.assertIn("--output-dir /data/out", cmd)
-        self.assertIn("--max-steps 100000", cmd)
-        self.assertNotIn("{", cmd)                    # no leftover placeholders
-        self.assertNotIn("\n", cmd)                   # folded to one line
-
-    def test_missing_template_errors(self):
-        with self.assertRaises(SystemExit):
-            pc.build_train_cmd({"dataset_path": "x", "output_dir": "y", "max_steps": 1}, 0)
+            pc.resolve_model(self.CFG, cli_model="nope")
 
 
 if __name__ == "__main__":

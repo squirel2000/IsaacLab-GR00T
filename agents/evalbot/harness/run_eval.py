@@ -106,6 +106,16 @@ def resolve_checkpoint(path: Path) -> Path:
     return max(ckpts, key=lambda d: int(d.name[len("checkpoint-"):])) if ckpts else path
 
 
+def check_fluxvla_checkpoint(ckpt: Path) -> None:
+    """serve.py loads dataset_statistics.json from ckpt.parent.parent; without it the model
+    serves unnormalized actions with no error, so refuse the run up front."""
+    if not ckpt.is_file():
+        raise FileNotFoundError(f"FluxVLA checkpoint must be a .safetensors/.pt file: {ckpt}")
+    stats = ckpt.parent.parent / "dataset_statistics.json"
+    if not stats.is_file():
+        raise FileNotFoundError(f"missing {stats} (expected <run>/dataset_statistics.json next to <run>/checkpoints/)")
+
+
 # --------------------------------------------------------------------------
 # Backend command construction. configs/*.json is the per-backend spec.
 # --------------------------------------------------------------------------
@@ -118,7 +128,13 @@ def server_workdir_activate(policy: str, cfg: dict, env: dict) -> tuple[Path, st
         # besides its own opendm/dataset/ — our registration file (openarm_o6_dataset.py) lives
         # outside that package, so without this export "openarm_o6_pourwater" is never
         # registered and the server falls back to the "demo" dataset's 14-dim ALOHA state_desc.
-        data_path = resolve_path("agents/dm05-trainbot/harness/configs")
+        # Path updated 2026-09-25 (Task 11's dm05 LOCAL_EVAL, AssertionError:
+        # self.dataset_name in CONVERSATION_DATA): agents/dm05-trainbot was retired and this
+        # registration file moved to agents/vla-trainbot/models/dm05/configs/ as part of the
+        # model-plugin restructuring, but this reference was never updated, so it pointed at a
+        # directory containing only a stale __pycache__ (the real .py had already been git-mv'd
+        # away) and register.py silently found nothing to import.
+        data_path = resolve_path("agents/vla-trainbot/models/dm05/configs")
         workdir = resolve_path(cfg["opendm_repo"])
         # Pegasus built OpenDM into a conda env named "opendm" (no working conda on that box
         # historically forced other choices, but this project's dm05-trainbot README documents
@@ -132,6 +148,9 @@ def server_workdir_activate(policy: str, cfg: dict, env: dict) -> tuple[Path, st
         else:
             activate = f"source {shlex.quote(conda_sh)} && conda activate {cfg.get('server_conda_env', 'opendm')}"
         return workdir, f"{activate} && export OPENDM_DATA_PATH={shlex.quote(str(data_path))}"
+    if policy == "fluxvla":
+        return resolve_path("engines/vla/FluxVLA"), \
+            f"source {shlex.quote(conda_sh)} && conda activate {cfg.get('server_conda_env', 'fluxvla')}"
     workdir = resolve_path(cfg.get("server_repo", "engines/vla/Isaac-GR00T"))
     if cfg.get("server_venv"):  # N1.7 and RLDX-1 both live in a uv/.venv, not conda
         return workdir, f"source {shlex.quote(str(workdir / cfg['server_venv']))}/bin/activate"
@@ -176,6 +195,14 @@ def server_cmd(policy: str, cfg: dict, ckpt: Path) -> list[str]:
                 "--data-config.is-history",
                 "--inference-config.max-history-images", str(cfg.get("history_frames", 5)),
                 "--data-config.dataset-name", cfg.get("dataset_name", "openarm_o6_pourwater")]
+    if policy == "fluxvla":
+        # FluxVLA's own ZMQ server. Prints "Server is ready and listening", the same ready
+        # string as GR00T's default, so no server_ready_string override is needed.
+        return ["python3", "-u", "-m", "fluxvla.engines.runners.serving.serve",
+                "--config", str(resolve_path(cfg["fluxvla_config"])),
+                "--ckpt-path", str(ckpt),
+                "--host", cfg.get("host", "127.0.0.1"), "--port", str(cfg["port"]),
+                "--device", "cuda:0", "--dtype", cfg.get("dtype", "bf16")]
     # GR00T N1.6 tyro parses the enum NAME (NEW_EMBODIMENT); N1.7 takes the value.
     ver = cfg.get("version", "N1.5")
     emb = cfg["embodiment_tag"].upper() if ver == "N1.6" else cfg["embodiment_tag"]
@@ -219,11 +246,27 @@ def load_run(run: dict, cfg_dir: Path) -> dict:
     cfg_path = Path(run["config"])
     cfg_path = cfg_path if cfg_path.is_absolute() else cfg_dir / cfg_path
     cfg = json.loads(cfg_path.read_text())
-    return {
+    r = {
         "tag": run["tag"], "policy": run.get("policy", "gr00t"), "cfg": cfg, "cfg_path": cfg_path,
         "ckpt": resolve_checkpoint(resolve_path(run.get("checkpoint") or cfg["model_path"])),
         "save_dir": f"output/infer_record/{run['save_id']}",  # relative to IsaacLab cwd
     }
+    if r["policy"] == "fluxvla":
+        check_fluxvla_checkpoint(r["ckpt"])
+    return r
+
+
+def try_load_run(run: dict, cfg_dir: Path) -> dict | None:
+    """load_run, but a bad fluxvla checkpoint skips just this run instead of aborting the
+    whole schedule (main() calls this from both the sequential loop and the jobs>1 futures
+    list, so gr00t/dm05/other runs in the same runs: list still get evaluated)."""
+    try:
+        return load_run(run, cfg_dir)
+    except FileNotFoundError as e:
+        if run.get("policy") != "fluxvla":
+            raise
+        log(f"=== {run['tag']}: CHECKPOINT INVALID ({e}) -- skipping ===")
+        return None
 
 
 # --------------------------------------------------------------------------
@@ -393,18 +436,25 @@ def main() -> None:
         # Each concurrent run gets its own server port (5555+i) and is reaped independently.
         log(f"=== evaluating {len(to_eval)} runs, up to {jobs} in parallel ===")
         with ThreadPoolExecutor(max_workers=jobs) as ex:
-            futures = [ex.submit(run_batch, load_run(run, cfg_dir), d, run_env, isaaclab,
-                                 isaaclab_act, logdir, headless, 5555 + i)
-                       for i, run in enumerate(to_eval)]
+            futures = []
+            for i, run in enumerate(to_eval):
+                r = try_load_run(run, cfg_dir)
+                if r is not None:
+                    futures.append(ex.submit(run_batch, r, d, run_env, isaaclab,
+                                             isaaclab_act, logdir, headless, 5555 + i))
             for f in futures:
                 f.result()
     else:
         for run in to_eval:
-            run_batch(load_run(run, cfg_dir), d, run_env, isaaclab, isaaclab_act, logdir, headless)
+            r = try_load_run(run, cfg_dir)
+            if r is not None:
+                run_batch(r, d, run_env, isaaclab, isaaclab_act, logdir, headless)
 
     # hand off to analysis: comparison table + figure
-    items = [(run["tag"], logdir / f"{run['tag']}_combined_episodes.log", load_run(run, cfg_dir)["ckpt"])
-             for run in runs if count_eps(logdir / f"{run['tag']}_combined_episodes.log")]
+    loaded = [(run, try_load_run(run, cfg_dir)) for run in runs]
+    items = [(run["tag"], logdir / f"{run['tag']}_combined_episodes.log", r["ckpt"])
+             for run, r in loaded
+             if r is not None and count_eps(logdir / f"{run['tag']}_combined_episodes.log")]
     chart = HERE.parent / "var" / "analysis" / "eval_results.svg"
     chart.parent.mkdir(parents=True, exist_ok=True)
     compare_runs.report(items, chart)

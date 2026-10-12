@@ -6,6 +6,23 @@ class LowPassFilter:
         self.alpha = alpha
         self.prev_output = None  # Store the last smoothed output from the previous batch
 
+    def reset(self, init=None):
+        """Forget the previous chunk's output; call at every episode boundary so a new
+        episode's first action is not blended with the previous episode's last one.
+
+        init: optional warm-start value, shaped like one action row (e.g. [1, D], a
+        torch.Tensor or array-like). When given, `prev_output` is seeded with it instead of
+        left empty, so the next `filter()` call's first output is
+        `alpha * a0 + (1 - alpha) * init` rather than the raw `a0` unsmoothed. This is how
+        an episode reset can warm-start the filter with the robot's current pose instead of
+        jumping straight to the first raw predicted action.
+        """
+        if init is None:
+            self.prev_output = None
+        else:
+            self.prev_output = init if isinstance(init, torch.Tensor) else torch.as_tensor(
+                np.asarray(init), dtype=torch.float32)
+
     def filter(self, actions):
         """
         Apply a first-order low-pass filter to the action sequence

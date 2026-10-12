@@ -1,0 +1,12 @@
+{
+  "host": "localhost",
+  "port": 5555,
+  "task": "Isaac-Pour-Water-OpenArm-DexHand-v0",
+  "model_path": "artifacts/checkpoints/gr00t/N1_7_pourwater_bimanual_sim0519_lr5e5_0921",
+  "version": "N1.7",
+  "embodiment_tag": "new_embodiment",
+  "openarm_hand_type": "linkerhand_o6",
+  "server_repo": "engines/vla/Isaac-GR00T",
+  "server_venv": ".venv",
+  "client_pythonpath": "engines/vla/Isaac-GR00T"
+}

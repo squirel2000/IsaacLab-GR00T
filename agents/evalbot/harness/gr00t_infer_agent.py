@@ -89,6 +89,7 @@ from utils.joint_mapper import JointMapper
 from utils.filter import LowPassFilter, MovingAverageFilter
 from utils.episode_data_saver import EpisodeDataSaver
 from utils.run_manifest import build_initial_manifest, finalize_manifest, write_manifest
+from utils.obj_pose_diag import compute_final_diag, extract_step_diag_columns
 
 
 TASK_SCENES = ["Cabinet-Pour", "Can-Sorting", "Cube-Stack", "Pour-Water"]
@@ -239,6 +240,9 @@ def main():
     image_list = []
     action_list = []
     joint_pos_list = []
+    # Per-step object-pose/subtask-term/hand-position diagnostics (pour-water only;
+    # extract_step_diag_columns returns {} for tasks that expose none of this).
+    step_diag_list = []
     timestamp = datetime.now().strftime("%Y%m%d%H%M")
     output_dir = os.path.join(args_cli.save_dir, timestamp)
     os.makedirs(output_dir, exist_ok=True)
@@ -274,6 +278,16 @@ def main():
     filter = LowPassFilter(alpha=0.3)
     #filter = MovingAverageFilter(window_size=3)
 
+    def build_filter_reset_init(obs):
+        """Warm-start value for `filter.reset(init=...)`: the robot's current joint positions
+        (post-reset, post-stabilization `obs`) in the Isaac action-vector order. The filter's
+        first output then blends the first predicted action with the pose the arm starts from,
+        instead of jumping unsmoothed from the init pose (an empty reset measured worse:
+        FluxVLA N1.7 100 ep, 70% vs 80%)."""
+        robot_joint_pos = obs["robot_obs"]["robot_joint_pos"].cpu().numpy().astype(np.float64)
+        action_order_pos = joint_mapper.current_joint_pos_action_order(robot_joint_pos[0])
+        return torch.tensor(action_order_pos, dtype=torch.float32, device=env.device)
+
     while simulation_app.is_running():
         
         # run everything in inference mode
@@ -284,12 +298,14 @@ def main():
                 print("[INFO] The environment was reset due to detection of [R/M] being pressed.")
                 do_env_reset = False
                 obs = run_stabilization(env, default_idle_actions_tensor) # Run stabilization again
+                filter.reset(init=build_filter_reset_init(obs))
                 episode_start_sim_time = env.sim.current_time # Reset episode start time
                 episode_counter += 1
                 step_counter = 0      # Reset step_counter for the new episode
                 image_list = []
                 action_list = []
                 joint_pos_list = []
+                step_diag_list = []
                 episode_result = ""
 
             # --- 1. Process observations ---
@@ -356,9 +372,8 @@ def main():
             env_action_values_fully_step = joint_mapper.map_gr00t_action_to_isaac_action(gr00t_action)
             actions_seqs = torch.tensor(env_action_values_fully_step, dtype=torch.float32, device=env.device).unsqueeze(1) # (16, 1, 28)
             
-            if args_cli.filter: 
-                smoothed_actions = filter.filter(actions_seqs)
-                actions_seqs=smoothed_actions
+            if args_cli.filter:
+                actions_seqs = filter.filter(actions_seqs)
 
             # --- 5. Step environment ---
             for action in actions_seqs: # Step every predicted action
@@ -368,6 +383,15 @@ def main():
                 image_list.append(camera_image[0])
                 action_list.append(action.cpu().numpy()[0])
                 joint_pos_list.append(obs["robot_obs"]["robot_joint_pos"].cpu().numpy()[0])
+                # Never allowed to break the rollout: extract_step_diag_columns already
+                # swallows missing keys/entities internally, but guard the call itself
+                # too in case `obs`/`env` are a shape it doesn't expect at all.
+                try:
+                    step_diag_list.append(extract_step_diag_columns(obs, env))
+                except Exception as e:  # noqa: BLE001
+                    print(f"[WARN] extract_step_diag_columns failed at step {step_counter}: "
+                          f"{type(e).__name__}: {e}")
+                    step_diag_list.append({})
                 step_counter += 1
                 # Interrupt action sequence step
                 if terminated or truncated or success: break
@@ -414,24 +438,53 @@ def main():
                           f"({len(server_latency_per_epi)} infer nums)")
                 
                 if data_saver: # and (terminated or truncated): # or other condition (currently only records truncated/terminated)
+                    # Episode-summary diagnostics (pour-water only): re-derive task_done's
+                    # per-env math from the last step's diag columns, plus the robot's
+                    # joint state at the episode's very first step. Best-effort -- a
+                    # missing key (any other task) just leaves these as None, same as
+                    # step_diag_list being full of {} already does for the parquet.
+                    final_diag = None
+                    first_step_diag = None
+                    try:
+                        if step_diag_list:
+                            last = step_diag_list[-1]
+                            if "obs.bottle_pose" in last and "obs.subtask.mug_placed" in last \
+                                    and "obs.hand_pos_left" in last and "obs.hand_pos_right" in last:
+                                final_diag = compute_final_diag(
+                                    mug_placed=last["obs.subtask.mug_placed"],
+                                    bottle_pos=last["obs.bottle_pose"][:3],
+                                    left_hand=last["obs.hand_pos_left"],
+                                    right_hand=last["obs.hand_pos_right"],
+                                )
+                        if joint_pos_list:
+                            first_step_diag = {"hand_joint_state": np.asarray(joint_pos_list[0]).tolist()}
+                    except Exception as e:  # noqa: BLE001
+                        print(f"[WARN] episode diag summary failed for episode {episode_counter}: "
+                              f"{type(e).__name__}: {e}")
+                        final_diag = None
+
                     # The success/failure result above is the metric this whole run exists to
                     # collect; video/parquet/plot saving is supplementary. A save failure (seen
                     # in practice: a missing pandas parquet engine) must not cost the remaining
                     # episodes of a long run — log it and keep collecting.
                     try:
-                        data_saver.save_episode(episode_counter, image_list, action_list, joint_pos_list, episode_result)
+                        data_saver.save_episode(episode_counter, image_list, action_list, joint_pos_list, episode_result,
+                                                 obs_diag_list=step_diag_list, final_diag=final_diag,
+                                                 first_step_diag=first_step_diag)
                     except Exception as e:  # noqa: BLE001
                         print(f"[WARN] data_saver.save_episode failed for episode {episode_counter}: "
                               f"{type(e).__name__}: {e}")
 
                 obs, _ = env.reset()  # Reset the environment
                 obs = run_stabilization(env, default_idle_actions_tensor) # Run stabilization again
+                filter.reset(init=build_filter_reset_init(obs))
                 episode_start_sim_time = env.sim.current_time # Reset episode start time
                 episode_counter += 1
                 step_counter = 0      # Reset step_counter for the new episode
                 image_list = []
                 action_list = []
                 joint_pos_list = []
+                step_diag_list = []
                 infer_time_per_epi = []
                 server_latency_per_epi = []
 
