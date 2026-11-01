@@ -1,0 +1,23 @@
+diff --git a/policy/task_settings.json b/policy/task_settings.json
+index dd90b0c..02f6a15 100644
+--- a/policy/task_settings.json
++++ b/policy/task_settings.json
+@@ -38,5 +38,17 @@
+     "grasp_classify": {
+         "camera_type": "head",
+         "downsample": 1
++    },
++    "ovt_weight_classify": {
++        "camera_type": "all",
++        "downsample": 1
++    },
++    "ovt_hardness_classify": {
++        "camera_type": "all",
++        "downsample": 1
++    },
++    "ovt_roughness_classify": {
++        "camera_type": "all",
++        "downsample": 1
+     }
+ }
+\ No newline at end of file

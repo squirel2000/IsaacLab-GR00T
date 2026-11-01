@@ -4,6 +4,11 @@
 Library + CLI for upload / download / remote-exec against the password-protected
 Jupyter server, so the web UI is no longer the only way to move data or run scripts.
 
+Linux (asus-4090): the server is NOT reachable directly. Start the SOCKS5 tunnel (~/bin/oa-proxy, i.e.
+        ssh -N -D 127.0.0.1:1080 gallop-lab-server) and `source agents/tools/common/pegasus_env.sh` (sets
+        ALL_PROXY=socks5h://127.0.0.1:1080 and REQUESTS_CA_BUNDLE to the ASUS CA bundle). A ConnectTimeout on
+        /pegasus/login means the tunnel or these variables are missing — NOT a Wi-Fi or routing problem.
+
 Auth:   set the password in the environment (never hard-code it):
             PowerShell:  $env:PEGASUS_PASSWORD = 'eksncl#...'
         otherwise it is prompted interactively.

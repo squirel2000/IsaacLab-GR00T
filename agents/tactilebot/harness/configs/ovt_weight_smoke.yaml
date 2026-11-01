@@ -1,0 +1,18 @@
+# Smoke: 50 training steps on 5 demos, 2 eval episodes per variant. Proves the whole pipeline before the real run.
+name: ovt_weight_smoke
+univtac_key: univtac45
+conda_env: UniVTAC-isaac45
+task_config: demo
+ep_num: 5
+episodes: 2
+base_seed: 5100000
+smoke: true
+data_in_place: true
+task_camera: {ovt_weight_classify: all}
+gpu_min_free_mb: 11500
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: ovt_weight_classify, variant: vision_only, train: true}
+  - {task: ovt_weight_classify, variant: tactile, train: true}
+  - {task: ovt_weight_classify, variant: univtac, train: true}

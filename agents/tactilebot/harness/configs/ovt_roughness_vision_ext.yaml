@@ -1,0 +1,17 @@
+# Extension (decided 2026-10-18 after the borderline validity result): evaluate vision_only on 100 more episodes (seeds continue after 5300099) for a total of 200. Same experiment name, so it resumes in var/results/ovt_roughness.
+# OpenViTac roughness classification（光滑 vs 粗糙網格；有視覺洩漏，只報數字）。
+# 示範由 collect_ovt.py 就地收集（data_in_place）。
+name: ovt_roughness
+univtac_key: univtac45
+conda_env: UniVTAC-isaac45
+task_config: demo
+ep_num: 100
+episodes: 200
+base_seed: 5300000      # collection uses seeds <= 400 (--max-seed)
+data_in_place: true
+task_camera: {ovt_roughness_classify: all}
+gpu_min_free_mb: 11500
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: ovt_roughness_classify, variant: vision_only, train: true}

@@ -1,0 +1,96 @@
+diff --git a/scripts/install.sh b/scripts/install.sh
+index 8efc259..0e8e45c 100644
+--- a/scripts/install.sh
++++ b/scripts/install.sh
+@@ -1,7 +1,7 @@
+ #!/bin/bash
+ set -e
+ 
+-CONDA_ENV_NAME="UniVTAC"
++CONDA_ENV_NAME="${UNIVTAC_CONDA_ENV:-UniVTAC}"
+ load_env() {
+     if [ -z "$CONDA_PREFIX" ]; then
+         echo "Conda environment is not activated. Please activate the conda environment and run the script again."
+@@ -9,11 +9,10 @@ load_env() {
+     fi
+     conda_base=$(conda info --base)
+ 
+-    source ~/.bashrc
+     source ${conda_base}/etc/profile.d/conda.sh
+ 
+     # step 1: create conda environment
+-    is_conda_env_exists=$(conda env list | grep ${CONDA_ENV_NAME})
++    is_conda_env_exists=$(conda env list | grep -w "${CONDA_ENV_NAME}" || true)
+     if [ -z "$is_conda_env_exists" ]; then
+         echo "Creating conda environment '${CONDA_ENV_NAME}'..."
+         conda create -n ${CONDA_ENV_NAME} python=3.10 -y
+@@ -60,7 +59,6 @@ if ${pip_exe} show isaaclab >/dev/null 2>&1; then
+ else
+     echo "Installing isaaclab..."
+     # install dependencies via apt (Ubuntu)
+-    sudo apt install cmake build-essential
+ 
+     cd third_party
+     if [ -d "IsaacLab" ]; then
+@@ -80,7 +78,6 @@ if ${pip_exe} show nvidia_curobo >/dev/null 2>&1; then
+     echo "curobo is already installed. Skipping installation..."
+ else
+     echo "Installing curobo..."
+-    sudo apt install git-lfs
+     
+     cd third_party
+     if [ -d "curobo" ]; then
+@@ -106,8 +103,6 @@ else
+     ${uv_exe} pip install warp-lang==1.0.0 --no-build-isolation
+     ${uv_exe} pip install -e . --no-build-isolation
+ 
+-    echo "Running curobo tests..."
+-    python3 -m pytest .
+     cd ../..
+ fi
+ 
+@@ -121,8 +116,6 @@ else
+     ${uv_exe} pip uninstall torch_scatter -y
+     ${uv_exe} pip install torch_scatter==2.1.2 -f https://data.pyg.org/whl/torch-2.5.1+cu124.html
+ 
+-    echo "Running tacex tests..."
+-    python ./scripts/reinforcement_learning/skrl/train.py --task TacEx-Ball-Rolling-Tactile-RGB-v0 --num_envs 512 --enable_cameras --livestream 2
+     cd ../..
+ fi
+ 
+@@ -134,22 +127,15 @@ else
+ 
+     current_dir=$(pwd)
+ 
+-    if [ -d "Toolchain" ]; then
+-        echo "Toolchain directory already exists. Skipping cloning vcpkg..."
+-        mkdir ~/Toolchain
+-        cd ~/Toolchain
+-        git clone https://github.com/microsoft/vcpkg.git
+-        cd vcpkg
+-        ./bootstrap-vcpkg.sh -disableMetrics
++    # tactilebot patch: project-local vcpkg, no ~/Toolchain, no ~/.bashrc edits
++    VCPKG_ROOT="${UNIVTAC_VCPKG_ROOT:-${current_dir}/.cache/toolchains/vcpkg}"
++    if [ ! -x "${VCPKG_ROOT}/vcpkg" ]; then
++        mkdir -p "$(dirname "${VCPKG_ROOT}")"
++        [ -d "${VCPKG_ROOT}" ] || git clone https://github.com/microsoft/vcpkg.git "${VCPKG_ROOT}"
++        "${VCPKG_ROOT}/bootstrap-vcpkg.sh" -disableMetrics
+     fi
++    export CMAKE_TOOLCHAIN_FILE="${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+ 
+-    export CMAKE_TOOLCHAIN_FILE="$HOME/Toolchain/vcpkg/scripts/buildsystems/vcpkg.cmake"
+-    if [ -z $(grep "CMAKE_TOOLCHAIN_FILE" ~/.bashrc) ]; then
+-        echo "export CMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE" >> ~/.bashrc
+-    else
+-        sed -i "s|^export CMAKE_TOOLCHAIN_FILE=.*$|export CMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE|g" ~/.bashrc
+-    fi
+-    
+     load_env
+     cd ${current_dir}/third_party/TacEx
+     if [ -d "source/tacex_uipc/build" ]; then
+@@ -161,5 +147,3 @@ fi
+ ${uv_exe} pip install transforms3d trimesh tetgen
+ 
+ echo "Installation completed successfully!"
+-echo "Trying to collect data for grasp classification demo."
+-bash collect_data.sh grasp_classify demo 0

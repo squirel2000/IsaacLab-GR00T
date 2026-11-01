@@ -1,0 +1,104 @@
+{
+  "taxels_per_finger": 52,
+  "fingers": [
+    {
+      "finger": "index",
+      "link": "index_link_3",
+      "shape": {
+        "radius": 0.0075,
+        "straight_length": 0.03,
+        "axis": [
+          0.9455,
+          0.3256,
+          0.0
+        ],
+        "pad_dir": [
+          -0.3256,
+          0.9455,
+          0.0
+        ],
+        "base": [
+          0.0261,
+          -0.0026,
+          0.0
+        ]
+      }
+    },
+    {
+      "finger": "middle",
+      "link": "middle_link_3",
+      "shape": {
+        "radius": 0.0075,
+        "straight_length": 0.03,
+        "axis": [
+          0.9455,
+          0.3256,
+          0.0
+        ],
+        "pad_dir": [
+          -0.3256,
+          0.9455,
+          0.0
+        ],
+        "base": [
+          0.0261,
+          -0.0026,
+          0.0
+        ]
+      }
+    },
+    {
+      "finger": "ring",
+      "link": "ring_link_3",
+      "shape": {
+        "radius": 0.0075,
+        "straight_length": 0.03,
+        "axis": [
+          0.9455,
+          0.3256,
+          0.0
+        ],
+        "pad_dir": [
+          -0.3256,
+          0.9455,
+          0.0
+        ],
+        "base": [
+          0.0261,
+          -0.0026,
+          0.0
+        ]
+      }
+    },
+    {
+      "finger": "thumb",
+      "link": "thumb_link_3",
+      "shape": {
+        "radius": 0.0075,
+        "straight_length": 0.03,
+        "axis": [
+          0.9455,
+          0.3256,
+          0.0
+        ],
+        "pad_dir": [
+          -0.3256,
+          0.9455,
+          0.0
+        ],
+        "base": [
+          0.042,
+          -0.003,
+          0.0
+        ]
+      }
+    }
+  ],
+  "grid": {
+    "rows": 8,
+    "cols": 8,
+    "theta_span_deg": 157.5,
+    "s_start_frac": 0.0,
+    "corner_cut": 2
+  }
+}

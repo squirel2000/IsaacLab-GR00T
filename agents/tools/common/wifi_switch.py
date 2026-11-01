@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""wifi_switch.py - inspect / switch the Wi-Fi network on the built-in adapter.
+"""wifi_switch.py - inspect / switch the Wi-Fi network on the built-in adapter of the WINDOWS laptop.
+
+LEGACY / WINDOWS-ONLY. This describes the old Windows laptop workflow, where reaching the remote H100 "Pegasus"
+meant joining the company Wi-Fi. That is NOT how Pegasus is reached any more, and it never applied to the Linux
+dev box (asus-4090): from Linux, Pegasus is reached through an SSH SOCKS5 tunnel (see
+agents/tools/common/README.md, "Reaching Pegasus", and agents/tools/common/pegasus_env.sh). Switching Wi-Fi or
+adding routes does not make Pegasus reachable from asus-4090.
 
 This machine has ONE Wi-Fi adapter (Intel Wi-Fi 6E AX211, interface alias "Wi-Fi"); it is
 associated with one network at a time and moved between:
     DIT_MB         (2.4 GHz - internet / GitHub push-pull)
-    CJ86GJI4_5G    (5 GHz   - company MIS / remote H100 "Pegasus")
+    CJ86GJI4_5G    (5 GHz   - company MIS network; was used for Pegasus on the Windows laptop only)
     OMAP-Motion-5G (5 GHz   - lab LAN / asus-4090)
 
 STATUS works WITHOUT admin: it reads `Get-NetConnectionProfile` (the Windows NLA "network

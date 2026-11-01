@@ -1,0 +1,21 @@
+# A1b — retrain ACT on Isaac Sim 5.1 data (50 demos), evaluate 100 episodes each
+name: a1b
+univtac_key: univtac
+conda_env: UniVTAC-isaac51
+task_config: clean51
+ep_num: 50
+episodes: 100
+base_seed: 1000000
+gpu_min_free_mb: 11500   # one Isaac Sim eval ~9.8 GB, ACT training ~8.8 GB on a 24 GB card
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: insert_hole, variant: vision_only, train: true}
+  - {task: insert_hole, variant: tactile, train: true}
+  - {task: insert_hole, variant: univtac, train: true}
+  - {task: insert_tube, variant: vision_only, train: true}
+  - {task: insert_tube, variant: tactile, train: true}
+  - {task: insert_tube, variant: univtac, train: true}
+  - {task: lift_can, variant: vision_only, train: true}
+  - {task: lift_can, variant: tactile, train: true}
+  - {task: lift_can, variant: univtac, train: true}

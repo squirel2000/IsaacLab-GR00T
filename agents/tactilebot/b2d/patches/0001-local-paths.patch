@@ -1,0 +1,31 @@
+diff --git a/policy/GR00T_n15_Tactile_Cross/deploy_policy.yml b/policy/GR00T_n15_Tactile_Cross/deploy_policy.yml
+index 21e42cd..cef6c7d 100644
+--- a/policy/GR00T_n15_Tactile_Cross/deploy_policy.yml
++++ b/policy/GR00T_n15_Tactile_Cross/deploy_policy.yml
+@@ -18,7 +18,7 @@ num_episodes: 0
+ # Used by train.sh for finetuning. Points at the local HF cache copy on ssd
+ # (downloaded during the first GR00T training run on 2026-07-28); avoids a
+ # fresh HuggingFace download into ../.cache/huggingface on hdd.
+-base_model_path: /inspire/ssd/project/roboticsystem2/ky26063/bench2dex_stuff/.cache/huggingface/hub/models--nvidia--GR00T-N1.5-3B/snapshots/869830fc749c35f34771aa5209f923ac57e4564e
++base_model_path: /home/asus/Gits/IsaacLab-GR00T/engines/sim/b2d/.cache/GR00T-N1.5-3B
+ 
+ # Used by deploy/eval for the finetuned checkpoint.
+ model_path: null
+diff --git a/policy/GR00T_n15_Tactile_Cross/train.sh b/policy/GR00T_n15_Tactile_Cross/train.sh
+index e28e3fc..c9ccba0 100644
+--- a/policy/GR00T_n15_Tactile_Cross/train.sh
++++ b/policy/GR00T_n15_Tactile_Cross/train.sh
+@@ -140,7 +140,12 @@ fi
+ # =========================================================================
+ # Conda env
+ # =========================================================================
+-source ../miniconda3/bin/activate groot
++if [[ -n "${GR00T_VENV:-}" ]]; then
++    source "${GR00T_VENV}/bin/activate"
++else
++    source "${CONDA_BASE:-$HOME/miniforge3}/etc/profile.d/conda.sh"
++    conda activate "${GR00T_CONDA_ENV:-b2d_gr00t}"
++fi
+ 
+ # =========================================================================
+ # Auto-detect dataset (or use --dataset override)

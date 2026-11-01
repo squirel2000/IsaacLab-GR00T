@@ -1,0 +1,29 @@
+robot_key: openarm_o6_tacmap        # key injected into the official registries
+native_resolution: 240
+max_distance_m: 0.015
+correction_scale: 0.001             # npy points are in mm
+flip_normals: false
+sides: [right, left]
+fingers: [thumb, index, middle, ring, little]
+mesh_for:                           # file under <urdf dir>/<side>/meshes/
+  thumb: thumb_distal.STL
+  index: index_distal.STL
+  middle: middle_distal.STL
+  ring: ring_distal.STL
+  little: pinky_distal.STL
+link_for:                           # URDF link name without the R_/L_ prefix
+  thumb: thumb_distal
+  index: index_distal
+  middle: middle_distal
+  ring: ring_distal
+  little: pinky_distal
+groups:                             # one surface map per group
+  thumb: [thumb]
+  four: [index, middle, ring, little]
+representative:                     # finger whose distal mesh defines the group's map
+  thumb: thumb
+  four: index
+crop:
+  keep_ratio: 0.6                   # keep the distal 60% of the finger length
+  normal_dot_min: 0.2               # keep faces whose normal faces the pad side
+min_hit_rate: 0.60                  # official default is 0.50; rounded pads cannot fill their bounding grid (see spec §8.5)

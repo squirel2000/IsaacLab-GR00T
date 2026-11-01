@@ -1,0 +1,13 @@
+# A1a smoke — 2 episodes of the released univtac checkpoint on insert_hole (Isaac Sim 4.5)
+name: a1a_smoke
+univtac_key: univtac45
+conda_env: UniVTAC-isaac45
+task_config: demo            # the released ckpts were evaluated with task_config demo
+ep_num: 50
+episodes: 2
+base_seed: 1000000
+released: true
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: insert_hole, variant: univtac}

@@ -1,0 +1,16 @@
+# A1d — same 5.1-trained A1b checkpoints, evaluated with task_config demo (render 60) instead of
+# clean51 (render 0, the data-collection config). The released checkpoints were evaluated with demo.
+name: a1d_demo_cfg
+univtac_key: univtac
+conda_env: UniVTAC-isaac51
+task_config: demo
+ckpt_from: clean51
+ep_num: 50
+episodes: 50
+base_seed: 3000000
+gpu_min_free_mb: 11500   # one Isaac Sim eval ~9.8 GB, ACT training ~8.8 GB on a 24 GB card
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: lift_can, variant: vision_only}
+  - {task: insert_tube, variant: vision_only}

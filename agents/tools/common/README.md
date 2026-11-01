@@ -10,6 +10,27 @@ problems and the same transport quirks, so those rules are written once and impo
 | `h100.py` | GPU selection, launch preflight, checkpoint verification, batch splitting |
 | `run_finetune.py` | Legacy one-shot fine-tune driver (kept for reference) |
 
+## Reaching Pegasus (read this before debugging any connection)
+
+From the Linux dev box (asus-4090) Pegasus (`service-cpu-bdml.asus.com`, 172.23.51.26) is **only** reachable through an
+SSH SOCKS5 tunnel — not directly, not by switching Wi-Fi, not by adding a route:
+
+```bash
+~/bin/oa-proxy                                   # = ssh -N -D 127.0.0.1:1080 gallop-lab-server (keep it running)
+ss -ltnp | grep 1080                             # the tunnel must be listening on 127.0.0.1:1080
+source agents/tools/common/pegasus_env.sh        # ALL_PROXY=socks5h://127.0.0.1:1080 + REQUESTS_CA_BUNDLE (ASUS CA)
+python agents/tools/common/pegasus.py run "hostname; nvidia-smi"
+```
+
+- `~/.config/oa-server-proxy/oa-server-proxy.pac` (served by the `oa-pac` user service) sends `service-cpu-bdml.asus.com`
+  to `SOCKS5 127.0.0.1:1080` for browsers; command-line tools use `ALL_PROXY` instead. `pegasus.py` needs PySocks
+  (requests) and python-socks (websocket) — both are in the `env_gr00t` conda env.
+- **`ConnectTimeout` on `/pegasus/login` ⇒ the tunnel is down or `ALL_PROXY`/`REQUESTS_CA_BUNDLE` is not exported.**
+  It is not a Wi-Fi or routing problem: do not switch SSIDs and do not add host routes (a `172.23.51.26/32` route via the
+  `CJ86GJI4` Wi-Fi was tried on 2026-10-19 and does nothing — that network cannot reach Pegasus either).
+- `wifi_switch.py` describes the old Windows-laptop workflow only; ignore it for Pegasus.
+- `agents/vla-trainbot/harness/core/pegasus_preflight.py` implements the same check for the training pipeline.
+
 **Scope**: these rules are about *this shared box*. A local RTX 4090 has one GPU and one user,
 so the idle-selection dance does not apply there — but `plan_batch` and `verify_checkpoint` still
 do, and `h100.py` imports nothing GPU-count-specific.

@@ -1,0 +1,17 @@
+# B1 — Isaac Sim 5.1 diagnosis: retrain vision_only on the head camera only for the two tasks that
+# use head+wrist (insert_tube, lift_can). If success recovers (lift_can ~30%), the 5.1 wrist-camera
+# data/obs is what collapses A1b; if it stays near 0%, the 5.1 data/dynamics themselves are the issue.
+name: b1_head_only_51
+univtac_key: univtac
+conda_env: UniVTAC-isaac51
+task_config: clean51
+ep_num: 50
+episodes: 50
+base_seed: 5000000
+camera_override: head
+gpu_min_free_mb: 11500
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: lift_can, variant: vision_only, train: true}
+  - {task: insert_tube, variant: vision_only, train: true}

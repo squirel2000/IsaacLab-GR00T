@@ -1,0 +1,18 @@
+# OpenViTac weight classification on Isaac Sim 4.5 (spec 2026-10-17). Blocks look identical, only density differs:
+# vision_only should sit near 50%. Demos are collected in place by collect_ovt.py (data_in_place).
+name: ovt_weight
+univtac_key: univtac45
+conda_env: UniVTAC-isaac45
+task_config: demo
+ep_num: 100
+episodes: 100
+base_seed: 5000000      # collection uses seeds <= 400 (--max-seed)
+data_in_place: true
+task_camera: {ovt_weight_classify: all}
+gpu_min_free_mb: 11500
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: ovt_weight_classify, variant: vision_only, train: true}
+  - {task: ovt_weight_classify, variant: tactile, train: true}
+  - {task: ovt_weight_classify, variant: univtac, train: true}

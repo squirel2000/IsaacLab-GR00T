@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Thin wrapper around agents/tools/common/pegasus.py for the Bench2Dex work.
+# Pegasus is reached through the SOCKS5 tunnel (~/bin/oa-proxy -> gallop-lab-server, 127.0.0.1:1080) and the ASUS CA bundle.
+# Usage: pg run "<cmd>" | pg run --script local.sh | pg put LOCAL REMOTE | pg get REMOTE LOCAL | pg ls DIR
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+source "$ROOT/agents/tools/common/pegasus_env.sh"      # checks the tunnel, exports ALL_PROXY + REQUESTS_CA_BUNDLE
+source ~/miniforge3/etc/profile.d/conda.sh
+exec conda run -n env_gr00t --no-capture-output python "$ROOT/agents/tools/common/pegasus.py" "$@"

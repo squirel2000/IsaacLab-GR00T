@@ -24,6 +24,13 @@ __pycache__/
 
 /tmp/
 
+# Local tactile upstream checkouts and worktrees; integration code and patches
+# are versioned under agents/tactilebot/. b2d also holds caches and run artifacts.
+/engines/sim/UniVTAC/
+/engines/sim/UniVTAC-isaac45/
+/engines/sim/OpenViTac/
+/engines/sim/b2d/
+
 # Auto-generated per-run scratch (pegasus.py wrapper.sh, regenerated from a template + the
 # active model's cfg on every training launch — never meaningful to diff or commit).
 agents/tools/common/tmp/
@@ -35,6 +42,7 @@ agents/tools/common/tmp/
 # Per-agent runtime workspace (state, logs, reports, eval recordings) — never versioned.
 # agents/agentbot has its own repo/.gitignore for its var/.
 agents/*/var/
+agents/*/*/var/
 
 # Local environment files
 cookies.txt

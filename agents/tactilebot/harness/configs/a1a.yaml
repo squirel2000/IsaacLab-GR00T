@@ -1,0 +1,19 @@
+# A1a — released checkpoints, Isaac Sim 4.5 (sanity check of the paper's direction)
+name: a1a
+univtac_key: univtac45
+conda_env: UniVTAC-isaac45
+task_config: demo            # the released ckpts were evaluated with task_config demo
+ep_num: 50
+episodes: 50
+base_seed: 1000000
+released: true
+gpu_min_free_mb: 11500   # one Isaac Sim eval ~9.8 GB, ACT training ~8.8 GB on a 24 GB card
+headless: false
+display: {DISPLAY: ":0", XAUTHORITY: /run/user/1000/gdm/Xauthority, XDG_RUNTIME_DIR: /run/user/1000, XDG_SESSION_TYPE: x11}
+runs:
+  - {task: insert_hole, variant: vision_only}
+  - {task: insert_hole, variant: univtac}
+  - {task: insert_tube, variant: vision_only}
+  - {task: insert_tube, variant: univtac}
+  - {task: lift_can, variant: vision_only}
+  - {task: lift_can, variant: univtac}
