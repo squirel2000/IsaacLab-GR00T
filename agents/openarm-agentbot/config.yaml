@@ -1,0 +1,18 @@
+# openarm-agentbot — agent settings
+agent: openarm_agentbot
+purpose: registered OpenArm graph execution and recovery
+engines:
+  - isaaclab
+isaac_python: ~/miniforge3/envs/env_isaaclab/bin/python
+gr00t_script: ~/Gits/openarm_agent_snapshot/gr00t_script_a9d39203
+evalbot_harness: ~/Gits/openarm_agent_snapshot/evalbot_harness
+pydeps: ~/Gits/openarm_agent_snapshot/pydeps
+services:
+  fluxvla: 127.0.0.1:3333
+  sam3: http://127.0.0.1:8114
+deployment: registry/DEPLOYED.json
+outputs:
+  runs: var/runs
+entrypoints:
+  cli: python -m openarm_agent   # agents/openarm-agentbot on PYTHONPATH; commands: run, bench-grasp, train-rrl, bench-rrl, calibrate, build-registry, build-graphs, propose, offline-check
+  run: tools/chain_local.sh

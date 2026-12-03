@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenArm M2 技能登錄</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one long milestone report. Stage line + roadmap on top, then one section per sub-item, newest last.
+   Tokens are shared with the OpenArm history report (v3) so both read as one system. */
+:root {
+  --bg: #F6F7F4; --surface: #FFFFFF; --fg: #1B2430; --muted: #5A6472; --rule: #D9DED6; --code-bg: #EEF1EC;
+  --stage1: #2A63B8; --stage2: #23784A; --percep: #B4531F; --warn: #A3332B; --ok: #23784A; --todo: #8A6D1F;
+  --stage1-soft: #E7EEF8; --stage2-soft: #E4F1E8; --percep-soft: #F8ECE3; --warn-soft: #F7E6E4; --ok-soft: #DCEFE2; --todo-soft: #F5EEDB;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 4rem; }
+.wrap { max-width: 72rem; margin-inline: auto; display: flex; flex-direction: column; gap: 2.4rem; }
+header { padding-block: 2.4rem 0; display: flex; flex-direction: column; gap: 1rem; }
+h1 { font-family: var(--f-display); font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-size: 1.45rem; line-height: 1.35; margin: 0; text-wrap: balance; }
+h3 { font-size: 1.08rem; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 62rem; }
+ul { margin: 0; padding-left: 1.2rem; max-width: 62rem; }
+li + li { margin-top: .25rem; }
+a { color: var(--stage1); }
+.meta { color: var(--muted); font-size: .9rem; }
+.eyebrow { font-size: .78rem; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
+.stage { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; background: var(--surface); border: 1px solid var(--rule);
+  border-left: 5px solid var(--stage2); border-radius: 8px; padding: .6rem 1rem; font-size: .98rem; }
+.stage b { font-family: var(--f-mono); }
+.road { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
+.step { border: 1px solid var(--rule); border-radius: 8px; padding: .5rem .75rem; background: var(--surface); display: flex; flex-direction: column; gap: .15rem; min-width: 0; font-size: .86rem; }
+.step .n { font-family: var(--f-mono); font-size: .78rem; color: var(--muted); }
+.step.done { background: var(--ok-soft); border-color: transparent; }
+.step.now { border: 2px solid var(--todo); background: var(--todo-soft); }
+.step.later { opacity: .72; }
+.pill { font-size: .74rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; align-self: flex-start; }
+.pill.ok { background: var(--ok); color: var(--bg); } .pill.now { background: var(--todo); color: var(--bg); } .pill.later { border: 1px solid var(--rule); color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 1rem; }
+section > .head { display: flex; flex-direction: column; gap: .35rem; border-top: 1px solid var(--rule); padding-top: 1.4rem; }
+.thesis { font-family: var(--f-display); font-size: 1.12rem; line-height: 1.6; border-left: 4px solid var(--fg); padding: .1rem 0 .1rem 1rem; max-width: 60rem; }
+.tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .7rem; }
+.test { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .7rem .95rem; display: flex; flex-direction: column; gap: .25rem; min-width: 0; font-size: .9rem; }
+.test.k1 { border-top: 4px solid var(--stage1); } .test.k2 { border-top: 4px solid var(--stage2); } .test.kp { border-top: 4px solid var(--percep); }
+.s1 { color: var(--stage1); } .s2 { color: var(--stage2); } .pc { color: var(--percep); } .bad { color: var(--warn); } .good { color: var(--ok); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .55rem .85rem; display: flex; flex-direction: column; min-width: 0; }
+.kpi .v { font-family: var(--f-mono); font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.kpi .l { font-size: .8rem; color: var(--muted); }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .45rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: .8rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-family: var(--f-mono); text-align: right; white-space: nowrap; }
+tr.dim td { color: var(--muted); }
+pre { font-family: var(--f-mono); font-size: .78rem; line-height: 1.55; background: var(--code-bg); border-radius: 6px; padding: .75rem .9rem; overflow-x: auto; margin: 0; white-space: pre; }
+code { font-family: var(--f-mono); font-size: .86em; }
+figure { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+figure img { width: 100%; max-width: 100%; border-radius: 6px; display: block; background: #fff; }
+figcaption { font-size: .86rem; color: var(--muted); }
+figcaption b { color: var(--fg); }
+video { width: 100%; max-width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 6px; display: block; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .9rem; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .8rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .8rem; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .8rem 1rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; font-size: .92rem; }
+.card.used { border-top: 4px solid var(--ok); } .card.unused { border-top: 4px solid var(--rule); } .card.fixed { border-top: 4px solid var(--todo); }
+.tag { font-size: .74rem; font-weight: 700; color: var(--muted); }
+.callout { background: var(--warn-soft); border-radius: 8px; padding: .75rem 1rem; display: flex; flex-direction: column; gap: .35rem; font-size: .93rem; }
+.callout.ok { background: var(--ok-soft); }
+footer { color: var(--muted); font-size: .84rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+a:focus-visible, video:focus-visible { outline: 2px solid var(--stage1); outline-offset: 2px; }
+
+:root { --diagram-require:#267d6f; --diagram-branch:#9e5519; --diagram-couple:#7454aa; }
+@media(prefers-color-scheme:dark) { :root:not([data-theme="light"]) { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; } }
+:root[data-theme="dark"] { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; }
+.diagram { margin:0; overflow-x:auto; }
+.diagram svg { width:100%; height:auto; display:block; }
+.diagram .edge { fill:none; stroke-width:2; }
+.diagram .future { stroke-dasharray:6 4; }
+.diagram .node { fill:var(--surface); stroke:var(--rule); stroke-width:1.4; }
+.diagram .lane { fill:var(--bg); stroke:var(--rule); }
+.diagram .done { fill:var(--ok-soft,var(--stage2-soft)); }
+.diagram .admitted { stroke:var(--link,var(--stage1)); stroke-width:1.8; }
+.diagram .planned { fill:var(--todo-soft,var(--surface)); stroke-dasharray:5 3; }
+.diagram text { font-family:var(--f-body); fill:var(--fg); font-size:14px; }
+.diagram .label { font-size:12px; fill:var(--muted); paint-order:stroke; stroke:var(--bg); stroke-width:4px; stroke-linejoin:round; }
+.diagram .node-title { font-weight:700; }
+.diagram .sub { fill:var(--muted); font-size:12px; }
+.diagram a:hover .node,.diagram a:focus-visible .node { stroke:var(--link,var(--stage1)); stroke-width:3; }
+
+.diagram .edge.normal {stroke:var(--muted);}
+.diagram .edge.require {stroke:var(--diagram-require);}
+.diagram .edge.branch {stroke:var(--diagram-branch);}
+.diagram .edge.couple {stroke:var(--diagram-couple);}
+.diagram .edge.verify {stroke:var(--link,var(--stage1));}
+.diagram .edge.future {stroke:var(--muted);}
+</style>
+<style>
+/* M2 additions: the registry graph. Edge colour = relation type; boxes are slots, text names the node in use. */
+.rg { width: 100%; height: auto; display: block; }
+.rg .box { fill: var(--surface); stroke: var(--rule); stroke-width: 1.2; }
+.rg .box.v { fill: var(--stage1-soft); stroke: transparent; }
+.rg .box.r { fill: var(--stage2-soft); stroke: transparent; }
+.rg .frame { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 6 5; }
+.rg .t { fill: var(--fg); font-family: var(--f-mono); font-size: 14px; font-weight: 600; }
+.rg .s { fill: var(--muted); font-family: var(--f-body); font-size: 12px; }
+.rg .lab { font-family: var(--f-body); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.rg .ec { stroke: var(--percep); fill: none; stroke-width: 2; }
+.rg .er { stroke: var(--muted); fill: none; stroke-width: 1.6; stroke-dasharray: 5 4; }
+.rg .ev { stroke: var(--stage1); fill: none; stroke-width: 2; }
+.rg .lc { fill: var(--percep); } .rg .lv { fill: var(--stage1); } .rg .lr { fill: var(--muted); }
+.rg .fl { fill: var(--fg); font-family: var(--f-body); font-size: 13px; }
+</style>
+
+</head><body>
+<div class="wrap">
+<header>
+  <span class="eyebrow">OpenArm＋O6 倒水代理人 · 里程碑報告</span>
+  <h1>M2 技能登錄（Registry）</h1><p class="meta">完成 · <a href="https://claude.ai/artifact/ExZjMPP2R8dBUMJwggwbmz">M1 閉迴路品質</a> → M2 → <a href="https://claude.ai/artifact/LzdYDSpH3rpZmyKYdpPaZp">M3 可部署執行圖</a> · <a href="#glossary">詞彙表</a></p>
+  <div class="stage"><span>目前階段</span><b>M2 完成</b><span>後續：M3 可部署執行圖（完成）</span></div>
+  <p class="thesis">M1 的完整流程能跑，但它由哪些元件組成，散在五個地方：動作常數、R2 感知殘差抓取權重、驗證門檻、視覺語言動作模型（VLA）的停止參數、復原技能庫。而且沒有任何地方記錄「哪些組合真的驗證過」。R3-A 就吃過這個虧：抓法換成 R2，放置技能一行沒改，成功率卻從 44 掉到 34／50。M2 把這些元件放進同一個登錄檔，每個版本都附上准入證據，並寫明它是和哪些版本一起驗證的。</p>
+  <p class="meta"><a href="https://claude.ai/artifact/9nw63mnsehpAcyM9KUHbNd">進度總覽</a> · <a href="https://claude.ai/artifact/ExZjMPP2R8dBUMJwggwbmz">M1 報告</a> · 原始資料：<code>agents/openarm-agentbot/var/runs/m2/REPORT.md</code>；登錄檔：<code>agents/openarm-agentbot/registry/registry.json</code></p>
+</header>
+
+<section>
+  <div class="head"><span class="eyebrow">結果</span><h2>M1 的部署流程完整登錄，改用登錄檔執行，結果不變</h2></div>
+  <div class="kpis">
+    <div class="kpi"><span class="v">30／40</span><span class="l">節點／關係</span></div>
+    <div class="kpi"><span class="v">13／13</span><span class="l">M1-5 部署元件：已准入，且每組耦合都有證據</span></div>
+    <div class="kpi"><span class="v">7／7</span><span class="l">失敗類型查到的復原技能與舊技能庫相同</span></div>
+    <div class="kpi"><span class="v good">5／5</span><span class="l">冒煙測試：結果與 M1-5 相同</span></div>
+    <div class="kpi"><span class="v">312</span><span class="l">單元測試通過</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">怎麼測</span><h2>測試問題與函式呼叫鏈</h2></div>
+  <div class="tests">
+    <div class="test k1"><span class="eyebrow s1">Stage 1 技能探索與驗證</span><b>換掉一個元件時，要重驗哪些組合？要花多少 episode？</b><span class="meta">由登錄檔的影響分析算出，不必跑模擬（下面的 G5 例子）</span></div>
+    <div class="test k2"><span class="eyebrow s2">Stage 2 凍結技能執行</span><b>改用登錄檔當技能庫並開啟嚴格檢查，M1-5 的部署流程結果是否不變？</b><span class="meta">seed 0、1、7、13、35，與 M1-5 B 組逐一比對</span></div>
+    <div class="test kp"><span class="eyebrow pc">感知</span><b>感知相關的版本與校正檔，是否和驗證時用的一致？</b><span class="meta">每次啟動比對校正檔的 md5，以及 Segment Anything Model 3（SAM3）備用提示詞、第二次讓出視線的開關</span></div>
+  </div>
+  <pre>runner.main（M1-5 B 組參數 ＋ --recovery_lib registry.json --registry registry.json
+               --registry_pipeline pipeline.pour_water.v1 --registry_strict）
+ ├ skill_registry.run_config(args, deploy_verifiers, GR00T_SCRIPT_ROOT)   ← 權重／校正檔 md5、門檻、旗標
+ ├ Registry.check_run → bom_check（已准入？可部署？耦合有證據？）＋ match_config（設定一致？）
+ │   └ 不符 → 印出差異並拒跑（--registry_strict）；結果寫進 meta.registry_check
+ ├ run_hybrid_deploy（同 M1-5：技能接近 → VLA 抓 → PickStop → 技能搬運 → VLA 放 → ReleaseStop → pour 檢查）
+ └ 失敗 → run_recovery → recovery_lib.classify
+     └ RegistryLibrary.lookup(failure)：同類型最新的已准入技能，且它和這次的 BOM 之間有通過的證據
+         └ recovery_lib.execute → RepairTools（skill_pick／skill_place／pour，同 M1-5）</pre>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">登錄了什麼</span><h2>一張圖：元件、版本與耦合</h2></div>
+  <p>每個方塊是一個位置（slot），裡面寫的是 M2 驗證的 v1 組合所用版本。關係都畫在位置之間，換版本時不必重畫。至於「哪兩個版本一起驗證過」，則記在各版本的證據裡（pins）。</p>
+<figure class="diagram" tabindex="0" aria-label="元件、版本與耦合">
+  <svg viewBox="0 0 986 680" style="min-width:730px" role="img" aria-labelledby="registry-title">
+  <title id="registry-title">元件、版本與耦合</title>
+  <defs>
+  <marker id="registry-arrow-branch" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--diagram-branch)"/>
+  </marker>
+  <marker id="registry-arrow-couple" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--diagram-couple)"/>
+  </marker>
+  <marker id="registry-arrow-require" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--diagram-require)"/>
+  </marker>
+  <marker id="registry-arrow-verify" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--link,var(--stage1))"/>
+  </marker>
+  </defs>
+  <rect class="lane" x="10" y="12" width="966" height="85" rx="10"/>
+  <text class="node-title" x="24" y="35">管線</text>
+  <rect class="lane" x="10" y="112" width="966" height="85" rx="10"/>
+  <text class="node-title" x="24" y="135">感知</text>
+  <rect class="lane" x="10" y="212" width="966" height="85" rx="10"/>
+  <text class="node-title" x="24" y="235">技能</text>
+  <rect class="lane" x="10" y="322" width="966" height="85" rx="10"/>
+  <text class="node-title" x="24" y="345">驗證器</text>
+  <rect class="lane" x="10" y="432" width="966" height="85" rx="10"/>
+  <text class="node-title" x="24" y="455">策略</text>
+  <rect class="lane" x="10" y="542" width="966" height="85" rx="10"/>
+  <text class="node-title" x="24" y="565">復原</text>
+  <path class="edge require" d="M792 54 H924 Q940 54 940 70 V147 Q940 153 934 153 H825" marker-end="url(#registry-arrow-require)"/>
+  <text class="label" x="869" y="43">鎖定版本</text>
+  <path class="edge require" d="M360 53 H111 Q96 53 96 68 V576"/>
+  <path class="edge require" d="M96 147 Q96 155 104 155 H144" marker-end="url(#registry-arrow-require)"/>
+  <text class="label" x="103" y="145">依賴</text>
+  <path class="edge require" d="M96 246 Q96 254 104 254 H144" marker-end="url(#registry-arrow-require)"/>
+  <text class="label" x="103" y="244">依賴</text>
+  <path class="edge require" d="M96 356 Q96 364 104 364 H144" marker-end="url(#registry-arrow-require)"/>
+  <text class="label" x="103" y="354">依賴</text>
+  <path class="edge require" d="M96 466 Q96 474 104 474 H144" marker-end="url(#registry-arrow-require)"/>
+  <text class="label" x="103" y="464">依賴</text>
+  <path class="edge require" d="M96 576 Q96 584 104 584 H144" marker-end="url(#registry-arrow-require)"/>
+  <text class="label" x="103" y="574">依賴</text>
+  <rect class="node " x="360" y="25" width="432" height="54" rx="9"/>
+  <text class="node-title" x="372" y="49">pipeline.pour_water.v1</text>
+  <text class="sub" x="372" y="69">鎖定 13 個准入元件與版本</text>
+  <rect class="node " x="145" y="128" width="266" height="54" rx="9"/>
+  <text class="node-title" x="157" y="152">perception.sam3.v2</text>
+  <text class="sub" x="157" y="172">杯、墊位置與可見幾何</text>
+  <rect class="node " x="582" y="128" width="243" height="54" rx="9"/>
+  <text class="node-title" x="594" y="152">版本與證據</text>
+  <text class="sub" x="594" y="172">同一組搭配通過才使用</text>
+  <rect class="node " x="145" y="227" width="200" height="54" rx="9"/>
+  <text class="node-title" x="157" y="251">motion.skills.v1</text>
+  <text class="sub" x="157" y="271">動作常數，包含右手倒水</text>
+  <rect class="node " x="370" y="227" width="215" height="54" rx="9"/>
+  <text class="node-title" x="382" y="251">grasp.mug</text>
+  <text class="sub" x="382" y="271">部署 r2.v2；base.v2 亦准入</text>
+  <rect class="node " x="722" y="227" width="212" height="54" rx="9"/>
+  <text class="node-title" x="734" y="251">place.mat.measure.v1</text>
+  <text class="sub" x="734" y="271">量測後重放</text>
+  <path class="edge couple" d="M722 254 H586" marker-end="url(#registry-arrow-couple)"/>
+  <text class="label" x="615" y="246">抓放耦合</text>
+  <rect class="node " x="145" y="337" width="177" height="54" rx="9"/>
+  <text class="node-title" x="157" y="361">G1 持杯</text>
+  <text class="sub" x="157" y="381">holding_g1.v1</text>
+  <rect class="node " x="387" y="337" width="207" height="54" rx="9"/>
+  <text class="node-title" x="399" y="361">G3 直立</text>
+  <text class="sub" x="399" y="381">upright_g3.v1</text>
+  <rect class="node " x="722" y="337" width="212" height="54" rx="9"/>
+  <text class="node-title" x="734" y="361">G5 放好</text>
+  <text class="sub" x="734" y="381">placed_g5.v1</text>
+  <path class="edge verify" d="M828 281 V335" marker-end="url(#registry-arrow-verify)"/>
+  <text class="label" x="840" y="316">由 G5 驗證</text>
+  <rect class="node " x="145" y="447" width="274" height="54" rx="9"/>
+  <text class="node-title" x="157" y="471">視覺語言動作模型</text>
+  <text class="sub" x="157" y="491">policy.vla_n17_150k.v1</text>
+  <rect class="node " x="573" y="447" width="250" height="54" rx="9"/>
+  <text class="node-title" x="585" y="471">本體感覺停止</text>
+  <text class="sub" x="585" y="491">stop.vla_proprio.v1</text>
+  <path class="edge couple" d="M573 474 H420" marker-end="url(#registry-arrow-couple)"/>
+  <text class="label" x="449" y="465">停止條件耦合</text>
+  <rect class="node " x="145" y="557" width="212" height="54" rx="9"/>
+  <text class="node-title" x="157" y="581">靠墊復原／桌上復原</text>
+  <text class="sub" x="157" y="601">near_mat.v1／on_table.v4</text>
+  <rect class="node " x="387" y="557" width="207" height="54" rx="9"/>
+  <text class="node-title" x="399" y="581">倒瓶／倒杯</text>
+  <text class="sub" x="399" y="601">兩支安全結束程序 v1</text>
+  <rect class="node " x="722" y="557" width="212" height="54" rx="9"/>
+  <text class="node-title" x="734" y="581">可辨識的失敗類型</text>
+  <text class="sub" x="734" y="601">放偏／留桌／倒瓶／倒杯</text>
+  <path class="edge branch" d="M595 584 H720" marker-end="url(#registry-arrow-branch)"/>
+  <text class="label" x="606" y="574">可處理類型</text>
+  <path class="edge require" d="M24 656 h35" marker-end="url(#registry-arrow-require)"/>
+  <text class="label" x="66" y="660">青綠／依賴</text>
+  <path class="edge couple" d="M234 656 h35" marker-end="url(#registry-arrow-couple)"/>
+  <text class="label" x="276" y="660">紫／版本耦合</text>
+  <path class="edge verify" d="M444 656 h35" marker-end="url(#registry-arrow-verify)"/>
+  <text class="label" x="486" y="660">藍／由驗證器檢查</text>
+  <path class="edge branch" d="M697 656 h35" marker-end="url(#registry-arrow-branch)"/>
+  <text class="label" x="739" y="660">橘／復原對應</text>
+</svg>
+  <figcaption class="meta">箭頭從依賴者指向被依賴者。由管線分到泳道的青綠線代表管線鎖定該泳道的部署元件。圖標示主要關係，其餘見 <code>registry.json</code>。</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Slot</th><th>部署用的版本</th><th>其他版本</th><th>主要證據（與哪些版本一起驗證）</th></tr>
+    <tr><td>perception.sam3</td><td>v2</td><td>v1 退役：放置後 13／49 看不到杯子</td><td>R3-F v2 3450–3499，0／100 看不到</td></tr>
+    <tr><td>grasp.mug</td><td>r2.v2</td><td>base.v2 准入；r2.v1、base.v1 退役</td><td>M1-3 49／50（與 measure.v1、G1/G3/G5、perception v2）</td></tr>
+    <tr><td>place.mat</td><td>measure.v1</td><td>open.v1 拒絕：R2 34／50、原抓取 44／50</td><td>M1-3 49＋49（各抓取各一組）</td></tr>
+    <tr><td>verifier.*</td><td>G1／G3／G5 v1</td><td>真值版 v0（不可部署，只作參照）</td><td>M1-3 A2 校正 ＋ 部署版與真值版結果相同（49＝49）</td></tr>
+    <tr><td>policy.vla ＋ stop.vla</td><td>N1.7 150k ＋ proprio.v1</td><td>stop 真值版 v0（不可部署）</td><td>M1-5 B 50／50、C 可部署口徑 47／50</td></tr>
+    <tr><td>recover.*</td><td>near_mat.v1、on_table.v4、abort ×2</td><td>舊技能庫其餘 6 筆（候選／拒絕）原樣保留</td><td>M1-3／M1-4 部署版驗證，各抓取各一組</td></tr>
+    <tr class="dim"><td colspan="4">數字都抄自各報告；每筆證據記錄 run、seed、n／通過數、門檻、報告路徑，以及 pins（一起驗證的版本）。</td></tr>
+  </table></div>
+</section>
+
+<section id="signals"><div class="head"><h2>從杯口圓到右手倒水</h2></div><p><b>杯口圓（G3 直立）</b>是把杯分割區的深度點投影到桌面後擬圓。直立杯的投影通常較圓；實作用清理後的杯點雲計算徑向殘差 ≤5 mm 的比例，門檻 0.60。</p>
+<p><b>杯中心（G5 放好）</b>量的是估測杯心到杯墊中心的平面距離。開手、確認直立且距離 ≤13.5 mm 才放行。杯把朝向由技能目標的姿態估測另行提供。</p>
+<p><b>執行順序</b>　左手抓杯 → 技能搬運 → 左手放杯 → G5 放行 → <b>右手拿瓶、倒水、收瓶</b>。G5 拒絕時可轉入復原。</p></section><section id="glossary"><div class="head"><h2>詞彙表</h2></div><div class="tbl"><table>
+<tr><th scope="col">代號</th><th scope="col">意思</th></tr>
+<tr><td>G1／G3／G5</td><td>持杯／直立／放好後才允許倒水。G1 看拇指受阻差與抬升。</td></tr>
+<tr><td>v2／r2.v2／base.v2／measure.v1</td><td>依槽位分別編號：感知備援與清視線／加入補抬與可達檢查的殘差抓取／同樣強化的原抓取／量測重放。</td></tr>
+<tr><td>R1／R2／R3</td><td>以模擬真值訓練對照的殘差抓取／感知物姿殘差抓取／把殘差抓取接入復原，檢查抓放耦合。</td></tr>
+<tr><td>Stage 1／Stage 2</td><td>本案測試計畫的技能探索、調參與驗證／凍結技能執行。研究附件其他 Stage 的完整對照未查證。</td></tr>
+</table></div><p class="meta"><a href="#glossary">本頁詞彙表</a>（完整詞彙表見進度總覽）</p></section><section>
+  <div class="head"><span class="eyebrow">規則</span><h2>登錄檔回答的三個問題</h2></div>
+  <div class="cols">
+    <div class="card used"><span class="tag">覆蓋（coverage）</span><b>這個組合驗證過嗎？</b><p>同一個部署組合裡，每一組耦合或判定關係，都要有一筆通過的證據同時 pin 住兩邊的版本，否則列為「未覆蓋」。</p></div>
+    <div class="card used"><span class="tag">影響（impact）</span><b>換掉它，要重驗什麼？</b><p>沿著依賴關係往上找出所有受影響的元件，各自附上該重跑的測試（seed、episode 數）。同一個 run 只算一次。</p></div>
+    <div class="card used"><span class="tag">執行（run check ＋ lookup）</span><b>這次執行和驗證時一樣嗎？</b><p>啟動時把參數、權重與校正檔的 md5、門檻常數和部署組合逐項比對。查復原技能時，跳過和這次組合沒有證據的技能。</p></div>
+  </div>
+  <div class="grid2">
+    <div class="callout"><b>例一：登錄檔能事先擋下 R3-A 的錯誤</b><p>把部署組合的 place 換成 <code>place.mat_open.v1</code>，檢查立刻回報：<code>uncovered COUPLED_WITH place.mat_open.v1 - grasp.mug_r2.v2（手中姿態）</code>。當時沒有這張圖，是跑完 50 次、看到 34／50 才發現的。</p></div>
+    <div class="callout ok"><b>例二：G5 收緊到 12 mm 要花多少？</b><p>影響分析列出 4 項重驗，共 <b>150 個 episode</b>，約 5 小時：放置（M1-3 R2 組）、杯子放偏的復原（與放置共用同一個 run）、杯子掉桌的復原（M1-4 新 seed R2 組）、完整流程（M1-5 C 組）。這就是 M1-5 留下的 4109 誤放行問題的決策成本。</p></div>
+  </div>
+  <p class="meta">單元測試也逐項驗證上面的行為：查到的復原技能與舊技能庫相同（7 種失敗類型、有無 BOM 都一樣）；抓法換回 r2.v1 時，會回報它與感知 v2、measure.v1 之間未覆蓋；改任何一個參數（放置模式、停止參數、權重、讓視線開關、reset_check、G5 常數、gr00t 快照），檢查都會指出是哪一項不同；學習流程寫入的新技能會 pin 住當次組合；兩個程序同時寫入不會互相覆蓋。</p>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">Stage 2 驗證</span><h2>冒煙測試：改用登錄檔執行 M1-5 完整倒水流程</h2></div>
+  <p>GUI 錄影，DR 開。參數和 M1-5 B 組完全相同，只把技能庫換成登錄檔，並開啟嚴格檢查。seed 7 和 35 是 B 組中由復原救回的兩次。</p>
+  <div class="tbl"><table>
+    <tr><th>seed</th><th>M1-5 B（舊技能庫）</th><th>M2 冒煙（登錄檔＋嚴格檢查）</th><th>說明</th></tr>
+    <tr><td class="n">0</td><td>直接成功</td><td class="good">直接成功，4.6 mm</td><td>相同</td></tr>
+    <tr><td class="n">1</td><td>直接成功</td><td class="good">直接成功，5.6 mm</td><td>相同</td></tr>
+    <tr><td class="n">7</td><td>G5 拒絕（15.7 mm）→ near_mat.v1 救回</td><td class="good">G5 拒絕（16.0 mm）→ near_mat.v1 救回</td><td>相同的判斷與技能</td></tr>
+    <tr><td class="n">13</td><td>直接成功（4.5 mm）</td><td class="good">G5 拒絕（28.7 mm）→ near_mat.v1 救回</td><td>VLA 這次放偏；登錄檔不參與 VLA 段。M1-5 A 組的 13 也是同一個技能救回</td></tr>
+    <tr><td class="n">35</td><td>G5 拒絕（16.5 mm）→ near_mat.v1 救回</td><td class="good">G5 拒絕（17.6 mm）→ near_mat.v1 救回</td><td>相同</td></tr>
+    <tr class="dim"><td colspan="4">5／5 成功。啟動檢查 <code>[M2] registry check pipeline.pour_water.v1: ok</code>（14 個節點，無差異），結果寫在 run_meta.registry_check。查到的復原技能都是 recover.mug_near_mat.v1，和舊技能庫相同。87 次判斷全部只用感知／本體感覺。</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">交給 M3</span><h2>登錄檔不管「順序」，那是執行圖的事</h2></div>
+  <ul>
+    <li>M2 記錄的是「有哪些元件、彼此怎麼耦合、在哪些組合下驗證過」。執行的順序、條件分支和資料流，例如「VLA 抓到 → 搬運 → 放」「放置失敗 → 分類 → 查復原」，M2 驗證時仍在 <code>run_hybrid_deploy</code> 和 <code>run_recovery</code> 裡。</li>
+    <li>M3 已把這些流程改成可執行的圖：每個節點引用登錄檔裡的元件 id，條件邊標明所用的驗證器。執行前，用 <code>check_run</code> 確認整張圖的組合都有證據。</li>
+    <li>介面：<code>Registry.check_run</code>、<code>bom_check</code>、<code>impact</code>、<code>RegistryLibrary.lookup</code>；部署組合為 <code>pipeline.pour_water.v1.components</code>。</li>
+  </ul>
+  <div class="callout"><b>換版本的測試成本</b><p>若改 G5 門檻，登錄檔列出 4 項重驗工作，合計 150 個不同試行。<a href="https://claude.ai/artifact/LzdYDSpH3rpZmyKYdpPaZp">M3 放杯門檻實測</a>維持 13.5 mm。</p></div>
+</section>
+
+<details class="meta refs"><summary>參考文獻</summary><ul><li><a href="https://arxiv.org/abs/2604.05333">Graph of Skills: Dependency-Aware Structural Retrieval for Massive Agent Skills，arXiv，2026。</a></li><li><a href="https://arxiv.org/abs/2607.00272">ASPIRE: Agentic /Skills Discovery for Robotics，arXiv，2026。</a></li></ul></details><footer>Claude，2026-11-22。Codex bridge 故障，實作、執行與分析都由 Claude 完成。程式：<code>openarm_agent/registry/skill_registry.py</code>（新）、<code>runtime/runner.py</code>（<code>--registry*</code>）；登錄檔由 <code>runs/m2/build_registry.py</code> 產生；測試 <code>tests/test_skill_registry.py</code>（31 項）。</footer>
+</div>
+</body></html>

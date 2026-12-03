@@ -1,0 +1,2313 @@
+{
+ "nodes": [
+  {
+   "id": "perception.sam3.v1",
+   "slot": "perception.sam3",
+   "version": 1,
+   "kind": "perception",
+   "status": "retired",
+   "deployable": true,
+   "config": {
+    "live_perception": true,
+    "perception_cal_md5": "c4263fc1f90f68d48cadf20fb67b4227",
+    "mug_prompt_fallback": false,
+    "clear_view_v2": false
+   },
+   "artifact": {
+    "cal": "runs/p4b/cal_sim640.json",
+    "md5": "c4263fc1f90f68d48cadf20fb67b4227"
+   },
+   "evidence": [
+    {
+     "run": "p21",
+     "benchmark": "P2.1 offline pose accuracy, 50 resets",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": "mug p95 <= 1 mm",
+     "report": null,
+     "pins": [],
+     "mug_p95_mm": 0.62,
+     "yaw_p95_deg": 2.4
+    },
+    {
+     "run": "r3e_r2_measure",
+     "benchmark": "R3-E place measure, inject mug_near_mat",
+     "seeds": "3400-3449",
+     "n": 50,
+     "pass": 43,
+     "passed": false,
+     "gate": "comparison (no admission gate); admission rule is >= 90 % on fresh seeds",
+     "report": "agents/openarm-agentbot/var/runs/r3/diag/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v1",
+      "place.mat_measure.v1"
+     ],
+     "blind_after_place": "13/49"
+    }
+   ],
+   "note": "ZED 2i RGB-D + SAM3 'black mug'. Retired: blind after place under hand occlusion (R3-E)."
+  },
+  {
+   "id": "perception.sam3.v2",
+   "slot": "perception.sam3",
+   "version": 2,
+   "kind": "perception",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "live_perception": true,
+    "perception_cal_md5": "c4263fc1f90f68d48cadf20fb67b4227",
+    "mug_prompt_fallback": true,
+    "clear_view_v2": true
+   },
+   "artifact": {
+    "cal": "runs/p4b/cal_sim640.json",
+    "md5": "c4263fc1f90f68d48cadf20fb67b4227"
+   },
+   "evidence": [
+    {
+     "run": "r3f_new_v2_base",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ],
+     "blind": "0/50"
+    },
+    {
+     "run": "r3f_new_v2_r2",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ],
+     "blind": "0/50"
+    }
+   ],
+   "note": "v1 + 'black cup' fallback prompt and a second clear view after place (R3-F)."
+  },
+  {
+   "id": "motion.skills.v1",
+   "slot": "motion.skills",
+   "version": 1,
+   "kind": "motion",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "gr00t_script": "gr00t_script_a9d39203",
+    "skills_override_md5": null
+   },
+   "artifact": {
+    "snapshot": "~/Gits/openarm_agent_snapshot/gr00t_script_a9d39203"
+   },
+   "evidence": [
+    {
+     "run": "p32",
+     "benchmark": "P3.2 hybrid (skills + VLA), GT stops",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= P3 baseline",
+     "report": null,
+     "pins": [
+      "policy.vla_n17_150k.v1"
+     ]
+    }
+   ],
+   "note": "SKILLS constants of the gr00t script snapshot a9d39203 (approach, carry, retract, right-hand pour). Known weakness: the open-loop right-hand pour dropped the bottle once (M1-4 3659); none in M1-5's 150 episodes."
+  },
+  {
+   "id": "grasp.mug_base.v1",
+   "slot": "grasp.mug",
+   "version": 1,
+   "kind": "grasp",
+   "status": "retired",
+   "deployable": true,
+   "config": {
+    "grasp_residual_md5": null,
+    "proprio_lift": false,
+    "reach_guard": false
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "r0_bench",
+     "benchmark": "R0 grasp bench, 0/3/10 mm pose error",
+     "seeds": "7000-7029",
+     "n": 90,
+     "pass": 61,
+     "passed": false,
+     "gate": "R2 gate (RESIDUAL_RL_PLAN §4)",
+     "report": "agents/openarm-agentbot/docs/RESIDUAL_RL_PLAN.md",
+     "pins": [
+      "perception.sam3.v1"
+     ],
+     "by_error": "25/20/16"
+    }
+   ],
+   "note": "Base pick skill alone (R0). Retired by v2 (R3-F/G lift and reach fixes)."
+  },
+  {
+   "id": "grasp.mug_r2.v1",
+   "slot": "grasp.mug",
+   "version": 1,
+   "kind": "grasp",
+   "status": "retired",
+   "deployable": true,
+   "config": {
+    "grasp_residual_md5": "a37f91949652692de3a9efd5b1560d8e",
+    "residual_in_hand_mm": null,
+    "proprio_lift": false,
+    "reach_guard": false
+   },
+   "artifact": {
+    "ckpt": "runs/rrl/r2_perceived/model_99.pt",
+    "md5": "a37f91949652692de3a9efd5b1560d8e"
+   },
+   "evidence": [
+    {
+     "run": "r2_bench",
+     "benchmark": "R2 grasp bench, 0/3/10 mm pose error",
+     "seeds": "7000-7029",
+     "n": 90,
+     "pass": 83,
+     "passed": true,
+     "gate": "RESIDUAL_RL_PLAN §4",
+     "report": "agents/openarm-agentbot/docs/RESIDUAL_RL_PLAN.md",
+     "pins": [
+      "perception.sam3.v1",
+      "grasp.mug_base.v1"
+     ],
+     "by_error": "27/28/28"
+    }
+   ],
+   "note": "Base pick + PPO residual (perceived obs, ckpt 99). Holds the mug at a different in-hand pose: median (148.8,-102.4,11.3) mm vs base (157.4,-106.1,3.9), about 12 mm and 5 deg."
+  },
+  {
+   "id": "grasp.mug_base.v2",
+   "slot": "grasp.mug",
+   "version": 2,
+   "kind": "grasp",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "grasp_residual_md5": null,
+    "proprio_lift": true,
+    "reach_guard": true
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "r3f_new_v2_base",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "perception.sam3.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "r3f_fresh_base",
+     "benchmark": "R3-F fresh confirmation",
+     "seeds": "3500-3549",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "perception.sam3.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "m13_dep_base",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "perception.sam3.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3569": "kinematic limit"
+     }
+    }
+   ],
+   "note": "Base pick + R3-F/G: FK lift with 10 mm take-up, reach guard (>15 mm FK error), safe backoff."
+  },
+  {
+   "id": "grasp.mug_r2.v2",
+   "slot": "grasp.mug",
+   "version": 2,
+   "kind": "grasp",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "grasp_residual_md5": "a37f91949652692de3a9efd5b1560d8e",
+    "residual_in_hand_mm": null,
+    "proprio_lift": true,
+    "reach_guard": true
+   },
+   "artifact": {
+    "ckpt": "runs/rrl/r2_perceived/model_99.pt",
+    "md5": "a37f91949652692de3a9efd5b1560d8e"
+   },
+   "evidence": [
+    {
+     "run": "r3f_new_v2_r2",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "perception.sam3.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "r3f_fresh_r2",
+     "benchmark": "R3-F/G fresh confirmation",
+     "seeds": "3500-3549",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "perception.sam3.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "m13_dep_r2",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "perception.sam3.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3569": "kinematic limit"
+     }
+    }
+   ],
+   "note": "R2 residual grasp + R3-F/G fixes. The M1-4/M1-5 deploy grasp."
+  },
+  {
+   "id": "place.mat_open.v1",
+   "slot": "place.mat",
+   "version": 1,
+   "kind": "place",
+   "status": "rejected",
+   "deployable": true,
+   "config": {
+    "place_mode": "open"
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "r3e_base_open",
+     "benchmark": "R3-E, inject mug_near_mat",
+     "seeds": "3400-3449",
+     "n": 50,
+     "pass": 44,
+     "passed": false,
+     "gate": "comparison (no admission gate); admission rule is >= 90 % on fresh seeds",
+     "report": "agents/openarm-agentbot/var/runs/r3/diag/REPORT.md",
+     "pins": [
+      "grasp.mug_base.v1",
+      "perception.sam3.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "r3e_r2_open",
+     "benchmark": "R3-E, inject mug_near_mat",
+     "seeds": "3400-3449",
+     "n": 50,
+     "pass": 34,
+     "passed": false,
+     "gate": "comparison (no admission gate); admission rule is >= 90 % on fresh seeds",
+     "report": "agents/openarm-agentbot/var/runs/r3/diag/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v1",
+      "perception.sam3.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ],
+     "note": "R2 in-hand pose shift: median mug-mat 13.6 mm vs 8 mm (base); McNemar vs base p=0.013"
+    }
+   ],
+   "note": "Open-loop place skill. Rejected: coupled to the grasp's in-hand pose."
+  },
+  {
+   "id": "place.mat_measure.v1",
+   "slot": "place.mat",
+   "version": 1,
+   "kind": "place",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "place_mode": "measure"
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "r3e_r2_measure",
+     "benchmark": "R3-E, inject mug_near_mat",
+     "seeds": "3400-3449",
+     "n": 50,
+     "pass": 43,
+     "passed": false,
+     "gate": "comparison (no admission gate); admission rule is >= 90 % on fresh seeds",
+     "report": "agents/openarm-agentbot/var/runs/r3/diag/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v1",
+      "perception.sam3.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "r3f_new_v2_base",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "perception.sam3.v2",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "r3f_new_v2_r2",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "perception.sam3.v2",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "m13_dep_base",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3569": "kinematic limit"
+     }
+    },
+    {
+     "run": "m13_dep_r2",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3569": "kinematic limit"
+     }
+    }
+   ],
+   "note": "Place, then perceive the mug-mat distance and re-place once if > RETRY_DIST_MM."
+  },
+  {
+   "id": "verifier.holding_gt.v0",
+   "slot": "verifier.holding",
+   "version": 0,
+   "kind": "verifier",
+   "status": "admitted",
+   "deployable": false,
+   "config": {},
+   "artifact": {},
+   "evidence": [],
+   "note": "Simulator truth: mug rose 2 cm while grasped. Reference only."
+  },
+  {
+   "id": "verifier.upright_gt.v0",
+   "slot": "verifier.upright",
+   "version": 0,
+   "kind": "verifier",
+   "status": "admitted",
+   "deployable": false,
+   "config": {},
+   "artifact": {},
+   "evidence": [],
+   "note": "Simulator truth: mug tilt. Reference only."
+  },
+  {
+   "id": "verifier.placed_gt.v0",
+   "slot": "verifier.placed",
+   "version": 0,
+   "kind": "verifier",
+   "status": "admitted",
+   "deployable": false,
+   "config": {},
+   "artifact": {},
+   "evidence": [],
+   "note": "Simulator truth: subtask mug_placed (xy within 16 mm). Reference only."
+  },
+  {
+   "id": "verifier.holding_g1.v1",
+   "slot": "verifier.holding",
+   "version": 1,
+   "kind": "verifier",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "THUMB_GAP_RAD": 0.0445
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m13_a2_calib",
+     "benchmark": "M1-3 A2 calibration (held vs empty closes)",
+     "seeds": "calib",
+     "n": null,
+     "pass": null,
+     "passed": true,
+     "gate": "separating cutoff .044483 rad, margin .026421",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_A2.md",
+     "pins": []
+    },
+    {
+     "run": "m13_dep_base",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": "same outcomes as GT verifiers (49 = 49 per grasp)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ]
+    },
+    {
+     "run": "m13_dep_r2",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": "same outcomes as GT verifiers (49 = 49 per grasp)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ]
+    }
+   ],
+   "note": "Holding: thumb_cmc_pitch target - position >= THUMB_GAP_RAD, plus the FK lift."
+  },
+  {
+   "id": "verifier.upright_g3.v1",
+   "slot": "verifier.upright",
+   "version": 1,
+   "kind": "verifier",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "UPRIGHT_CIRCLE_FRACTION": 0.6
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m13_a2_calib",
+     "benchmark": "M1-3 A2 calibration (upright vs tipped)",
+     "seeds": "calib",
+     "n": null,
+     "pass": null,
+     "passed": true,
+     "gate": "cutoff .593 rounded to .60",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_A2.md",
+     "pins": [
+      "perception.sam3.v2"
+     ]
+    },
+    {
+     "run": "m13_dep_base",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": "same outcomes as GT verifiers (49 = 49 per grasp)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.placed_g5.v1"
+     ]
+    },
+    {
+     "run": "m13_dep_r2",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": "same outcomes as GT verifiers (49 = 49 per grasp)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.placed_g5.v1"
+     ]
+    }
+   ],
+   "note": "Upright: inlier fraction of the circle fit on the mug's top rim after clearing the view."
+  },
+  {
+   "id": "verifier.placed_g5.v1",
+   "slot": "verifier.placed",
+   "version": 1,
+   "kind": "verifier",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "RETRY_DIST_MM": 12.0,
+    "PLACED_DIST_MM": 13.5
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m13_a2_calib",
+     "benchmark": "M1-3 A2 calibration (perceived vs true mug-mat)",
+     "seeds": "calib",
+     "n": null,
+     "pass": null,
+     "passed": true,
+     "gate": "reference error <= .37 mm; margin below the simulator's 16 mm",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_A2.md",
+     "pins": [
+      "perception.sam3.v2"
+     ]
+    },
+    {
+     "run": "m13_dep_base",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": "same outcomes as GT verifiers (49 = 49 per grasp)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1"
+     ]
+    },
+    {
+     "run": "m13_dep_r2",
+     "benchmark": "M1-3 deploy verifiers, inject mug_near_mat",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": "same outcomes as GT verifiers (49 = 49 per grasp)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1"
+     ]
+    }
+   ],
+   "note": "Placed: perceived mug vs reset-frozen mat reference <= PLACED_DIST_MM, upright, hand open; re-place above RETRY_DIST_MM. Known risk: one false accept at 13.498 mm in 100 deploy episodes (M1-5 C 4109)."
+  },
+  {
+   "id": "policy.vla_n17_150k.v1",
+   "slot": "policy.vla_n17_150k",
+   "version": 1,
+   "kind": "policy",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "vla_hybrid": true,
+    "vla_hold": "right",
+    "vla_segment_steps": 400
+   },
+   "artifact": {
+    "server": "192.168.32.185:3333",
+    "checkpoint": "FluxVLA N1.7 150k"
+   },
+   "evidence": [
+    {
+     "run": "p32",
+     "benchmark": "P3.2 hybrid, GT stops",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= P3 baseline",
+     "report": null,
+     "pins": [
+      "motion.skills.v1",
+      "stop.vla_gt.v0"
+     ]
+    },
+    {
+     "run": "m15_gt",
+     "benchmark": "M1-5 A, GT stops, deploy recovery",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m1_5/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "stop.vla_gt.v0",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ]
+    }
+   ],
+   "note": "FluxVLA GR00T N1.7 150k, served on .185:3333; picks and places in the hybrid."
+  },
+  {
+   "id": "stop.vla_gt.v0",
+   "slot": "stop.vla",
+   "version": 0,
+   "kind": "stop",
+   "status": "admitted",
+   "deployable": false,
+   "config": {
+    "vla_stops": null
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m15_gt",
+     "benchmark": "M1-5 A",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m1_5/REPORT.md",
+     "pins": [
+      "policy.vla_n17_150k.v1",
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ]
+    }
+   ],
+   "note": "Hybrid VLA stops from simulator truth (handoff_lifted, mug_placed). Reference only."
+  },
+  {
+   "id": "stop.vla_proprio.v1",
+   "slot": "stop.vla",
+   "version": 1,
+   "kind": "stop",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "vla_stops": {
+     "pick": {
+      "gap_rad": 0.0445,
+      "lift_m": 0.02,
+      "close_steps": 3,
+      "open_steps": 3
+     },
+     "place": {
+      "gap_rad": 0.0445,
+      "close_steps": 3,
+      "open_steps": 3
+     }
+    }
+   },
+   "artifact": {
+    "code": "openarm_agent/vla_stops.py",
+    "md5": "0fd43d5f"
+   },
+   "evidence": [
+    {
+     "run": "m15_dep",
+     "benchmark": "M1-5 B, deploy stops",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m1_5/REPORT.md",
+     "pins": [
+      "policy.vla_n17_150k.v1",
+      "motion.skills.v1",
+      "verifier.holding_g1.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ]
+    },
+    {
+     "run": "m15_fresh",
+     "benchmark": "M1-5 C, deploy stops, fresh seeds",
+     "seeds": "4100-4149",
+     "n": 50,
+     "pass": 48,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m1_5/REPORT.md",
+     "pins": [
+      "policy.vla_n17_150k.v1",
+      "motion.skills.v1",
+      "verifier.holding_g1.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "4111": "VLA released mid-air (safe abort)",
+      "4127": "kinematic limit"
+     }
+    }
+   ],
+   "note": "PickStop: thumb gap >= .0445 x3, then hand +20 mm. ReleaseStop: VLA re-grip x3, then open x3. Thresholds set from M1-5 A logs; calibrated on this policy's grip timing."
+  },
+  {
+   "id": "pipeline.pour_water.v0",
+   "slot": "pipeline.pour_water",
+   "version": 0,
+   "kind": "pipeline",
+   "status": "admitted",
+   "deployable": false,
+   "config": {
+    "deploy_verifiers": true,
+    "domain_rand": true,
+    "reset_check": true,
+    "right_idle_shift": "-0.015,-0.03,0.015",
+    "look_away": "0,0.15,0.10",
+    "fixed_head_camera": true
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m15_gt",
+     "benchmark": "M1-5 A",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m1_5/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1",
+      "policy.vla_n17_150k.v1",
+      "stop.vla_gt.v0",
+      "recover.mug_near_mat.v1",
+      "recover.mug_on_table.v4",
+      "recover.bottle_knocked.v1",
+      "recover.mug_tipped.v1"
+     ]
+    }
+   ],
+   "note": "M1-5 A: full pipeline with GT VLA stops. Reference only.",
+   "components": [
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "grasp.mug_r2.v2",
+    "place.mat_measure.v1",
+    "verifier.holding_g1.v1",
+    "verifier.upright_g3.v1",
+    "verifier.placed_g5.v1",
+    "policy.vla_n17_150k.v1",
+    "stop.vla_gt.v0",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.bottle_knocked.v1",
+    "recover.mug_tipped.v1"
+   ]
+  },
+  {
+   "id": "pipeline.pour_water.v1",
+   "slot": "pipeline.pour_water",
+   "version": 1,
+   "kind": "pipeline",
+   "status": "admitted",
+   "deployable": true,
+   "config": {
+    "deploy_verifiers": true,
+    "domain_rand": true,
+    "reset_check": true,
+    "right_idle_shift": "-0.015,-0.03,0.015",
+    "look_away": "0,0.15,0.10",
+    "fixed_head_camera": true
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m15_dep",
+     "benchmark": "M1-5 B",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m1_5/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1",
+      "policy.vla_n17_150k.v1",
+      "stop.vla_proprio.v1",
+      "recover.mug_near_mat.v1",
+      "recover.mug_on_table.v4",
+      "recover.bottle_knocked.v1",
+      "recover.mug_tipped.v1"
+     ]
+    },
+    {
+     "run": "m15_fresh",
+     "benchmark": "M1-5 C, fresh seeds",
+     "seeds": "4100-4149",
+     "n": 50,
+     "pass": 48,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m1_5/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1",
+      "policy.vla_n17_150k.v1",
+      "stop.vla_proprio.v1",
+      "recover.mug_near_mat.v1",
+      "recover.mug_on_table.v4",
+      "recover.bottle_knocked.v1",
+      "recover.mug_tipped.v1"
+     ],
+     "labeled": {
+      "4111": "VLA released mid-air (safe abort)",
+      "4127": "kinematic limit",
+      "4109": "GT-triggered recovery after the pour (M3 finding): deployable count 47/50"
+     }
+    },
+    {
+     "run": "m3_fresh_g5v1",
+     "benchmark": "M3 graph v1 (deployable), fresh seeds",
+     "seeds": "4150-4199",
+     "n": 50,
+     "pass": 48,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m3/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1",
+      "policy.vla_n17_150k.v1",
+      "stop.vla_proprio.v1",
+      "recover.mug_near_mat.v1",
+      "recover.mug_on_table.v4",
+      "recover.bottle_knocked.v1",
+      "recover.mug_tipped.v1"
+     ],
+     "labeled": {
+      "4180": "VLA released mid-air (safe abort)",
+      "4183": "kinematic limit"
+     }
+    }
+   ],
+   "note": "M1-5 deploy pipeline: skill approach, VLA pick, skill carry, VLA place, retract, pour; recovery library on failure. Every decision is perception/proprio only.",
+   "components": [
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "grasp.mug_r2.v2",
+    "place.mat_measure.v1",
+    "verifier.holding_g1.v1",
+    "verifier.upright_g3.v1",
+    "verifier.placed_g5.v1",
+    "policy.vla_n17_150k.v1",
+    "stop.vla_proprio.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.bottle_knocked.v1",
+    "recover.mug_tipped.v1"
+   ]
+  },
+  {
+   "id": "verifier.placed_g5.v2",
+   "slot": "verifier.placed",
+   "version": 2,
+   "kind": "verifier",
+   "status": "rejected",
+   "deployable": true,
+   "config": {
+    "RETRY_DIST_MM": 10.5,
+    "PLACED_DIST_MM": 12.0
+   },
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m3_inj_nearmat_g5v2",
+     "benchmark": "M3 inject mug_near_mat, G5 v2",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 %",
+     "report": "agents/openarm-agentbot/var/runs/m3/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "recover.mug_near_mat.v1"
+     ],
+     "labeled": {
+      "3569": "kinematic limit"
+     }
+    },
+    {
+     "run": "m3_inj_ontable_g5v2",
+     "benchmark": "M3 inject mug_on_table, G5 v2",
+     "seeds": "3650-3699",
+     "n": 50,
+     "pass": 48,
+     "passed": false,
+     "gate": "no worse than G5 v1 on the same states",
+     "report": "agents/openarm-agentbot/var/runs/m3/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "recover.mug_on_table.v4"
+     ],
+     "labeled": {
+      "3685": "kinematic limit",
+      "3690": "false reject: perceived 12.07 mm, truth placed (13.9 mm)"
+     }
+    },
+    {
+     "run": "m3_fresh_g5v2",
+     "benchmark": "M3 graph v1, fresh seeds, G5 v2",
+     "seeds": "4150-4199",
+     "n": 50,
+     "pass": 46,
+     "passed": false,
+     "gate": "no worse than G5 v1 on the same seeds (48/50)",
+     "report": "agents/openarm-agentbot/var/runs/m3/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v2",
+      "policy.vla_n17_150k.v1",
+      "stop.vla_proprio.v1",
+      "recover.mug_near_mat.v1",
+      "recover.mug_on_table.v4",
+      "recover.bottle_knocked.v1",
+      "recover.mug_tipped.v1"
+     ],
+     "labeled": {
+      "4151": "VLA released mid-air (not G5)",
+      "4185": "VLA released mid-air (not G5)",
+      "4180": "VLA released mid-air (both G5)",
+      "4183": "kinematic limit"
+     },
+     "extra_refusals": "4166 13.0 mm, 4191 12.6 mm: refused, recovered"
+    }
+   ],
+   "note": "M3 candidate: G5 tightened after the 4109 false accept. Rejected: no false accept to remove in 100 M3 pipeline episodes, and one false reject that failed an episode (3690)."
+  },
+  {
+   "id": "graph.pour_water.v0",
+   "slot": "graph.pour_water",
+   "version": 0,
+   "kind": "graph",
+   "status": "admitted",
+   "deployable": false,
+   "config": {},
+   "artifact": {
+    "graph": "registry/graph_pour_water_v0.json",
+    "md5": "4902e0dd58a91714d6990ae2d5e0b936"
+   },
+   "evidence": [
+    {
+     "run": "m3_eq_v0",
+     "benchmark": "M3 graph v0 equivalence (M1-5 B settings)",
+     "seeds": "0-49",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 48/50, differences traced to VLA segments",
+     "report": "agents/openarm-agentbot/var/runs/m3/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1",
+      "policy.vla_n17_150k.v1",
+      "stop.vla_proprio.v1",
+      "recover.mug_near_mat.v1",
+      "recover.mug_on_table.v4",
+      "recover.bottle_knocked.v1",
+      "recover.mug_tipped.v1"
+     ]
+    }
+   ],
+   "note": "M1-5 flow as data, including the post-pour recovery started from harness task_done (gt edge). Reference only.",
+   "components": [
+    "grasp.mug_r2.v2",
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "place.mat_measure.v1",
+    "policy.vla_n17_150k.v1",
+    "recover.bottle_knocked.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.mug_tipped.v1",
+    "stop.vla_proprio.v1",
+    "verifier.holding_g1.v1",
+    "verifier.placed_g5.v1",
+    "verifier.upright_g3.v1"
+   ]
+  },
+  {
+   "id": "graph.pour_water.v1",
+   "slot": "graph.pour_water",
+   "version": 1,
+   "kind": "graph",
+   "status": "admitted",
+   "deployable": true,
+   "config": {},
+   "artifact": {
+    "graph": "registry/graph_pour_water_v1.json",
+    "md5": "e1980784e9262f1196e04132cce02e56"
+   },
+   "evidence": [
+    {
+     "run": "m3_fresh_g5v1",
+     "benchmark": "M3 graph v1 (deployable), fresh seeds",
+     "seeds": "4150-4199",
+     "n": 50,
+     "pass": 48,
+     "passed": true,
+     "gate": ">= P4.1 (95.8 %)",
+     "report": "agents/openarm-agentbot/var/runs/m3/REPORT.md",
+     "pins": [
+      "motion.skills.v1",
+      "perception.sam3.v2",
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1",
+      "policy.vla_n17_150k.v1",
+      "stop.vla_proprio.v1",
+      "recover.mug_near_mat.v1",
+      "recover.mug_on_table.v4",
+      "recover.bottle_knocked.v1",
+      "recover.mug_tipped.v1"
+     ],
+     "labeled": {
+      "4180": "VLA released mid-air (safe abort)",
+      "4183": "kinematic limit"
+     }
+    }
+   ],
+   "note": "Deployable Pour-Water graph: ends after the perceived-gated pour.",
+   "components": [
+    "grasp.mug_r2.v2",
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "place.mat_measure.v1",
+    "policy.vla_n17_150k.v1",
+    "recover.bottle_knocked.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.mug_tipped.v1",
+    "stop.vla_proprio.v1",
+    "verifier.holding_g1.v1",
+    "verifier.placed_g5.v1",
+    "verifier.upright_g3.v1"
+   ]
+  },
+  {
+   "id": "recover.mug_near_mat.v1",
+   "slot": "recover.mug_near_mat",
+   "version": 1,
+   "kind": "recovery",
+   "status": "admitted",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "p4b_verify",
+     "benchmark": "P4 verify, inject mug_near_mat",
+     "seeds": "3110-3129",
+     "n": 20,
+     "pass": 16,
+     "passed": false,
+     "gate": ">= 90 %",
+     "report": null,
+     "pins": [
+      "grasp.mug_base.v1",
+      "place.mat_open.v1",
+      "perception.sam3.v1",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "r3f_new_v2_base",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "r3f_new_v2_r2",
+     "benchmark": "R3-F v2, inject mug_near_mat",
+     "seeds": "3450-3499",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/r3/fix/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_gt.v0",
+      "verifier.upright_gt.v0",
+      "verifier.placed_gt.v0"
+     ]
+    },
+    {
+     "run": "m13_dep_base",
+     "benchmark": "M1-3 deploy verifiers",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3569": "kinematic limit"
+     }
+    },
+    {
+     "run": "m13_dep_r2",
+     "benchmark": "M1-3 deploy verifiers",
+     "seeds": "3550-3599",
+     "n": 50,
+     "pass": 49,
+     "passed": true,
+     "gate": ">= 90 % on fresh seeds (M1 admission)",
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3569": "kinematic limit"
+     }
+    }
+   ],
+   "note": "Applies when the mug is upright near the mat but not placed and not held; proceed to placement only after the grasp passes shake_check, and pour only after placement succeeds.",
+   "trigger": "mug_near_mat",
+   "impl": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "skill_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "skill_place",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "code": null,
+   "origin": "learn_mug_near_mat:3100",
+   "legacy_evidence": {
+    "verify_n": 20,
+    "verify_pass": 16,
+    "verify_seeds": [
+     3110,
+     3111,
+     3112,
+     3113,
+     3114,
+     3115,
+     3116,
+     3117,
+     3118,
+     3119,
+     3120,
+     3121,
+     3122,
+     3123,
+     3124,
+     3125,
+     3126,
+     3127,
+     3128,
+     3129
+    ],
+    "m1_3": {
+     "seeds": "3550-3599",
+     "dep_base": 49,
+     "dep_r2": 49,
+     "n": 50,
+     "gate": "perception_proprio_only decisions (--deploy_verifiers + R3-F/G flags)",
+     "labeled": {
+      "3569": "kinematic limit"
+     },
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md"
+    }
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v1",
+   "slot": "recover.mug_on_table",
+   "version": 1,
+   "kind": "recovery",
+   "status": "rejected",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "verify:recover.mug_on_table.v1",
+     "benchmark": "injected failure states",
+     "seeds": [
+      3210,
+      3211,
+      3212,
+      3213,
+      3214,
+      3215,
+      3216,
+      3217,
+      3218,
+      3219,
+      3220,
+      3221,
+      3222,
+      3223,
+      3224,
+      3225,
+      3226,
+      3227,
+      3228,
+      3229
+     ],
+     "n": 20,
+     "pass": 16,
+     "passed": false,
+     "gate": ">= 90 %",
+     "report": null,
+     "pins": []
+    }
+   ],
+   "note": "Applies when the mug is upright on the table, not held or placed, and the bottle is upright; proceed to placement only after the grasp passes shake_check and pour only after successful placement.",
+   "trigger": "mug_on_table",
+   "impl": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "to_pick_approach",
+     {}
+    ],
+    [
+     "vla_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "to_place_approach",
+     {}
+    ],
+    [
+     "vla_place",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "code": null,
+   "origin": "learn_mug_on_table:3200",
+   "legacy_evidence": {
+    "verify_n": 20,
+    "verify_pass": 16,
+    "verify_seeds": [
+     3210,
+     3211,
+     3212,
+     3213,
+     3214,
+     3215,
+     3216,
+     3217,
+     3218,
+     3219,
+     3220,
+     3221,
+     3222,
+     3223,
+     3224,
+     3225,
+     3226,
+     3227,
+     3228,
+     3229
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_near_mat.v2",
+   "slot": "recover.mug_near_mat",
+   "version": 2,
+   "kind": "recovery",
+   "status": "rejected",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "verify:recover.mug_near_mat.v2",
+     "benchmark": "injected failure states",
+     "seeds": [
+      3130,
+      3131,
+      3132,
+      3133,
+      3134,
+      3135,
+      3136,
+      3137,
+      3138,
+      3139,
+      3140,
+      3141,
+      3142,
+      3143,
+      3144,
+      3145,
+      3146,
+      3147,
+      3148,
+      3149
+     ],
+     "n": 20,
+     "pass": 17,
+     "passed": false,
+     "gate": ">= 90 %",
+     "report": null,
+     "pins": []
+    }
+   ],
+   "note": "For mug_near_mat, skip unnecessary grasps, verify grip strength, re-estimate before re-picking, and retry within the two-call limits.",
+   "trigger": "mug_near_mat",
+   "impl": "code",
+   "steps": [],
+   "code": "s = api.check()\npicks = 0\nplaces = 0\nwhile not s['mug_placed'] and picks < 2 and places < 2:\n    if s['mug_tilt_deg'] > 45 or s['bottle_tilt_deg'] > 45 or s['bottle_dz_cm'] < -10:\n        break\n    s = api.release()\n    api.estimate()\n    s = api.check()\n    if s['mug_placed']:\n        break\n    s = api.skill_pick()\n    picks += 1\n    if not s['holding_mug']:\n        continue\n    s = api.shake_check()\n    if not s.get('passed', False):\n        s = api.release()\n        continue\n    s = api.skill_place()\n    places += 1\n    if not s['mug_placed'] and s['holding_mug'] and places < 2:\n        s = api.skill_place()\n        places += 1\ns = api.check()\nif s['mug_placed']:\n    print(api.pour())\nelse:\n    print('Recovery incomplete; pour withheld.', s)",
+   "origin": "revise:recover.mug_near_mat.v1",
+   "legacy_evidence": {
+    "revise_tokens": {
+     "input": 9067,
+     "output": 757
+    },
+    "verify_n": 20,
+    "verify_pass": 17,
+    "verify_seeds": [
+     3130,
+     3131,
+     3132,
+     3133,
+     3134,
+     3135,
+     3136,
+     3137,
+     3138,
+     3139,
+     3140,
+     3141,
+     3142,
+     3143,
+     3144,
+     3145,
+     3146,
+     3147,
+     3148,
+     3149
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v2",
+   "slot": "recover.mug_on_table",
+   "version": 2,
+   "kind": "recovery",
+   "status": "candidate",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [],
+   "note": "Applies when the failed pick leaves the mug upright on the table and unheld, with the bottle upright.",
+   "trigger": "mug_on_table",
+   "impl": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "skill_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "skill_place",
+     {}
+    ],
+    [
+     "release",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "code": null,
+   "origin": "hybrid:3",
+   "legacy_evidence": {}
+  },
+  {
+   "id": "recover.bottle_knocked.v1",
+   "slot": "recover.bottle_knocked",
+   "version": 1,
+   "kind": "recovery",
+   "status": "admitted",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "give_ups",
+     "benchmark": "independent LLM give-ups",
+     "seeds": "hybrid:15,21",
+     "n": 2,
+     "pass": 2,
+     "passed": true,
+     "gate": ">= 2 agreeing give-ups",
+     "report": null,
+     "pins": []
+    }
+   ],
+   "note": "agent gave up: unrecoverable",
+   "trigger": "bottle_knocked",
+   "impl": "abort",
+   "steps": [],
+   "code": null,
+   "origin": "hybrid:15",
+   "legacy_evidence": {
+    "give_ups": [
+     "hybrid:15",
+     "hybrid:21"
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_tipped.v1",
+   "slot": "recover.mug_tipped",
+   "version": 1,
+   "kind": "recovery",
+   "status": "admitted",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "give_ups",
+     "benchmark": "independent LLM give-ups",
+     "seeds": "hybrid:39,40",
+     "n": 2,
+     "pass": 2,
+     "passed": true,
+     "gate": ">= 2 agreeing give-ups",
+     "report": null,
+     "pins": []
+    }
+   ],
+   "note": "agent gave up: unrecoverable",
+   "trigger": "mug_tipped",
+   "impl": "abort",
+   "steps": [],
+   "code": null,
+   "origin": "hybrid:39",
+   "legacy_evidence": {
+    "give_ups": [
+     "hybrid:39",
+     "hybrid:40"
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v3",
+   "slot": "recover.mug_on_table",
+   "version": 3,
+   "kind": "recovery",
+   "status": "rejected",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "verify:recover.mug_on_table.v3",
+     "benchmark": "injected failure states",
+     "seeds": [
+      3300,
+      3301,
+      3302,
+      3303,
+      3304,
+      3305,
+      3306,
+      3307,
+      3308,
+      3309,
+      3310,
+      3311,
+      3312,
+      3313,
+      3314,
+      3315,
+      3316,
+      3317,
+      3318,
+      3319,
+      3320,
+      3321,
+      3322,
+      3323,
+      3324,
+      3325,
+      3326,
+      3327,
+      3328,
+      3329
+     ],
+     "n": 30,
+     "pass": 25,
+     "passed": false,
+     "gate": ">= 90 %",
+     "report": null,
+     "pins": []
+    }
+   ],
+   "note": "revised from verification failures of v1 (python reply)",
+   "trigger": "mug_on_table",
+   "impl": "code",
+   "steps": [],
+   "code": "print(\"Failure type: mug_on_table\")\ns = api.check()\nvla_picks = skill_picks = vla_places = skill_places = 0\n\nfor attempt in range(5):\n    if s[\"task_done\"] or s[\"mug_placed\"]:\n        break\n    if s[\"bottle_dz_cm\"] < -10 or s[\"bottle_tilt_deg\"] > 45:\n        break\n    if s[\"mug_tilt_deg\"] > 45:\n        break\n\n    if not s[\"holding_mug\"]:\n        s = api.release()\n        s = api.estimate()\n        if s[\"mug_placed\"]:\n            break\n\n        on_mat = s[\"mug_dz_cm\"] > 0.4\n        if skill_picks < 2 and (on_mat or vla_picks > 0):\n            skill_picks += 1\n            s = api.skill_pick()\n        elif not on_mat and vla_picks < 2:\n            s = api.to_pick_approach()\n            vla_picks += 1\n            s = api.vla_pick()\n        else:\n            break\n\n        if s[\"mug_placed\"]:\n            break\n        if not s[\"holding_mug\"]:\n            continue\n\n    s = api.shake_check()\n    if not s[\"passed\"]:\n        if s[\"mug_tilt_deg\"] > 45:\n            break\n        s = api.release()\n        continue\n\n    if skill_places < 2:\n        skill_places += 1\n        s = api.skill_place()\n    elif vla_places < 2:\n        s = api.to_place_approach()\n        vla_places += 1\n        s = api.vla_place()\n    else:\n        break\n\ns = api.check()\nif s[\"task_done\"]:\n    print(\"DONE\")\nelif s[\"mug_placed\"]:\n    s = api.pour()\n    print(s)\nelse:\n    print(s)",
+   "origin": "revise:recover.mug_on_table.v1",
+   "legacy_evidence": {
+    "verify_n": 30,
+    "verify_pass": 25,
+    "verify_seeds": [
+     3300,
+     3301,
+     3302,
+     3303,
+     3304,
+     3305,
+     3306,
+     3307,
+     3308,
+     3309,
+     3310,
+     3311,
+     3312,
+     3313,
+     3314,
+     3315,
+     3316,
+     3317,
+     3318,
+     3319,
+     3320,
+     3321,
+     3322,
+     3323,
+     3324,
+     3325,
+     3326,
+     3327,
+     3328,
+     3329
+    ],
+    "verify_same_seeds_as_p4": {
+     "n": 20,
+     "pass": 18,
+     "seeds": [
+      3230,
+      3231,
+      3232,
+      3233,
+      3234,
+      3235,
+      3236,
+      3237,
+      3238,
+      3239,
+      3240,
+      3241,
+      3242,
+      3243,
+      3244,
+      3245,
+      3246,
+      3247,
+      3248,
+      3249
+     ]
+    }
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v4",
+   "slot": "recover.mug_on_table",
+   "version": 4,
+   "kind": "recovery",
+   "status": "admitted",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [
+    {
+     "run": "m14_diag_base",
+     "benchmark": "M1-4 diagnose, inject mug_on_table",
+     "seeds": "3600-3649",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 45/50 per grasp",
+     "report": "agents/openarm-agentbot/var/runs/m1_4/REPORT.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ]
+    },
+    {
+     "run": "m14_diag_r2",
+     "benchmark": "M1-4 diagnose, inject mug_on_table",
+     "seeds": "3600-3649",
+     "n": 50,
+     "pass": 50,
+     "passed": true,
+     "gate": ">= 45/50 per grasp",
+     "report": "agents/openarm-agentbot/var/runs/m1_4/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ]
+    },
+    {
+     "run": "m14_fresh_base",
+     "benchmark": "M1-4 fresh, inject mug_on_table",
+     "seeds": "3650-3699",
+     "n": 50,
+     "pass": 47,
+     "passed": true,
+     "gate": ">= 45/50 per grasp",
+     "report": "agents/openarm-agentbot/var/runs/m1_4/REPORT.md",
+     "pins": [
+      "grasp.mug_base.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3685": "kinematic limit",
+      "3678": "base grasp range at yaw 40.6 deg"
+     }
+    },
+    {
+     "run": "m14_fresh_r2",
+     "benchmark": "M1-4 fresh, inject mug_on_table",
+     "seeds": "3650-3699",
+     "n": 50,
+     "pass": 48,
+     "passed": true,
+     "gate": ">= 45/50 per grasp",
+     "report": "agents/openarm-agentbot/var/runs/m1_4/REPORT.md",
+     "pins": [
+      "grasp.mug_r2.v2",
+      "place.mat_measure.v1",
+      "perception.sam3.v2",
+      "verifier.holding_g1.v1",
+      "verifier.upright_g3.v1",
+      "verifier.placed_g5.v1"
+     ],
+     "labeled": {
+      "3685": "kinematic limit"
+     }
+    }
+   ],
+   "note": "",
+   "trigger": "mug_on_table",
+   "impl": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "skill_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "skill_place",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "code": null,
+   "origin": "M1-4: same program as recover.mug_near_mat.v1 (admitted in M1-3, perception-gated)",
+   "legacy_evidence": {
+    "diagnose": {
+     "seeds": "3600-3649",
+     "base": 50,
+     "r2": 50
+    },
+    "fresh": {
+     "seeds": "3650-3699",
+     "base": 47,
+     "r2": 48,
+     "n": 50
+    },
+    "gate": ">=45/50 per grasp, perception_proprio_only decisions",
+    "labeled": {
+     "3685": "kinematic limit",
+     "3659": "pour stage (GT pour, M1-5)",
+     "3678_base": "base grasp range at yaw 40.6 deg"
+    },
+    "requires": "repair.py _park_view (final_source_sha256 ab451c4f)"
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v5",
+   "slot": "recover.mug_on_table",
+   "version": 5,
+   "kind": "recovery",
+   "status": "rejected",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [],
+   "note": "",
+   "trigger": "mug_on_table",
+   "impl": "code",
+   "steps": [],
+   "code": "s = api.release()\napi.estimate()\ns = api.skill_pick()\nif not s['holding_est']:\n    # M1-4 fresh 3678 base: the grasp closed on nothing (mug rise 0); look again and re-pick once.\n    s = api.release()\n    api.estimate()\n    s = api.skill_pick()\ns = api.shake_check()\ns = api.skill_place()\nprint(api.pour())\n",
+   "origin": "M1-4: v4 + one pick retry (fresh 3678 base miss)",
+   "legacy_evidence": {
+    "fix_rerun": {
+     "3678_base": "same miss twice at the same pose"
+    }
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v6",
+   "slot": "recover.mug_on_table",
+   "version": 6,
+   "kind": "recovery",
+   "status": "rejected",
+   "deployable": true,
+   "config": {},
+   "artifact": {},
+   "evidence": [],
+   "note": "",
+   "trigger": "mug_on_table",
+   "impl": "code",
+   "steps": [],
+   "code": "s = api.release()\napi.estimate()\ns = api.skill_pick()\nif not s['holding_est']:\n    # M1-4 fresh 3678 base: at mug yaw ~40 deg the grasp closed beside the mug, twice at the same pose (v5).\n    # Re-pick once with the grasp turned 30 deg back toward the mug's nominal yaw.\n    s = api.release()\n    e = api.estimate()\n    yaw = e.get('mug_yaw_deg') or 0.0\n    s = api.skill_pick(dyaw_deg=-30.0 if yaw > 0 else 30.0)\ns = api.shake_check()\ns = api.skill_place()\nprint(api.pour())\n",
+   "origin": "M1-4: v4 + one re-pick with the grasp turned 30 deg toward nominal yaw (fresh 3678 base)",
+   "legacy_evidence": {
+    "fix_rerun": {
+     "3678_base": "retry branch never ran; first grasp held at 22 deg tilt, landed 56-65 mm off leaning 28 deg; pour refused"
+    },
+    "note": "rotated-grasp code removed"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "type": "REQUIRES",
+   "src": "grasp.mug",
+   "dst": "motion.skills",
+   "via": "base pick constants"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "grasp.mug",
+   "dst": "perception.sam3",
+   "via": "perceived mug pose (residual observation)"
+  },
+  {
+   "type": "REQUIRES",
+   "src": "place.mat",
+   "dst": "perception.sam3",
+   "via": "measured mug-mat distance"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "place.mat",
+   "dst": "grasp.mug",
+   "via": "in-hand pose (R3-A: R2 shifts it ~12 mm, 5 deg)"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "place.mat",
+   "dst": "verifier.placed",
+   "via": "re-place threshold RETRY_DIST_MM"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "verifier.placed",
+   "dst": "perception.sam3",
+   "via": "mug centre and reset-frozen mat reference"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "verifier.upright",
+   "dst": "perception.sam3",
+   "via": "rim circle-fit inlier fraction"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "policy.vla_n17_150k",
+   "dst": "motion.skills",
+   "via": "handoff poses at the VLA segment starts"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "stop.vla",
+   "dst": "policy.vla_n17_150k",
+   "via": "the policy's grip and release timing"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "stop.vla",
+   "dst": "verifier.holding",
+   "via": "shared thumb gap threshold"
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "verifier.placed",
+   "via": "pour gate"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "pipeline.pour_water",
+   "dst": "verifier.placed",
+   "via": "pour gate after the VLA place"
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "motion.skills",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "perception.sam3",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "grasp.mug",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "place.mat",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "verifier.holding",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "verifier.upright",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "policy.vla_n17_150k",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "stop.vla",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "recover.mug_near_mat",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "recover.mug_on_table",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "recover.bottle_knocked",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "pipeline.pour_water",
+   "dst": "recover.mug_tipped",
+   "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "recover.mug_near_mat",
+   "dst": "grasp.mug",
+   "via": "skill_pick"
+  },
+  {
+   "type": "REQUIRES",
+   "src": "recover.mug_near_mat",
+   "dst": "place.mat",
+   "via": "skill_place"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "recover.mug_near_mat",
+   "dst": "grasp.mug",
+   "via": "shake_check and placement after the pick"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "recover.mug_near_mat",
+   "dst": "verifier.holding",
+   "via": "shake_check / holding"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "recover.mug_near_mat",
+   "dst": "verifier.upright",
+   "via": "pour gate"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "recover.mug_near_mat",
+   "dst": "verifier.placed",
+   "via": "pour gate"
+  },
+  {
+   "type": "REQUIRES",
+   "src": "recover.mug_on_table",
+   "dst": "grasp.mug",
+   "via": "skill_pick"
+  },
+  {
+   "type": "REQUIRES",
+   "src": "recover.mug_on_table",
+   "dst": "place.mat",
+   "via": "skill_place"
+  },
+  {
+   "type": "COUPLED_WITH",
+   "src": "recover.mug_on_table",
+   "dst": "grasp.mug",
+   "via": "shake_check and placement after the pick"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "recover.mug_on_table",
+   "dst": "verifier.holding",
+   "via": "shake_check / holding"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "recover.mug_on_table",
+   "dst": "verifier.upright",
+   "via": "pour gate"
+  },
+  {
+   "type": "VERIFIED_BY",
+   "src": "recover.mug_on_table",
+   "dst": "verifier.placed",
+   "via": "pour gate"
+  },
+  {
+   "type": "CAN_RECOVER",
+   "src": "recover.mug_near_mat",
+   "dst": "failure:mug_near_mat",
+   "via": null
+  },
+  {
+   "type": "CAN_RECOVER",
+   "src": "recover.mug_on_table",
+   "dst": "failure:mug_on_table",
+   "via": null
+  },
+  {
+   "type": "CAN_RECOVER",
+   "src": "recover.bottle_knocked",
+   "dst": "failure:bottle_knocked",
+   "via": null
+  },
+  {
+   "type": "CAN_RECOVER",
+   "src": "recover.mug_tipped",
+   "dst": "failure:mug_tipped",
+   "via": null
+  }
+ ]
+}

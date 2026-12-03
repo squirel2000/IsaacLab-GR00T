@@ -1,0 +1,53 @@
+def run(self, api, skill, mug_pose, pose_offsets=None, continuation=True, pick_monitor=None):
+        """Play `skill` (a pick) toward mug_pose with the residual; returns run_skills-like info.
+
+        Afterwards api.poses carries the last *applied* left EEF command (base + residual), so the next skill
+        starts where the hand was driven, not 2 cm away. Finger residuals end with the pick: later skills
+        command the stored grasp pattern.
+        """
+        import time
+
+        from utils.trajectory_generators import run_skill_sequence
+
+        from openarm_agent.runtime.robo_api import CAMERAS, with_object_poses
+        from utils.trajectory_player import TrajectoryPlayer
+
+        t0 = time.monotonic()
+        env = api.backend.env
+        obs = with_object_poses(api.backend.obs, {"mug": mug_pose})
+        waypoints, final = run_skill_sequence(obs, [skill], dict(api.poses), api.task, pose_offsets)
+        api.player.set_waypoints(waypoints)
+        api.player.prepare_playback_trajectory(is_continuation=continuation)
+        base = [np.asarray(a, float).copy() for a in api.player.playback_trajectory_actions]
+        api.player.is_playing_back = False
+        hand_names = list(env.action_manager._terms["arm_action_cfg"].cfg.hand_joint_names)
+        robot = env.scene["robot"]
+        left_ids = [robot.joint_names.index(n) for n in hand_names if n.startswith("L_")]
+        mug_pos, mug_quat = np.asarray(mug_pose["pos"], float), np.asarray(mug_pose["quat"], float)
+        residual, last, norms, applied = np.zeros(NUM_ACTIONS), np.zeros(NUM_ACTIONS), [], None
+        if pick_monitor is not None:
+            pick_monitor.prepare(base)
+        for t, action in enumerate(base):
+            if t % self.decision_every == 0:
+                data = TrajectoryPlayer.extract_task_specific_obs_data(api.backend.obs)
+                joints = robot.data.joint_pos[0, left_ids].detach().cpu().numpy()
+                o = actor_obs(data, joints, mug_pos, mug_quat, last, min(t, self.horizon), self.horizon)
+                with torch.inference_mode():
+                    out = self.policy({"actor": torch.as_tensor(o[None], dtype=torch.float32, device=self.device)})
+                residual = out[0].detach().cpu().numpy().clip(-1, 1)
+                norms.append(float(np.abs(residual).max()))
+            applied = apply_residual(action[None], residual[None], self.alpha, hand_names)[0]
+            if pick_monitor is not None:
+                pick_monitor.before_step(t, applied)
+            api.backend.step(adjust_action_coord(applied))
+            api.log.frame(api.backend.image(CAMERAS["head"]))
+            last = residual * self.alpha
+        api.poses = {**api.poses, **final}
+        if applied is not None:
+            api.poses["left_eef_pos"], api.poses["left_eef_quat"] = applied[:3].copy(), applied[3:7].copy()
+        result = {"waypoints": len(waypoints), "steps": len(base), "residual": True,
+                  "max_abs_residual": round(max(norms, default=0.0), 3)}
+        api.log.call("run_skills_residual", {"flow": [skill], "checkpoint": self.checkpoint,
+                                             "pose_offsets": pose_offsets, "object_poses": {"mug": mug_pose}},
+                     result, time.monotonic() - t0, len(base))
+        return result
