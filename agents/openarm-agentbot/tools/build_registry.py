@@ -25,6 +25,7 @@ STOPS = {"pick": {"gap_rad": 0.0445, "lift_m": 0.02, "close_steps": 3, "open_ste
 
 # BOM pins shared by many entries
 PERC1, PERC2 = "perception.sam3.v1", "perception.sam3.v2"
+BOTTLE = "perception.bottle_cyl.v1"
 MOTION = "motion.skills.v1"
 BASE1, R2_1, BASE2, R2_2 = "grasp.mug_base.v1", "grasp.mug_r2.v1", "grasp.mug_base.v2", "grasp.mug_r2.v2"
 OPEN, MEASURE = "place.mat_open.v1", "place.mat_measure.v1"
@@ -37,6 +38,8 @@ DEP_V = [G1, G3, G5]
 
 
 def ev(run, benchmark, seeds, n, k, passed, gate, report, pins, **extra):
+    if report and report.startswith("runs/"):
+        report = f"agents/openarm-agentbot/var/{report}"
     return {"run": run, "benchmark": benchmark, "seeds": seeds, "n": n, "pass": k, "passed": passed, "gate": gate,
             "report": report, "pins": pins, **extra}
 
@@ -83,6 +86,10 @@ PERCEPTION = [
                    blind="0/50"),
          "v1 + 'black cup' fallback prompt and a second clear view after place (R3-F).",
          artifact={"cal": "runs/p4b/cal_sim640.json", "md5": CAL_MD5}),
+    node(BOTTLE, "perception", "candidate",
+         {"bottle_cyl": {"prompt": "cylinder", "fit": "circle", "root_below_top_m": .075,
+                         "yaw_deg": 0., "bias_xy_m": [0., 0.]}},
+         note="SAM3 cylinder mask and depth circle fit, with fixed yaw and no calibration bias."),
 ]
 
 MOTIONS = [
@@ -271,6 +278,9 @@ M5 = f"{RUNS}/m5_asl/REPORT.md"
 M5_EXTRA = {}
 APPROACH2 = "motion.approach_clear.v2"
 PIPE3 = PIPE1 + [APPROACH2]
+PIPE4 = PIPE3 + [BOTTLE]
+PIPE_COLLECT = [component for component in PIPE4 if component not in (VLA, STOP, APPROACH2)]
+V4_NOTE = "v3 with perceived pour targets; pending admission runs"
 
 
 def m5_nodes():
@@ -353,8 +363,11 @@ RECOVERY_EVIDENCE = {
 
 def recovery_nodes():
     out = []
-    for s in json.loads(LIB.read_text())["skills"]:
+    source = LIB if LIB.exists() else AGENT / "openarm_agent/tests/fixtures/lib_base_m15.json"
+    for s in json.loads(source.read_text())["skills"]:
         legacy = s["evidence"]
+        if legacy.get("requires", "").startswith("repair.py "):
+            legacy["requires"] = "recovery/" + legacy["requires"]
         evidence = RECOVERY_EVIDENCE.get(s["id"])
         if evidence is None and "verify_n" in legacy:
             evidence = [ev(f"verify:{s['id']}", "injected failure states", legacy["verify_seeds"], legacy["verify_n"],
@@ -399,11 +412,18 @@ for trig in ("mug_near_mat", "mug_on_table"):
               E("VERIFIED_BY", s, "verifier.upright", "pour gate"), E("VERIFIED_BY", s, "verifier.placed", "pour gate")]
 for trig in ("mug_near_mat", "mug_on_table", "bottle_knocked", "mug_tipped"):
     EDGES.append(E("CAN_RECOVER", f"recover.{trig}", f"failure:{trig}"))
+EDGES.append(E("REQUIRES", "perception.bottle_cyl", "perception.sam3", "SAM3 cylinder mask"))
 
 
 def main():
     nodes = (PERCEPTION + MOTIONS + GRASPS + PLACES + VERIFIERS + POLICY + PIPELINES + M3_NODES + m4_nodes()
-             + m5_nodes() + recovery_nodes())
+             + m5_nodes() + recovery_nodes() + [
+                 node("pipeline.pour_water.v4", "pipeline", "candidate", COND, note=V4_NOTE, components=PIPE4),
+                 graph_node(4, "candidate", [], V4_NOTE),
+                 node("pipeline.collect_pour_water.v1", "pipeline", "candidate", COND,
+                      note="Scripted pick and measured place with live perception. Pending equivalence runs.",
+                      components=PIPE_COLLECT),
+             ])
     for n in nodes:
         n["evidence"] += M4_EXTRA.get(n["id"], []) + M5_EXTRA.get(n["id"], [])
     reg = Registry(data={"nodes": nodes, "edges": EDGES})

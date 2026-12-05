@@ -69,6 +69,10 @@ class ReachBlocked(RuntimeError):
     pass
 
 
+class LiftIncomplete(RuntimeError):
+    pass
+
+
 class PickMonitor:
     def __init__(self, api, guard=False, events=None):
         self.api, self.guard = api, guard
@@ -136,7 +140,7 @@ class PickMonitor:
         self.events.append(event)
         self.api.log.call('proprio_lift', {}, event, 0)
         if not event['completed']:
-            raise RuntimeError('proprio_lift target unreachable')
+            raise LiftIncomplete('proprio_lift target unreachable')
 
 
 def safe_backoff(api, seed_pos=None, lift=.10):

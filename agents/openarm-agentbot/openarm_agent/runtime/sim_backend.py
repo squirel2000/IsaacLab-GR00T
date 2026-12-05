@@ -25,6 +25,7 @@ class IsaacSimBackend:
         self.idle_action = idle_action
         self.task_done_fn = task_done_fn
         self.debug_pick_trace = None
+        self.recorder = None
 
     def reset(self, seed=None):
         if seed is not None:
@@ -40,6 +41,8 @@ class IsaacSimBackend:
         """action is already adjusted (adjust_action_coord) by RoboAPI."""
         actions = torch.tensor(action, dtype=torch.float, device=self.device).repeat(self.env.num_envs, 1)
         self.obs, _, _, _, _ = self.env.step(actions)
+        if self.recorder is not None:
+            self.recorder.sample(self.obs)
         if self.debug_pick_trace is not None:
             self.debug_pick_trace.sample(action=action)
         return self.obs

@@ -17,8 +17,7 @@ from scipy.spatial.transform import Rotation
 
 from openarm_agent.runtime.action_coord import LEFT_Q_IN_WORLD, RIGHT_Q_IN_WORLD, adjust_action_coord
 
-RUN_DIR = Path(__file__).resolve().parents[3] / "var/runs/m5_kin"
-URDF = RUN_DIR / "openarm_linkerhand_o6.urdf"
+URDF = Path(__file__).resolve().parents[3] / "assets/openarm_linkerhand_o6.urdf"
 SIDES = ("left", "right")
 ARM_JOINTS = tuple(f"openarm_{side}_joint{i}" for side in SIDES for i in range(1, 8))
 HAND_JOINTS = tuple(

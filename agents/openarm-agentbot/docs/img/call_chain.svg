@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1276" width="1240" height="1276" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>openarm_agent: call chain of a deployed Pour-Water episode and of skill-based data collection</title>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c8453b"/>
+    </marker>
+    <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b07400"/>
+    </marker>
+    <style>
+      .panel { fill: #f6f8fb; stroke: #d5dce6; stroke-width: 1; }
+      .ph { font-size: 15px; font-weight: 700; fill: #1f2933; }
+      .phs { font-size: 12px; fill: #52606d; }
+      .t { font-size: 13px; font-weight: 600; fill: #1f2933; }
+      .m { font-family: Consolas, Menlo, monospace; font-size: 12.5px; font-weight: 600; fill: #1f2933; }
+      .s { font-size: 11.5px; fill: #3e4c59; }
+      .e { font-size: 11.5px; fill: #3e4c59; font-style: italic; }
+      .eR { font-size: 11.5px; fill: #c8453b; font-weight: 600; }
+      .eA { font-size: 11.5px; fill: #b07400; font-weight: 600; }
+      .proc { fill: #ffffff; stroke: #7b8794; stroke-width: 1.2; }
+      .skill { fill: #e8f0fe; stroke: #3b6fd8; stroke-width: 1.4; }
+      .vla { fill: #f1e8fd; stroke: #7c4dce; stroke-width: 1.4; }
+      .gate { fill: #fff4e0; stroke: #d08a00; stroke-width: 1.4; }
+      .rec { fill: #fdeceb; stroke: #c8453b; stroke-width: 1.4; }
+      .endn { fill: #e4e7eb; stroke: #52606d; stroke-width: 1.4; }
+      .off { fill: #ffffff; stroke: #9aa5b1; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .ln { stroke: #4a5568; stroke-width: 1.4; fill: none; }
+      .lnR { stroke: #c8453b; stroke-width: 1.4; fill: none; }
+      .lnA { stroke: #b07400; stroke-width: 1.4; fill: none; }
+      .col { stroke: #0f8b8d; stroke-width: 1.8; fill: none; stroke-dasharray: 6 3; }
+      .eC { font-size: 11.5px; fill: #0f8b8d; font-weight: 600; }
+      .num { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    </style>
+  </defs>
+  <rect width="1240" height="1276" fill="#ffffff"/>
+
+  <!-- ===== Panel A: launch and per-episode setup ===== -->
+  <rect class="panel" x="16" y="16" width="398" height="808" rx="10"/>
+  <text class="ph" x="32" y="42">A  Launch and episode setup</text>
+  <text class="phs" x="32" y="60">tools/chain_local.sh → runtime/runner.py</text>
+
+  <g>
+    <rect class="proc" x="32" y="76" width="366" height="86" rx="7"/>
+    <circle cx="48" cy="94" r="10" fill="#52606d"/><text class="num" x="44" y="98">1</text>
+    <text class="m" x="64" y="99">tools/chain_local.sh &lt;arms file&gt;</text>
+    <text class="s" x="48" y="120">flock + no other sim/SAM3 running; sam3_up starts</text>
+    <text class="s" x="48" y="136">perception/sam3_server.py (:8114); per arm line:</text>
+    <text class="s" x="48" y="152">run(): python -m openarm_agent run … (common flags)</text>
+  </g>
+  <line class="ln" x1="215" y1="162" x2="215" y2="180" marker-end="url(#ar)"/>
+
+  <g>
+    <rect class="proc" x="32" y="182" width="366" height="54" rx="7"/>
+    <circle cx="48" cy="200" r="10" fill="#52606d"/><text class="num" x="44" y="204">2</text>
+    <text class="m" x="64" y="205">openarm_agent/__main__.py</text>
+    <text class="s" x="48" y="226">"run" → runpy.run_module("openarm_agent.runtime.runner")</text>
+  </g>
+  <line class="ln" x1="215" y1="236" x2="215" y2="254" marker-end="url(#ar)"/>
+
+  <g>
+    <rect class="proc" x="32" y="256" width="366" height="200" rx="7"/>
+    <circle cx="48" cy="274" r="10" fill="#52606d"/><text class="num" x="44" y="278">3</text>
+    <text class="m" x="64" y="279">runner.main() — once per arm</text>
+    <text class="s" x="48" y="302">• Isaac Lab env → runtime/sim_backend → runtime/robo_api</text>
+    <text class="s" x="48" y="322">• registry/skill_registry: check_run(pipeline.pour_water.v3)</text>
+    <text class="s" x="60" y="338">artifact md5s + run flags vs admitted BOM;</text>
+    <text class="s" x="60" y="354">--registry_strict → exit on mismatch</text>
+    <text class="s" x="48" y="374">• graph/exec_graph: load + check_graph (edges, BOM)</text>
+    <text class="s" x="48" y="394">• vla/client: VlaPolicy (FluxVLA GR00T N1.7, :3333)</text>
+    <text class="s" x="48" y="414">• perception/live: LivePerception(Sam3Http, calibration)</text>
+    <text class="s" x="48" y="434">• open_library(--recovery_lib): failure type → skill</text>
+  </g>
+  <line class="ln" x1="215" y1="456" x2="215" y2="474" marker-end="url(#ar)"/>
+
+  <g>
+    <rect class="proc" x="32" y="476" width="366" height="150" rx="7"/>
+    <circle cx="48" cy="494" r="10" fill="#52606d"/><text class="num" x="44" y="498">4</text>
+    <text class="m" x="64" y="499">for seed in seeds:</text>
+    <text class="s" x="48" y="522">• api.reset(seed); domain randomization; --reset_check</text>
+    <text class="s" x="48" y="542">• --look_away: left hand out of the camera view</text>
+    <text class="s" x="48" y="562">• live.estimate(): ZED 2i stereo + SAM3 → mug, mat poses</text>
+    <text class="s" x="48" y="582">• left hand back to idle</text>
+    <text class="eR" x="48" y="606">mug or mat not found → end "pose_estimate_failed"</text>
+  </g>
+  <line class="ln" x1="215" y1="626" x2="215" y2="644" marker-end="url(#ar)"/>
+
+  <g>
+    <rect class="proc" x="32" y="646" width="366" height="70" rx="7"/>
+    <circle cx="48" cy="664" r="10" fill="#52606d"/><text class="num" x="44" y="668">5</text>
+    <text class="m" x="64" y="669">graph_handlers() → run_graph_episode()</text>
+    <text class="s" x="48" y="690">binds each graph op to robo_api / vla / RepairTools,</text>
+    <text class="s" x="48" y="706">then calls exec_graph.run(graph, handlers, ctx) ──▶ B</text>
+  </g>
+  <line class="ln" x1="215" y1="716" x2="215" y2="734" marker-end="url(#ar)"/>
+
+  <g>
+    <rect class="proc" x="32" y="736" width="366" height="72" rx="7"/>
+    <circle cx="48" cy="754" r="10" fill="#52606d"/><text class="num" x="44" y="758">6</text>
+    <text class="m" x="64" y="759">log.end_episode()</text>
+    <text class="s" x="48" y="780">episodes.jsonl (success, reason, graph trace), video;</text>
+    <text class="s" x="48" y="796">after the last arm: SAM3 stopped</text>
+  </g>
+
+
+  <!-- ===== Panel B: execution graph ===== -->
+  <rect class="panel" x="430" y="16" width="794" height="808" rx="10"/>
+  <text class="ph" x="446" y="42">B  exec_graph.run — graph_pour_water_v3.json (deploy) · <tspan fill="#0f8b8d">graph_collect_pour_water_v1.json (collect)</tspan></text>
+  <text class="phs" x="446" y="60">node = handler op (returns an outcome label); edge = outcome → next node; teal = how the collect graph differs</text>
+
+  <!-- connector A5 → B -->
+  <path class="ln" d="M398,681 L480,681 L480,137 L561,137" marker-end="url(#ar)"/>
+
+  <!-- spine: x 565..815, center 690 -->
+  <rect class="skill" x="565" y="110" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="132">approach_pick</text>
+  <text class="s" x="580" y="151">skill_approach · Pink IK, 1 cm clearance</text>
+
+  <rect class="vla" x="565" y="192" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="214">vla_pick</text>
+  <text class="s" x="580" y="233">vla_segment · VLA until PickStop (G1)</text>
+
+  <rect class="skill" x="565" y="274" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="296">grasp_carry</text>
+  <text class="s" x="580" y="315">set_grasp · hold mug_grasp pattern</text>
+
+  <rect class="skill" x="565" y="356" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="378">approach_place</text>
+  <text class="s" x="580" y="397">skill_approach · to the mat (perceived)</text>
+
+  <rect class="vla" x="565" y="438" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="460">vla_place</text>
+  <text class="s" x="580" y="479">vla_segment · VLA until ReleaseStop</text>
+
+  <rect class="skill" x="565" y="520" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="542">open_hand</text>
+  <text class="s" x="580" y="561">open_hand · fingers open</text>
+
+  <rect class="skill" x="565" y="602" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="624">retract</text>
+  <text class="s" x="580" y="643">run_skills · remaining place skills</text>
+
+  <rect class="gate" x="565" y="684" width="250" height="54" rx="8"/>
+  <text class="m" x="580" y="706">pour_gate</text>
+  <text class="s" x="580" y="725">G5: ≤ 13.5 mm, upright, open → pour</text>
+
+  <rect class="endn" x="572" y="766" width="236" height="46" rx="23"/>
+  <text class="m" x="678" y="785">end</text>
+  <text class="s" x="589" y="802">harness scores (sim truth, log only)</text>
+
+  <!-- spine edges -->
+  <line class="ln" x1="690" y1="164" x2="690" y2="190" marker-end="url(#ar)"/>
+  <text class="e" x="697" y="182">done</text>
+  <line class="lnA" x1="690" y1="246" x2="690" y2="272" marker-end="url(#arA)"/>
+  <text class="eA" x="697" y="264">lifted</text>
+  <line class="ln" x1="690" y1="328" x2="690" y2="354" marker-end="url(#ar)"/>
+  <text class="e" x="697" y="346">done</text>
+  <line class="ln" x1="690" y1="410" x2="690" y2="436" marker-end="url(#ar)"/>
+  <text class="e" x="697" y="428">done</text>
+  <line class="lnA" x1="690" y1="492" x2="690" y2="518" marker-end="url(#arA)"/>
+  <text class="eA" x="697" y="510">released / none</text>
+  <line class="ln" x1="690" y1="574" x2="690" y2="600" marker-end="url(#ar)"/>
+  <text class="e" x="697" y="592">done</text>
+  <line class="ln" x1="690" y1="656" x2="690" y2="682" marker-end="url(#ar)"/>
+  <text class="e" x="697" y="674">done</text>
+  <line class="lnA" x1="690" y1="738" x2="690" y2="764" marker-end="url(#arA)"/>
+  <text class="eA" x="697" y="756">poured</text>
+
+  <!-- vla_pick released → open_hand (left bypass) -->
+  <path class="lnA" d="M565,226 L520,226 L520,547 L563,547" marker-end="url(#arA)"/>
+  <text class="eA" x="486" y="390" transform="rotate(-90 512 390)">released (VLA let go)</text>
+
+  <!-- side column: recover nodes, x 950..1180 -->
+  <rect class="rec" x="950" y="192" width="230" height="54" rx="8"/>
+  <text class="m" x="965" y="214">recover_pick</text>
+  <text class="s" x="965" y="233">recover · "vla_pick_failed"</text>
+
+  <rect class="rec" x="950" y="684" width="230" height="54" rx="8"/>
+  <text class="m" x="965" y="706">recover_place</text>
+  <text class="s" x="965" y="725">recover · "vla_place_unconfirmed"</text>
+
+  <line class="lnR" x1="815" y1="219" x2="948" y2="219" marker-end="url(#arR)"/>
+  <text class="eR" x="846" y="212">none (no stop)</text>
+  <line class="lnR" x1="815" y1="711" x2="948" y2="711" marker-end="url(#arR)"/>
+  <text class="eR" x="845" y="704">refused (G5 / G3)</text>
+
+  <!-- recover → end -->
+  <path class="ln" d="M1065,246 L1065,300 L1200,300 L1200,796 L810,796" marker-end="url(#ar)"/>
+  <text class="e" x="1120" y="294">done</text>
+  <path class="ln" d="M1065,738 L1065,780 L810,780" marker-end="url(#ar)"/>
+  <text class="e" x="1072" y="760">done</text>
+
+  <!-- dashed link to panel C -->
+  <path d="M1000,246 L1000,268 M1000,738 L1000,752" stroke="#c8453b" stroke-width="1" stroke-dasharray="3 3"/>
+  <text class="eR" x="860" y="636">both recover nodes call</text>
+  <text class="eR" x="860" y="652">run_recovery() — panel C ▼</text>
+
+  <!-- collect graph: each approach + VLA pair is one skill node -->
+  <path class="col" d="M820,110 L830,110 L830,246 L820,246"/>
+  <text class="eC" x="838" y="128">collect: one node</text>
+  <text class="eC" x="838" y="144">skill_pick (R2 residual)</text>
+  <text class="eC" x="838" y="160">held → grasp_carry</text>
+  <text class="eC" x="838" y="176">not_held → recover_pick</text>
+  <path class="col" d="M820,356 L830,356 L830,492 L820,492"/>
+  <text class="eC" x="838" y="374">collect: one node</text>
+  <text class="eC" x="838" y="390">skill_place (measured)</text>
+  <text class="eC" x="838" y="406">done → open_hand</text>
+  <text class="eC" x="838" y="422">no "released" branch;</text>
+  <text class="eC" x="838" y="438">pour targets: perception</text>
+
+  <!-- legend -->
+  <g transform="translate(860,466)">
+    <rect x="0" y="0" width="16" height="12" rx="3" class="skill"/><text class="s" x="24" y="10">skill (robo_api, Pink IK)</text>
+    <rect x="0" y="22" width="16" height="12" rx="3" class="vla"/><text class="s" x="24" y="32">VLA segment + stop rule</text>
+    <rect x="0" y="44" width="16" height="12" rx="3" class="gate"/><text class="s" x="24" y="54">verifier gate (perception)</text>
+    <rect x="0" y="66" width="16" height="12" rx="3" class="rec"/><text class="s" x="24" y="76">recovery</text>
+    <line x1="0" y1="96" x2="16" y2="96" class="lnA"/><text class="s" x="24" y="100">edge decided by a verifier / stop</text>
+    <line x1="0" y1="116" x2="16" y2="116" class="ln"/><text class="s" x="24" y="120">fixed edge</text>
+    <path d="M0,130 L6,130 L6,144 L0,144" class="col"/><text class="s" x="24" y="141">collect graph differs here (D)</text>
+  </g>
+
+  <!-- ===== Panel C: run_recovery ===== -->
+  <rect class="panel" x="16" y="840" width="1208" height="234" rx="10"/>
+  <text class="ph" x="32" y="866">C  On failure: runner.run_recovery(reason) — recovery/library.py, recovery/repair.py</text>
+  <text class="phs" x="32" y="884">deployed v3: library skills only (0 tokens); the LLM repair runs only with --repair, which tools/arms_v3_deploy.txt does not set</text>
+
+  <rect class="gate" x="32" y="904" width="196" height="86" rx="8"/>
+  <text class="t" x="44" y="926">tools.check()</text>
+  <text class="s" x="44" y="946">RepairTools: G1 holding,</text>
+  <text class="s" x="44" y="962">G3 upright, G5 placed</text>
+  <text class="s" x="44" y="978">(perception + proprio)</text>
+
+  <rect class="proc" x="258" y="904" width="210" height="86" rx="8"/>
+  <text class="t" x="270" y="926">not held, not placed?</text>
+  <text class="s" x="270" y="946">release: up 3 cm, back 8 cm</text>
+  <text class="s" x="270" y="962">estimate(): fresh mug /</text>
+  <text class="s" x="270" y="978">mat poses</text>
+
+  <rect class="rec" x="498" y="904" width="196" height="86" rx="8"/>
+  <text class="t" x="510" y="926">library.classify</text>
+  <text class="s" x="510" y="946">(status, estimate) →</text>
+  <text class="s" x="510" y="962">mug_on_table, mug_near_mat,</text>
+  <text class="s" x="510" y="978">mug_tipped, mug_held …</text>
+
+  <rect class="rec" x="724" y="904" width="210" height="86" rx="8"/>
+  <text class="t" x="736" y="926">lib.lookup → execute</text>
+  <text class="s" x="736" y="946">admitted skill, e.g.</text>
+  <text class="s" x="736" y="962">recover.mug_on_table.v4 steps:</text>
+  <text class="s" x="736" y="978">estimate, pick, shake, place, pour</text>
+
+  <rect class="off" x="964" y="904" width="244" height="86" rx="8"/>
+  <text class="t" x="976" y="926">recovery/repair (L3, LLM)</text>
+  <text class="s" x="976" y="946">only with --repair, and only if no</text>
+  <text class="s" x="976" y="962">skill matched or it errored;</text>
+  <text class="s" x="976" y="978">llm/agent_runner (Codex CLI)</text>
+
+  <line class="ln" x1="228" y1="947" x2="256" y2="947" marker-end="url(#ar)"/>
+  <line class="ln" x1="468" y1="947" x2="496" y2="947" marker-end="url(#ar)"/>
+  <line class="ln" x1="694" y1="947" x2="722" y2="947" marker-end="url(#ar)"/>
+  <line class="ln" x1="934" y1="947" x2="962" y2="947" marker-end="url(#ar)" stroke-dasharray="5 4"/>
+  <text class="e" x="32" y="1016">Returns (passed, reason, mug_placed, outcome) to the recover node, which then goes to end. The episode is scored from the harness only for the log:</text>
+  <text class="e" x="32" y="1034">no graph edge reads simulator truth (check_graph rejects GT edges), but in deploy v3 the pour skill still takes its bottle / mat / cabinet targets from the simulator.</text>
+  <text class="e" x="32" y="1056">Sources: runtime/runner.py (graph_handlers, run_graph_episode, run_recovery, main) · graph/exec_graph.py (run, check_graph) · registry/graph_pour_water_v3.json</text>
+  <!-- ===== Panel D: data collection recording ===== -->
+  <rect class="panel" x="16" y="1090" width="1208" height="170" rx="10"/>
+  <text class="ph" x="32" y="1116">D  Data collection: python -m openarm_agent collect — records the teal graph of B</text>
+  <text class="phs" x="32" y="1134">same launch as A without FluxVLA, recovery as C; runtime/recorder.py is attached to SimBackend.step only by collect · design: docs/COLLECT.md</text>
+  <rect class="proc" x="40" y="1150" width="210" height="74" rx="7"/>
+  <text class="m" x="52" y="1172">SimBackend.step(action)</text>
+  <text class="s" x="52" y="1192">every env step of every</text>
+  <text class="s" x="52" y="1208">node, skills and recovery</text>
+  <line class="ln" x1="250" y1="1187" x2="278" y2="1187" marker-end="url(#ar)"/>
+  <rect class="proc" x="280" y="1150" width="330" height="74" rx="7"/>
+  <text class="m" x="292" y="1170">per step, as data_collect_agent.py</text>
+  <text class="s" x="292" y="1188">state: JOINT_STATE_ID (+ DR obs noise, delay)</text>
+  <text class="s" x="292" y="1203">action: processed_actions[TARGET_ACTION_IDX]</text>
+  <text class="s" x="292" y="1218">images: CAMERA_OBS</text>
+  <line class="ln" x1="610" y1="1187" x2="638" y2="1187" marker-end="url(#ar)"/>
+  <rect class="proc" x="640" y="1150" width="210" height="74" rx="7"/>
+  <text class="m" x="652" y="1172">at end:</text>
+  <text class="s" x="652" y="1192">DataCollector.save_episode()</text>
+  <text class="s" x="652" y="1208">(0519 format and instruction)</text>
+  <rect class="skill" x="890" y="1150" width="318" height="22" rx="5"/>
+  <text class="m" x="900" y="1166">&lt;dataset&gt;</text>
+  <text class="s" x="1060" y="1166">poured, no recover node</text>
+  <path class="ln" d="M850,1187 L868,1187 L868,1161 L888,1161" marker-end="url(#ar)"/>
+  <rect class="rec" x="890" y="1176" width="318" height="22" rx="5"/>
+  <text class="m" x="900" y="1192">&lt;dataset&gt;_recovered</text>
+  <text class="s" x="1060" y="1192">poured after a recover node</text>
+  <path class="ln" d="M850,1187 L868,1187 L868,1187 L888,1187" marker-end="url(#ar)"/>
+  <rect class="endn" x="890" y="1202" width="318" height="22" rx="5"/>
+  <text class="m" x="900" y="1218">&lt;dataset&gt;_failed</text>
+  <text class="s" x="1060" y="1218">not poured</text>
+  <path class="ln" d="M850,1187 L868,1187 L868,1213 L888,1213" marker-end="url(#ar)"/>
+  <text class="e" x="32" y="1248">Recording runs from the graph start (after A4: reset, DR, look-away, live-perception estimate) to end. Object poses come from live perception (ZED 2i + SAM3), never simulator truth.</text>
+</svg>

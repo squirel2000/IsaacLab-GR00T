@@ -1,0 +1,277 @@
+{
+ "id": "graph.pour_water.v4",
+ "deployable": true,
+ "start": "approach_pick",
+ "nodes": [
+  {
+   "id": "approach_pick",
+   "op": "skill_approach",
+   "component": [
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "motion.approach_clear.v2"
+   ],
+   "args": {
+    "skill": "pick",
+    "continuation": false,
+    "clear_m": 0.01
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "vla_pick",
+   "op": "vla_segment",
+   "component": [
+    "policy.vla_n17_150k.v1",
+    "stop.vla_proprio.v1",
+    "verifier.holding_g1.v1"
+   ],
+   "args": {
+    "segment": "pick"
+   },
+   "outcomes": [
+    "lifted",
+    "released",
+    "none"
+   ]
+  },
+  {
+   "id": "grasp_carry",
+   "op": "set_grasp",
+   "component": [
+    "motion.skills.v1"
+   ],
+   "args": {
+    "pattern": "mug_grasp"
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "approach_place",
+   "op": "skill_approach",
+   "component": [
+    "motion.skills.v1",
+    "perception.sam3.v2"
+   ],
+   "args": {
+    "skill": "place",
+    "continuation": true
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "vla_place",
+   "op": "vla_segment",
+   "component": [
+    "policy.vla_n17_150k.v1",
+    "stop.vla_proprio.v1",
+    "verifier.holding_g1.v1"
+   ],
+   "args": {
+    "segment": "place"
+   },
+   "outcomes": [
+    "released",
+    "none"
+   ]
+  },
+  {
+   "id": "open_hand",
+   "op": "open_hand",
+   "component": [],
+   "args": {},
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "retract",
+   "op": "run_skills",
+   "component": [
+    "motion.skills.v1"
+   ],
+   "args": {
+    "skills": "rest"
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "pour_gate",
+   "op": "pour_gate",
+   "component": [
+    "verifier.placed_g5.v1",
+    "verifier.upright_g3.v1",
+    "motion.skills.v1",
+    "perception.bottle_cyl.v1"
+   ],
+   "args": {
+    "pour_targets": "perception"
+   },
+   "outcomes": [
+    "poured",
+    "refused"
+   ]
+  },
+  {
+   "id": "recover_pick",
+   "op": "recover",
+   "component": [
+    "grasp.mug_r2.v2",
+    "place.mat_measure.v1",
+    "perception.sam3.v2",
+    "verifier.holding_g1.v1",
+    "verifier.upright_g3.v1",
+    "verifier.placed_g5.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.bottle_knocked.v1",
+    "recover.mug_tipped.v1"
+   ],
+   "args": {
+    "reason": "vla_pick_failed"
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "recover_place",
+   "op": "recover",
+   "component": [
+    "grasp.mug_r2.v2",
+    "place.mat_measure.v1",
+    "perception.sam3.v2",
+    "verifier.holding_g1.v1",
+    "verifier.upright_g3.v1",
+    "verifier.placed_g5.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.bottle_knocked.v1",
+    "recover.mug_tipped.v1"
+   ],
+   "args": {
+    "reason": "vla_place_unconfirmed"
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "end",
+   "op": "end",
+   "component": [],
+   "args": {
+    "result": "harness"
+   },
+   "outcomes": []
+  }
+ ],
+ "edges": [
+  {
+   "src": "approach_pick",
+   "on": "done",
+   "dst": "vla_pick",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "vla_pick",
+   "on": "lifted",
+   "dst": "grasp_carry",
+   "verifier": "stop.vla_proprio.v1",
+   "gt": false
+  },
+  {
+   "src": "vla_pick",
+   "on": "released",
+   "dst": "open_hand",
+   "verifier": "stop.vla_proprio.v1",
+   "gt": false
+  },
+  {
+   "src": "vla_pick",
+   "on": "none",
+   "dst": "recover_pick",
+   "verifier": "stop.vla_proprio.v1",
+   "gt": false
+  },
+  {
+   "src": "grasp_carry",
+   "on": "done",
+   "dst": "approach_place",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "approach_place",
+   "on": "done",
+   "dst": "vla_place",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "vla_place",
+   "on": "released",
+   "dst": "open_hand",
+   "verifier": "stop.vla_proprio.v1",
+   "gt": false
+  },
+  {
+   "src": "vla_place",
+   "on": "none",
+   "dst": "open_hand",
+   "verifier": "stop.vla_proprio.v1",
+   "gt": false
+  },
+  {
+   "src": "open_hand",
+   "on": "done",
+   "dst": "retract",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "retract",
+   "on": "done",
+   "dst": "pour_gate",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "pour_gate",
+   "on": "refused",
+   "dst": "recover_place",
+   "verifier": "verifier.placed_g5.v1",
+   "gt": false
+  },
+  {
+   "src": "recover_pick",
+   "on": "done",
+   "dst": "end",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "recover_place",
+   "on": "done",
+   "dst": "end",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "pour_gate",
+   "on": "poured",
+   "dst": "end",
+   "verifier": "verifier.placed_g5.v1",
+   "gt": false
+  }
+ ]
+}

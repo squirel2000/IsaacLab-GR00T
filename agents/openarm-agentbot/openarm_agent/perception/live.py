@@ -12,14 +12,30 @@ from scipy.spatial.transform import Rotation
 from openarm_agent.perception import pose as P
 
 # perception name -> name the skills / obs use
-OBS_NAME = {"mug": "mug", "mug_mat": "mat"}
+OBS_NAME = {"mug": "mug", "mug_mat": "mat", "bottle": "bottle"}
+MUG_AND_MAT = ("mug", "mug_mat")
+BOTTLE_CYL = {"prompt": P.SAM3_PROMPTS["bottle"], "fit": "circle",
+              "root_below_top_m": .075, "yaw_deg": 0., "bias_xy_m": [0., 0.]}
+
+
+def fixed_object_pose(name, row, cal):
+    """Deploy pose for the mat or bottle, using known geometry and the live fit."""
+    if name == "bottle":
+        xy = np.asarray(row["est_xy"]) - BOTTLE_CYL["bias_xy_m"]
+        z = row["z_top"] - BOTTLE_CYL["root_below_top_m"]
+        half_yaw = np.deg2rad(BOTTLE_CYL["yaw_deg"]) / 2
+    else:
+        xy = np.asarray(row["est_xy"]) - cal[name]["bias_xy_m"]
+        z = .600
+        half_yaw = 0.
+    return {"pos": np.r_[xy, z], "quat": np.array([np.cos(half_yaw), 0., 0., np.sin(half_yaw)])}
 
 
 def calibrate(rows: list[dict]) -> dict:
     """Constants from raw estimate rows ({object, est_xy, gt_xy, handle_yaw_deg?, gt_yaw_deg}): mean xy bias per
     object and the mug's mean handle-yaw offset."""
     cal = {}
-    for name in OBS_NAME:
+    for name in MUG_AND_MAT:
         ok = [r for r in rows if r["object"] == name and "est_xy" in r]
         entry = {"n": len(ok), "bias_xy_m": (np.mean([np.subtract(r["est_xy"], r["gt_xy"]) for r in ok], axis=0).tolist()
                                              if ok else [0.0, 0.0])}
@@ -58,7 +74,7 @@ class LivePerception:
             raise ValueError('no perceived clearance geometry')
         return self.camera_position.copy(), position.copy()
 
-    def raw(self, names=tuple(OBS_NAME)) -> tuple[list[dict], dict]:
+    def raw(self, names=MUG_AND_MAT) -> tuple[list[dict], dict]:
         """One capture: per-object raw rows (estimate vs ground truth) and the capture itself."""
         cap = self.backend.capture_perception()
         self.camera_position = np.asarray(cap["left_pos_w"], float).copy()
@@ -127,6 +143,7 @@ class LivePerception:
                     self.centres[name] = np.asarray(est['xy'], float).copy()
                     self.geometry[name] = np.r_[np.asarray(est['xy']) - bias, est['z_top']]
                     row["est_xy"] = np.asarray(est["xy"], float).tolist()
+                    row["z_top"] = est["z_top"]
                     if "handle_yaw_deg" in est:
                         row["handle_yaw_deg"] = est["handle_yaw_deg"]
                 row["n_points"] = est.get("n_points")
@@ -150,7 +167,7 @@ class LivePerception:
         self.calls += 1
         return rows, cap
 
-    def estimate(self, names=tuple(OBS_NAME)) -> dict:
+    def estimate(self, names=MUG_AND_MAT) -> dict:
         """{obs name: {pos, quat}} for the skills, plus "_err" (xy error mm, yaw error deg vs ground truth) for the
         log only. An object SAM3 missed (or a mug without a visible handle) maps to None. "_xy" keeps the centre
         of every object SAM3 found, handle or not (R3 place feedback needs only the position)."""
@@ -161,16 +178,18 @@ class LivePerception:
             if "est_xy" not in row:
                 out[key] = None
                 continue
-            c = self.cal[name]
+            if self.deploy_verifiers and name != "mug":
+                out[key] = fixed_object_pose(name, row, self.cal)
+                xys[key] = out[key]["pos"][:2].copy()
+                continue
+            c = self.cal.get("bottle", {"bias_xy_m": [0., 0.]}) if name == "bottle" else self.cal[name]
             xy = np.asarray(row["est_xy"]) - np.asarray(c["bias_xy_m"])
             xys[key] = xy
             if self.deploy_verifiers:
                 from openarm_agent.verify.deploy_verifiers import pose
                 yaw = (row['handle_yaw_deg'] - c['handle_offset_deg']
                        if 'handle_yaw_deg' in row and 'handle_offset_deg' in c else None)
-                # Static mat is an upright tabletop reference; mug z comes from measured top.
-                out[key] = (pose(xy, row['z_top'], yaw) if name == 'mug'
-                            else {'pos': np.r_[xy, .600], 'quat': np.array([1., 0., 0., 0.])})
+                out[key] = pose(xy, row['z_top'], yaw)
                 continue
             gt_quat = np.asarray(row["gt_quat"], float)
             quat = gt_quat

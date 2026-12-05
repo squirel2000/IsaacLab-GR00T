@@ -18,10 +18,13 @@ HANDLER_CONTRACT = """skill_approach: skill: pick or place selects the subtask's
   clear_m: non-null metres reaches the same approach pose from above via clear_path, avoiding a straight sweep at object height; null uses the straight line.
   from_idle: true first moves the left hand to the episode's look_idle_pose; requires --look_away.
 vla_segment: segment: pick selects PickStop; otherwise ReleaseStop; runs VLA for segment_steps or until the stop.
+skill_pick: no args; runs the scripted pick and returns held or not_held from G1.
+skill_place: no args; runs measured placement with the same skill tools as skill_pick.
 set_grasp: pattern: records the left-hand grasp state without motion.
 open_hand: no args; clears the left grasp state and opens the fingers.
 run_skills: skills: documentation only; always plays the subtask's remaining skills with continuation=True.
-pour_gate: no args; calls tools.pour(), returning poured or refused on RuntimeError.
+pour_gate: pour_targets: perception selects live bottle and mat poses and the fixed table frame.
+  Without pour_targets, uses observed simulator poses. Returns poured or refused on RuntimeError.
 harness_task_done: no args; reads simulator task_done, only for deployable=false graphs.
 recover: reason: records the first failure and passes this reason to recovery.
 end: result: terminal result (success, failure, or harness), returned by exec_graph.

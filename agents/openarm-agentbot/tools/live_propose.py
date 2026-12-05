@@ -1,7 +1,7 @@
 """Bounded M5 live proposer (run manually after offline validation).
 
 Uses the M4 replay context documented in offline_check.inputs, with onset signals
-for M1-5. Writes attempts, per-call usage, and DONE into live2/, preserving live/.
+for M1-5. Writes attempts, per-call usage, and DONE into var/runs/m5_asl/live3/.
 """
 import json
 import sys
@@ -10,27 +10,26 @@ import traceback
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-HERE = TOOLS.parent / "var/runs/m5_asl"
 sys.path.insert(0, str(TOOLS))
-from offline_check import ROOT, inputs  # noqa: E402  (puts openarm_agent on sys.path)
+from offline_check import REPLAY, ROOT, inputs  # noqa: E402  (puts openarm_agent on sys.path)
 
 from openarm_agent.llm.agent_runner import CodexCli  # noqa: E402
 from openarm_agent.graph.edit.digest import digest  # noqa: E402
 from openarm_agent.graph.edit.gate import evaluate  # noqa: E402
 from openarm_agent.graph.edit.propose import propose_loop  # noqa: E402
 
-OUT = HERE / "live3"
+OUT = TOOLS.parent / "var/runs/m5_asl/live3"  # outputs of a live call; inputs are the replay fixtures
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     g1, _, m4_reply, reg = inputs()
     records = []
     for arm in ("m1_5/data/m15_fresh.episodes.jsonl", "m3/data/m3_fresh_g5v1.episodes.jsonl",
                 "m3/data/m3_fresh_g5v2.episodes.jsonl"):
-        signals = HERE.parent / "m1_5/data/m15_fresh.signals.jsonl" if arm.startswith("m1_5/") else None
+        signals = REPLAY / "m1_5/data/m15_fresh.signals.jsonl" if arm.startswith("m1_5/") else None
         records += [{"arm": arm.split("/")[-1].split(".")[0], **r}
-                    for r in digest(HERE.parent / arm, signals_path=signals)]
+                    for r in digest(REPLAY / arm, signals_path=signals)]
     cli = CodexCli("codex", None, "medium", "You edit robot execution graphs. Reply with one JSON object only.",
                    timeout_s=900)
     usage = []

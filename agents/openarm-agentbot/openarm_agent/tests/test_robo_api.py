@@ -1,7 +1,4 @@
-"""Offline tests for the robo API (no Isaac Sim). Run from engines/sim/IsaacLab:
-
-    conda run -n env_isaaclab python -m pytest -q /home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/openarm_agent/tests
-"""
+"""Offline tests for the robo API (no Isaac Sim). How to run the suite: README.md, "Checks without the simulator"."""
 
 import importlib
 import json

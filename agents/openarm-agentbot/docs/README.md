@@ -45,30 +45,29 @@
 | `.../openarm_agent/graph/edit/` | M5：`digest`（失敗證據）→ `propose`（LLM）→ `gate`（`ops` 7 種型別化修改＋`kinematics` 離線 Pink IK） |
 | `.../openarm_agent/verify/deploy_verifiers.py`、`vla/stops.py` | G1／G3／G5 檢查器、VLA 停止規則（純函式） |
 | `.../openarm_agent/recovery/library.py`、`recovery/repair.py`、`recovery/r3_fixes.py` | 失敗分類 → 復原技能（0 token）→ 必要時 LLM 修補 |
-| `.../openarm_agent/rl_grasp/` | 殘差 RL 抓取（R2 checkpoint：`model_99.pt`） |
+| `.../openarm_agent/rl_grasp/` | 殘差 RL 抓取的訓練與評測程式 |
+| `agents/openarm-agentbot/assets/` | 登錄檔以 md5 鎖定的檔案：感知校準 `cal_sim640.json`、R2 抓取 checkpoint `rrl_r2_perceived_model_99.pt`；離線 gate 用的 URDF |
 | `.../openarm_agent/perception/live.py`、`perception/pose.py`、`perception/zed2i.py` | ZED 2i 雙目＋SAM3 物體姿態 |
 | `agents/openarm-agentbot/tools/chain_local.sh`、`servers.sh` | 跑 arms 的 chain 腳本（共通參數都在裡面）、啟動 FluxVLA／SAM3 |
 | `agents/openarm-agentbot/docs/milestones/m*/` | 每個里程碑的 `DESIGN.md`、`REPORT.md` |
 | `agents/openarm-agentbot/docs/HANDOFF_M6.md` | M5 之後的介面、規則與未決項目 |
 | `agents/openarm-agentbot/var/runs/` | 執行輸出（不進 git） |
 
-## 4. 先跑離線檢查（不需模擬器，約 10 秒）
+## 4. 離線檢查與在模擬器跑部署版
+
+步驟、前置需求、輸出檔與 exit code 都只寫在 runbook [`../README.md`](../README.md)，這裡不重複：
+- 離線檢查（不需模擬器，約 10 秒）：runbook 的 *Checks without the simulator*。
+- 部署版：runbook 的 *Launch a deployed run*。每集約 2 分鐘，50 集約 1.7 小時；啟動前先看 GPU 上有沒有別人的工作。
+
+另外，檢查部署圖與登錄檔是否一致，並列出「改某元件要重跑什麼」（在 `agents/openarm-agentbot` 下執行）：
 
 ```bash
-cd ~/Gits/IsaacLab-GR00T/engines/sim/IsaacLab
-~/miniforge3/envs/env_isaaclab/bin/python -m pytest -q -p no:cacheprovider /home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/openarm_agent/tests
-```
-
-檢查部署圖與登錄檔是否一致，並列出「改某元件要重跑什麼」：
-
-```bash
-cd ~/Gits/IsaacLab-GR00T/agents/openarm-agentbot && python3 - <<'EOF'
+~/miniforge3/envs/env_isaaclab/bin/python - <<'EOF'
 import json
 from openarm_agent.graph.exec_graph import check_graph, bom_of
 from openarm_agent.registry.skill_registry import Registry
-R = "/home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/registry"
-reg = Registry(f"{R}/registry.json")
-g = json.load(open(f"{R}/graph_pour_water_v3.json"))
+reg = Registry("registry/registry.json")
+g = json.load(open("registry/graph_pour_water_v3.json"))
 print("check_graph:", check_graph(g, reg) or "OK")
 print("BOM:", sorted(bom_of(g)))
 for j in reg.impact("motion.approach_clear.v2")["jobs"]:
@@ -78,38 +77,9 @@ EOF
 
 `check_graph` 回傳空清單代表通過。`impact` 列出的就是換掉該元件後必須重跑的 benchmark。
 
-## 5. 在模擬器跑部署版
+## 5. 資料採集
 
-**機器分工**：模擬器、FluxVLA、SAM3 都在本機 .185 的 4090 上。
-- 模擬器開 GUI 錄影、DR 開。
-- FluxVLA 約 10 GB VRAM（`:3333`）。啟動前先看 GPU 上有沒有別人的工作，不要動到。
-- SAM3（`:8114`）由 chain 腳本自己啟動和關閉。
-- **時間**：每集約 2 分鐘，50 集約 1.7 小時。
-
-1. 啟動 VLA。指令會印出 PID，跑完後用這個 PID 停掉：
-   ```bash
-   ~/Gits/IsaacLab-GR00T/agents/openarm-agentbot/tools/servers.sh vla
-   ```
-2. 寫一個 arms 檔，每行格式是 `NAME SEEDS 參數…`。`tools/arms_v3_deploy.txt` 就是部署 v3 的設定（種子 4250–4299），複製後改第二欄即可。下例是同樣的設定；`--vla_stops` 就是部署用的停止參數：
-   ```text
-   v3_demo 4300-4309 --vla 127.0.0.1:3333 --vla_hybrid --vla_hold right --vla_stops '{"pick":{"gap_rad":0.0445,"lift_m":0.02,"close_steps":3,"open_steps":3},"place":{"gap_rad":0.0445,"close_steps":3,"open_steps":3}}' --exec_graph /home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/registry/graph_pour_water_v3.json
-   ```
-3. 啟動 chain（不要包在含 `runtime/runner.py` 字樣的指令裡，否則 chain 的重疊檢查會誤判而拒絕執行）：
-   ```bash
-   setsid -f ~/Gits/IsaacLab-GR00T/agents/openarm-agentbot/tools/chain_local.sh arms_v3_demo.txt
-   ```
-   `chain_local.sh` 已帶齊共通參數，包括：
-   - DR、固定頭部相機
-   - 即時感知、部署檢查器、量測式放置
-   - R3-F／G 修正旗標
-   - 殘差抓取 checkpoint
-   - registry
-4. 結果在 `agents/openarm-agentbot/var/runs/chain/<NAME>/`（可用 `R=` 改輸出目錄）：
-   - `episodes.jsonl`：每集一行，含 seed、成功與否、經過的節點與 outcome。
-   - `videos/<seed>.mp4`：每集錄影。
-   - `chain.log`、`HEARTBEAT`：進度。
-
-**加上嚴格登錄檢查**（建議）：再加 `--registry registry.json --registry_pipeline pipeline.pour_water.v3 --registry_strict`。啟動時會比對參數與權重 md5 是否和准入時一致，不一致就拒跑。
+用這套技能錄 GR00T 訓練資料（取代 `data_collect_agent.py` 的路徑規劃與取放）：設計與決策見 [`COLLECT.md`](COLLECT.md)。
 
 ## 6. 怎麼改東西：每次改版都走同一條准入路
 

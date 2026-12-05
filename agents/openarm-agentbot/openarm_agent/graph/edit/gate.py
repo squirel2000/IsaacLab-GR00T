@@ -37,6 +37,8 @@ def _handler_arg_keys():
                 keys.add(arg.value)
         contracts[key.value] = keys
     contracts["end"] = {"result", "reason"}
+    # The runner reads this before an episode to schedule live perception.
+    contracts["pour_gate"].add("pour_targets")
     for op, keys in DOC_ONLY_ARGS.items():
         contracts[op] = contracts[op] | keys
     return contracts

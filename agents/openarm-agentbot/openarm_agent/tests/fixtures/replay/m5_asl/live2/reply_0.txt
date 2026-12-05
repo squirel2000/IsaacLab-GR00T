@@ -1,0 +1,19 @@
+{
+  "diagnosis": "Seed 4111 is already tilted about 90 degrees at VLA start, so later pick-stop or placement changes cannot prevent that episode's initial tipping. Other failures show tipping before pick stop but lack measurements that establish whether approach or VLA caused it. Test a pick-approach change first; the evidence does not establish a common cause for all failures.",
+  "ops": [
+    {
+      "op": "add_component",
+      "node": "approach_pick",
+      "id": "motion.approach.mug_clearance.v1"
+    }
+  ],
+  "new_components": [
+    {
+      "id": "motion.approach.mug_clearance.v1",
+      "slot": "motion.approach",
+      "status": "candidate",
+      "note": "Controls the pick approach using the existing motion.skills approach constants and SAM3-perceived mug geometry. Replace the direct arrival path with a staged approach: move above the perceived mug with the open hand clear of its rim, align at that clearance, then descend to the existing VLA handoff pose without a lateral sweep through the mug. Preserve the final handoff pose to limit changes to the policy's start state. Use only the inputs covered by the registered motion.approach couplings; diagnostic tilt, yaw, onset labels, and simulator ground truth are excluded. Clearance and compatibility with the VLA handoff require validation before admission."
+    }
+  ],
+  "expected_effect": "May reduce tipping caused by contact during approach while preserving the VLA handoff target. Compare pre-VLA tipping and downstream success against the existing approach. This candidate does not establish or resolve tipping originating within the VLA segment, and it does not directly address mug-on-table recovery errors."
+}

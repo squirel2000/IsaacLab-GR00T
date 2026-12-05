@@ -41,7 +41,7 @@ def _to(obj, device):
 class Segmenter:
     """fp32 weights + bf16 autocast, as the verifier thresholds were calibrated (bf16 weights break dtype checks).
 
-    VRAM: Isaac + FluxVLA + SAM3 share one 24 GB card. The text encoder (354 M params, 1.4 GB) runs once per
+    VRAM: Isaac + FluxVLA + SAM3 share one GPU (about 21 GB together). The text encoder (354 M params, 1.4 GB) runs once per
     preloaded prompt on the GPU at start (same numerics as per call), then moves to the CPU; other prompts are
     encoded on the CPU (bf16 autocast) and cached.
     """

@@ -4,6 +4,7 @@ Run with the agent root (agents/openarm-agentbot) on PYTHONPATH. Simulator comma
 bench-rrl) start Isaac Sim, need the Isaac Python and must be started from engines/sim/IsaacLab; tools/chain_local.sh
 does that for deployed runs. `python -m openarm_agent <command> --help` shows each command's own options.
 """
+import os
 import runpy
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ TOOLS = Path(__file__).resolve().parents[1] / "tools"
 # command -> (kind, target, one-line help)
 COMMANDS = {
     "run": ("module", "openarm_agent.runtime.runner", "Pour-Water episodes: skills, VLA segments, execution graph (GUI)"),
+    "collect": ("module", "openarm_agent.runtime.runner", "collect Pour-Water training episodes with scripted skills (GUI)"),
     "bench-grasp": ("module", "openarm_agent.bench.grasp_bench", "grasp robustness benchmark, SOP step 4 (GUI)"),
     "train-rrl": ("module", "openarm_agent.rl_grasp.train", "train the residual RL grasp (GUI)"),
     "bench-rrl": ("module", "openarm_agent.rl_grasp.bench_residual", "benchmark a residual RL checkpoint (GUI)"),
@@ -38,9 +40,16 @@ def main() -> None:
         print(f"unknown command: {name}\n\n{usage()}", file=sys.stderr)
         sys.exit(2)
     kind, target, _ = COMMANDS[name]
+    if name == "collect" and not os.environ.get("OPENARM_GR00T_SCRIPT_ROOT"):
+        # The package initializes its script path before the CLI knows the subcommand.
+        import openarm_agent
+
+        snapshot = Path(os.environ.get("OPENARM_SNAPSHOT", Path.home() / "Gits/openarm_agent_snapshot"))
+        openarm_agent.GR00T_SCRIPT_ROOT = snapshot / "gr00t_script_a9d39203"
+        sys.path.insert(0, str(openarm_agent.GR00T_SCRIPT_ROOT))
     sys.argv = [f"openarm_agent {name}"] + sys.argv[2:]
     if kind == "module":
-        runpy.run_module(target, run_name="__main__", alter_sys=True)
+        runpy.run_module(target, init_globals={"COLLECT": name == "collect"}, run_name="__main__", alter_sys=True)
     else:
         runpy.run_path(str(target), run_name="__main__")
 

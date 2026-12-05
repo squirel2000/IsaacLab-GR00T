@@ -107,6 +107,29 @@
    "note": "v1 + 'black cup' fallback prompt and a second clear view after place (R3-F)."
   },
   {
+   "id": "perception.bottle_cyl.v1",
+   "slot": "perception.bottle_cyl",
+   "version": 1,
+   "kind": "perception",
+   "status": "candidate",
+   "deployable": true,
+   "config": {
+    "bottle_cyl": {
+     "prompt": "cylinder",
+     "fit": "circle",
+     "root_below_top_m": 0.075,
+     "yaw_deg": 0.0,
+     "bias_xy_m": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "artifact": {},
+   "evidence": [],
+   "note": "SAM3 cylinder mask and depth circle fit, with fixed yaw and no calibration bias."
+  },
+  {
    "id": "motion.skills.v1",
    "slot": "motion.skills",
    "version": 1,
@@ -2690,6 +2713,107 @@
     },
     "note": "rotated-grasp code removed"
    }
+  },
+  {
+   "id": "pipeline.pour_water.v4",
+   "slot": "pipeline.pour_water",
+   "version": 4,
+   "kind": "pipeline",
+   "status": "candidate",
+   "deployable": true,
+   "config": {
+    "deploy_verifiers": true,
+    "domain_rand": true,
+    "reset_check": true,
+    "right_idle_shift": "-0.015,-0.03,0.015",
+    "look_away": "0,0.15,0.10",
+    "fixed_head_camera": true
+   },
+   "artifact": {},
+   "evidence": [],
+   "note": "v3 with perceived pour targets; pending admission runs",
+   "components": [
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "grasp.mug_r2.v2",
+    "place.mat_measure.v1",
+    "verifier.holding_g1.v1",
+    "verifier.upright_g3.v1",
+    "verifier.placed_g5.v1",
+    "policy.vla_n17_150k.v1",
+    "stop.vla_proprio.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.bottle_knocked.v1",
+    "recover.mug_tipped.v1",
+    "motion.approach_clear.v2",
+    "perception.bottle_cyl.v1"
+   ]
+  },
+  {
+   "id": "graph.pour_water.v4",
+   "slot": "graph.pour_water",
+   "version": 4,
+   "kind": "graph",
+   "status": "candidate",
+   "deployable": true,
+   "config": {},
+   "artifact": {
+    "graph": "registry/graph_pour_water_v4.json",
+    "md5": "c4962a2a36f6dd31fb1278050332280b"
+   },
+   "evidence": [],
+   "note": "v3 with perceived pour targets; pending admission runs",
+   "components": [
+    "grasp.mug_r2.v2",
+    "motion.approach_clear.v2",
+    "motion.skills.v1",
+    "perception.bottle_cyl.v1",
+    "perception.sam3.v2",
+    "place.mat_measure.v1",
+    "policy.vla_n17_150k.v1",
+    "recover.bottle_knocked.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.mug_tipped.v1",
+    "stop.vla_proprio.v1",
+    "verifier.holding_g1.v1",
+    "verifier.placed_g5.v1",
+    "verifier.upright_g3.v1"
+   ]
+  },
+  {
+   "id": "pipeline.collect_pour_water.v1",
+   "slot": "pipeline.collect_pour_water",
+   "version": 1,
+   "kind": "pipeline",
+   "status": "candidate",
+   "deployable": true,
+   "config": {
+    "deploy_verifiers": true,
+    "domain_rand": true,
+    "reset_check": true,
+    "right_idle_shift": "-0.015,-0.03,0.015",
+    "look_away": "0,0.15,0.10",
+    "fixed_head_camera": true
+   },
+   "artifact": {},
+   "evidence": [],
+   "note": "Scripted pick and measured place with live perception. Pending equivalence runs.",
+   "components": [
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "grasp.mug_r2.v2",
+    "place.mat_measure.v1",
+    "verifier.holding_g1.v1",
+    "verifier.upright_g3.v1",
+    "verifier.placed_g5.v1",
+    "recover.mug_near_mat.v1",
+    "recover.mug_on_table.v4",
+    "recover.bottle_knocked.v1",
+    "recover.mug_tipped.v1",
+    "perception.bottle_cyl.v1"
+   ]
   }
  ],
  "edges": [
@@ -2950,6 +3074,12 @@
    "src": "recover.mug_tipped",
    "dst": "failure:mug_tipped",
    "via": null
+  },
+  {
+   "type": "REQUIRES",
+   "src": "perception.bottle_cyl",
+   "dst": "perception.sam3",
+   "via": "SAM3 cylinder mask"
   }
  ]
 }

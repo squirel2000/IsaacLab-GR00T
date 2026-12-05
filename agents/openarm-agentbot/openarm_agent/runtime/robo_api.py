@@ -63,7 +63,9 @@ def compose_rel_pose(obj_pos, obj_quat_wxyz, xyz, rpy_deg) -> tuple[np.ndarray, 
     return pos, quat_xyzw_to_wxyz(rot.as_quat())
 
 
-OBJECT_POSE_OBS_KEYS = {"mug": "mug_pose", "mat": "mug_mat_pose", "bottle": "bottle_pose"}
+OBJECT_POSE_OBS_KEYS = {"mug": "mug_pose", "mat": "mug_mat_pose", "bottle": "bottle_pose", "cabinet": "cabinet_pose"}
+# Pour-Water's cabinet observation is the fixed tabletop frame.
+POUR_TABLE_POSE = {"pos": (0., 0., .6), "quat": (1., 0., 0., 0.)}
 
 
 class _PoseRow:

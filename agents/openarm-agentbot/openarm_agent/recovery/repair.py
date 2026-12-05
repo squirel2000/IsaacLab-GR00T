@@ -40,7 +40,8 @@ class RepairTools:
     def __init__(self, api, subtasks: dict, pose_offsets, handoff_offsets, segment_steps: int,
                  object_poses: dict | None, perceive=None, grasp_residual=None, place_mode="open",
                  mug_prompt_fallback=False, clear_view_v2=False, proprio_lift=False, reach_guard=False,
-                 clearance_geometry=None, verifier_log=None, calib_pick_offset=None, deploy_verifiers=False):
+                 clearance_geometry=None, verifier_log=None, calib_pick_offset=None, deploy_verifiers=False,
+                 pour_poses=None):
         if place_mode not in ("open", "measure", "vla"):
             raise ValueError("place_mode must be open, measure or vla")
         if calib_pick_offset is not None and verifier_log is None:
@@ -72,6 +73,7 @@ class RepairTools:
         self._api = api
         self._pick, self._place, *self._retract = subtasks["PICK_AND_PLACE_MUG"]
         self._pour = subtasks["POUR_BOTTLE"]
+        self._pour_poses = pour_poses
         self._pose_offsets = pose_offsets
         self._handoff_offsets = handoff_offsets
         self._steps = segment_steps
@@ -308,7 +310,7 @@ class RepairTools:
                     self.fix_events.append(r3_fixes.safe_backoff(api, self._reach_seed_pos))
                     if attempt:
                         self._holding = False
-                        raise RuntimeError('reach_guard: both pick approaches rejected')
+                        raise ReachBlocked('reach_guard: both pick approaches rejected')
                     self.fix_events.append(restore_arm_seed(api, self._reach_seed))
                     poses['mug'] = rotated_grasp(poses['mug'])
                     self.fix_events.append({'event': 'reach_retry', 'variant': 'measured_joint_seed_yaw_plus30', 'yaw_deg': 30.})
@@ -488,7 +490,7 @@ class RepairTools:
             raise RuntimeError("not holding the mug")
         return self._done("shake_check", {"passed": True, "skipped": "grasp verified at the skill stage"})
 
-    def pour(self) -> dict:
+    def pour(self, *, retracted=False) -> dict:
         """Open and retract the left hand, then the right hand runs the whole pour skill. Needs mug_placed."""
         api = self._api
         if not self.deploy_verifiers:
@@ -500,8 +502,10 @@ class RepairTools:
             raise RuntimeError("pour: mug is not placed yet (perceived)")
         if not self.deploy_verifiers and not api.check_quiet()["subtask"]["mug_placed"]:
             raise RuntimeError("mug is not placed yet")
-        self.finish_place()
-        api.run_skills(self._pour, continuation=True, pose_offsets=self._pose_offsets)
+        if not retracted:
+            self.finish_place()
+        kwargs = {"object_poses": self._pour_poses} if self._pour_poses is not None else {}
+        api.run_skills(self._pour, continuation=True, pose_offsets=self._pose_offsets, **kwargs)
         self._poured = True
         return self._done("pour")
 

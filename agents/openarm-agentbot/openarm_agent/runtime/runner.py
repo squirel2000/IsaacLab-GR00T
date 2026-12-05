@@ -19,10 +19,12 @@ import signal
 import sys
 from pathlib import Path
 
-from isaaclab.app import AppLauncher
-
 TASK = "Isaac-Pour-Water-OpenArm-DexHand-v0"
 TASK_INDEX = 0
+COLLECT = globals().get("COLLECT", False)
+AGENT_ROOT = Path(__file__).resolve().parents[2]
+COLLECT_GRAPH = AGENT_ROOT / "registry/graph_collect_pour_water_v1.json"
+COLLECT_PIPELINE = "pipeline.collect_pour_water.v1"
 
 parser = argparse.ArgumentParser(description="Pour-Water episodes through the robo API (skills, VLA, execution graph).")
 parser.add_argument("--seeds", default="0-49", help="Range a-b (inclusive) or comma list.")
@@ -44,6 +46,9 @@ parser.add_argument("--per_skill_check", action="store_true",
                     help="Play every skill of every subtask alone and check() after each (where a failure starts).")
 parser.add_argument("--capture_only", action="store_true",
                     help="Reset, save the head capture, play nothing (offline pose evaluation).")
+parser.add_argument("--perception_objects", default="mug,mug_mat",
+                    help="Objects in a calibration capture (no --perception_cal): perception_rows.jsonl rows, "
+                         "e.g. mug,mug_mat,bottle to measure the bottle estimate offline.")
 parser.add_argument("--pose_estimates", default=None,
                     help="JSON {seed: {objects: {mug|mat: {pos, quat}}, gt: {...}}}; PICK_AND_PLACE_MUG "
                          "targets these poses instead of the simulator's. The reset GT must match the file.")
@@ -123,6 +128,44 @@ parser.add_argument("--calib_pick_offset", default=None, help="Calibration-only 
 parser.add_argument("--calib_tip", action="store_true", help="Calibration-only side-lying mug after injection.")
 parser.add_argument("--phase", default="P0b")
 parser.add_argument("--arm", default="B_robo_api_replay")
+if COLLECT:
+    parser.prog = "python -m openarm_agent collect"
+    parser.add_argument("--dataset_dir", type=Path, required=True)
+    parser.add_argument("--dataset_name", required=True)
+    parser.add_argument("--num_success", type=int, required=True,
+                        help="Target total number of clean successes, including existing episodes.")
+    parser.set_defaults(
+        exec_graph=str(COLLECT_GRAPH), registry_pipeline=COLLECT_PIPELINE,
+        registry=str(AGENT_ROOT / "registry/registry.json"), recovery_lib=str(AGENT_ROOT / "registry/registry.json"),
+        perception_cal=str(AGENT_ROOT / "assets/cal_sim640.json"),
+        grasp_residual=str(AGENT_ROOT / "assets/rrl_r2_perceived_model_99.pt"),
+        place_mode="measure", deploy_verifiers=True, proprio_lift=True, reach_guard=True,
+        mug_prompt_fallback=True, clear_view_v2=True, domain_rand=True, reset_check=True,
+        fixed_head_camera=True, look_away="0,0.15,0.10", right_idle_shift="-0.015,-0.03,0.015",
+    )
+    collect_args, _ = parser.parse_known_args()
+    if collect_args.vla is not None or collect_args.vla_full or collect_args.vla_hybrid or collect_args.vla_stops:
+        parser.error("collect does not support --vla or VLA modes")
+    if not collect_args.live_perception:
+        parser.error("collect requires --live_perception")
+    if (collect_args.place_mode != "measure" or not collect_args.grasp_residual
+            or not collect_args.perception_cal or not collect_args.recovery_lib):
+        parser.error("collect requires calibrated perception, a residual checkpoint, measured place and a recovery library")
+    if (collect_args.capture_only or collect_args.pose_estimates is not None or collect_args.pose_error_mm is not None
+            or collect_args.inject or collect_args.verify_skill or collect_args.repair or collect_args.learn):
+        parser.error("collect requires live pose estimates and the zero-token recovery path")
+    name = collect_args.dataset_name
+    if not name.strip() or name != name.strip() or name == "." or any(part in name for part in ("/", "\\", "..")):
+        parser.error("--dataset_name must be a folder name")
+    if collect_args.num_success < 1:
+        parser.error("--num_success must be positive")
+    if collect_args.head_camera != "sim640":
+        parser.error("collect requires --head_camera sim640 for the reference video dimensions")
+    if collect_args.registry_pipeline != COLLECT_PIPELINE:
+        parser.error(f"collect requires {COLLECT_PIPELINE}")
+
+from isaaclab.app import AppLauncher
+
 faulthandler.register(signal.SIGUSR1, all_threads=True)  # `kill -USR1 <pid>` prints every thread's stack (hang diagnosis)
 AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()
@@ -386,7 +429,7 @@ def left_hand_bodies(api) -> dict:
 
 
 def graph_handlers(api, subtasks: dict, pose_offsets, segment_steps: int, object_poses: dict, make_tools, stops: dict,
-                   recover, signal_log=None) -> tuple[dict, dict]:
+                   recover, signal_log=None, collect=False) -> tuple[dict, dict]:
     """M3: exec_graph handlers making the same calls as run_hybrid_deploy (+ main's recovery call), and their ctx.
 
     recover(reason, results) -> (passed, reason, mug_placed, outcome) is run_recovery bound to this episode.
@@ -398,6 +441,31 @@ def graph_handlers(api, subtasks: dict, pose_offsets, segment_steps: int, object
     results = {"segments": []}
     ctx = {"results": results, "recovered": None, "first_failure": ""}
     seg = results["segments"]
+    skill_tools = None
+
+    def skill_pick(node, ctx):
+        from openarm_agent.recovery.r3_fixes import LiftIncomplete, ReachBlocked
+
+        nonlocal skill_tools
+        skill_tools = make_tools()
+        try:
+            state = skill_tools.skill_pick()
+        except (LiftIncomplete, ReachBlocked) as exc:
+            seg.append({"skill_pick": pick, "refused": str(exc)})
+            return "not_held"
+        seg.append({"skill_pick": pick, **state})
+        return "held" if state["holding_est"] else "not_held"
+
+    def skill_place(node, ctx):
+        from openarm_agent.recovery.r3_fixes import LiftIncomplete, ReachBlocked
+
+        try:
+            seg.append({"skill_place": place, **skill_tools.skill_place()})
+        except (LiftIncomplete, ReachBlocked) as exc:
+            # A measured-place retry can fail during its re-pick. The next
+            # pour gate still decides from the perceived placement.
+            seg.append({"skill_place": place, "refused": str(exc)})
+        return "done"
 
     def skill_approach(node, ctx):
         name = {"pick": pick, "place": place}[node["args"]["skill"]]
@@ -440,12 +508,18 @@ def graph_handlers(api, subtasks: dict, pose_offsets, segment_steps: int, object
 
     def run_skills(node, ctx):
         api.run_skills(rest, continuation=True, pose_offsets=pose_offsets)
+        if collect:
+            # Collector's first subtask score. It only labels the recording.
+            results["collector_mug_placed"] = api.backend.subtask_terms()["mug_placed"]
         return "done"
 
     def pour_gate(node, ctx):
-        tools = make_tools()
+        tools = skill_tools if collect else make_tools()
         try:
-            tools.pour()
+            if collect:
+                tools.pour(retracted=True)
+            else:
+                tools.pour()
         except RuntimeError as exc:
             results["pour_gate"] = {"refused": str(exc), "state": tools.check()}
             return "refused"
@@ -463,7 +537,8 @@ def graph_handlers(api, subtasks: dict, pose_offsets, segment_steps: int, object
 
     return {"skill_approach": skill_approach, "vla_segment": vla_segment, "set_grasp": set_grasp,
             "open_hand": open_hand, "run_skills": run_skills, "pour_gate": pour_gate,
-            "harness_task_done": harness_task_done, "recover": do_recover}, ctx
+            "harness_task_done": harness_task_done, "recover": do_recover,
+            "skill_pick": skill_pick, "skill_place": skill_place}, ctx
 
 
 def run_graph_episode(graph, handlers, ctx, api) -> tuple[bool, str, bool, dict, dict]:
@@ -535,9 +610,28 @@ def grasp_residual():
               f"place compensation {offset})", flush=True)
     return _GRASP_RESIDUAL[0] if _GRASP_RESIDUAL else None
 
-def make_tools(api, subtasks, pose_offsets, object_poses, live, verifier=None):
+def needs_perceived_pour_targets(graph):
+    return graph is not None and any(
+        node["op"] == "pour_gate" and node.get("args", {}).get("pour_targets") == "perception"
+        for node in graph["nodes"]
+    )
+
+
+def pose_estimate_failure(poses, perceived_pour_targets):
+    required = ("mug", "mat", "bottle") if perceived_pour_targets else ("mug", "mat")
+    if any(poses.get(name) is None for name in required):
+        return "pose_estimate_failed"
+    return None
+
+
+def make_tools(api, subtasks, pose_offsets, object_poses, live, verifier=None, *, perceived_pour_targets=False):
     """RepairTools with this run's flags (recovery, and the M1-5 hybrid pour gate)."""
     from openarm_agent.recovery.repair import RepairTools
+    from openarm_agent.runtime.robo_api import POUR_TABLE_POSE
+
+    pour_poses = None
+    if perceived_pour_targets:
+        pour_poses = {"mat": object_poses["mat"], "bottle": object_poses["bottle"], "cabinet": POUR_TABLE_POSE}
 
     return RepairTools(api, subtasks, pose_offsets, without_approach_offsets(pose_offsets),
                        args_cli.vla_segment_steps, object_poses, perceive=live.estimate if live else None,
@@ -545,13 +639,14 @@ def make_tools(api, subtasks, pose_offsets, object_poses, live, verifier=None):
                        **{flag: getattr(args_cli, flag, False) for flag in
                           ('mug_prompt_fallback', 'clear_view_v2', 'proprio_lift', 'reach_guard')},
                        clearance_geometry=live.clearance_geometry if live else None,
+                       pour_poses=pour_poses,
                        **({"deploy_verifiers": True} if getattr(args_cli, "deploy_verifiers", False) else {}),
                        **({"verifier_log": verifier, "calib_pick_offset": args_cli.calib_pick_offset}
                           if verifier is not None else {}))
 
 
 def run_recovery(api, log, subtasks, pose_offsets, object_poses, reason, results, workdir, lib=None, live=None,
-                 forced_skill=None):
+                 forced_skill=None, *, perceived_pour_targets=False):
     """Phase 4 recovery: classify the failure, run an admitted library skill (0 tokens), else the LLM repair.
 
     forced_skill (verification) runs that skill and never calls the LLM. With --learn a successful LLM repair is
@@ -572,7 +667,8 @@ def run_recovery(api, log, subtasks, pose_offsets, object_poses, reason, results
             live.verifier_observer = verifier.observe_capture
         verifier.capture("injected")
     deploy = getattr(args_cli, "deploy_verifiers", False)
-    tools = make_tools(api, subtasks, pose_offsets, object_poses, live, verifier)
+    tools = make_tools(api, subtasks, pose_offsets, object_poses, live, verifier,
+                       perceived_pour_targets=perceived_pour_targets)
     if verifier is not None:
         for gate in ("G1", "G2", "G3", "G4", "G5", "G6"):
             verifier.gate(tools, gate, "injected_snapshot", reached=False)
@@ -646,7 +742,14 @@ def main():
     seeds = parse_seeds(args_cli.seeds)
     right_shift = [float(v) for v in args_cli.right_idle_shift.split(",")] if args_cli.right_idle_shift else None
     override = apply_skills_override(args_cli.skills_override) if args_cli.skills_override else None
-    subtasks = TaskFlowCatalog(TASK).flow(TASK_INDEX)  # {"PICK_AND_PLACE_MUG": [...], "POUR_BOTTLE": [...]}
+    catalog = TaskFlowCatalog(TASK)
+    subtasks = catalog.flow(TASK_INDEX)  # {"PICK_AND_PLACE_MUG": [...], "POUR_BOTTLE": [...]}
+    recorder = None
+    if COLLECT:
+        from openarm_agent.runtime.recorder import INSTRUCTION_0519, EpisodeRecorder
+
+        recorder = EpisodeRecorder(args_cli.dataset_dir, args_cli.dataset_name, TASK_INDEX,
+                                   INSTRUCTION_0519, domain_rand=args_cli.domain_rand)
     env_cfg = parse_env_cfg(TASK, device=args_cli.device, num_envs=1)
     env_cfg.terminations = None
     if args_cli.fixed_head_camera:
@@ -681,26 +784,35 @@ def main():
         print(f"[M3] G5 placed <= {deploy_verifiers.PLACED_DIST_MM} mm, re-place > {deploy_verifiers.RETRY_DIST_MM} mm",
               flush=True)
     registry_check, bom = None, None
+    graph, graph_check = None, None
+    if args_cli.exec_graph:
+        from openarm_agent.graph import exec_graph
+
+        graph = exec_graph.load(args_cli.exec_graph)
+    perceived_pour_targets = needs_perceived_pour_targets(graph)
     if args_cli.registry_pipeline:
         from openarm_agent.verify import deploy_verifiers as deploy_verifiers
         from openarm_agent.registry.skill_registry import Registry, run_config
 
-        registry_check = Registry(args_cli.registry).check_run(
-            run_config(args_cli, deploy_verifiers, GR00T_SCRIPT_ROOT), args_cli.registry_pipeline)
+        config = run_config(args_cli, deploy_verifiers, GR00T_SCRIPT_ROOT)
+        if perceived_pour_targets:
+            from openarm_agent.perception.live import BOTTLE_CYL
+
+            config["bottle_cyl"] = BOTTLE_CYL
+        registry_check = Registry(args_cli.registry).check_run(config, args_cli.registry_pipeline)
         bom = registry_check["bom"]
         print(f"[M2] registry check {args_cli.registry_pipeline}: {'ok' if registry_check['ok'] else 'FAILED'}", flush=True)
         for issue in registry_check["issues"]:
             print(f"[M2]   {issue}", flush=True)
         if args_cli.registry_strict and not registry_check["ok"]:
             raise SystemExit("registry check failed (--registry_strict)")
-    graph, graph_check = None, None
-    if args_cli.exec_graph:
-        from openarm_agent.graph import exec_graph as exec_graph
+    if graph is not None:
         from openarm_agent.registry.skill_registry import Registry
 
-        if not (args_cli.vla_hybrid and args_cli.vla_stops and args_cli.recovery_lib):
+        if not COLLECT and not (args_cli.vla_hybrid and args_cli.vla_stops and args_cli.recovery_lib):
             raise ValueError("--exec_graph requires --vla_hybrid --vla_stops --recovery_lib")
-        graph = exec_graph.load(args_cli.exec_graph)
+        if COLLECT and graph != exec_graph.load(COLLECT_GRAPH):
+            raise ValueError("collect requires graph.collect.pour_water.v1")
         issues = exec_graph.check_graph(graph, Registry(args_cli.registry) if args_cli.registry else None)
         if bom is not None and set(exec_graph.bom_of(graph)) != set(bom[1:]):
             issues.append(f"graph components differ from {args_cli.registry_pipeline}: "
@@ -709,8 +821,10 @@ def main():
         print(f"[M3] graph {graph['id']}: {'ok' if not issues else 'FAILED'}", flush=True)
         for issue in issues:
             print(f"[M3]   {issue}", flush=True)
-        if args_cli.registry_strict and issues:
-            raise SystemExit("graph check failed (--registry_strict)")
+        # Collection also runs the candidate bottle estimator before admission.
+        collect_errors = [issue for issue in issues if issue != "perception.bottle_cyl.v1: status candidate"]
+        if (args_cli.registry_strict and issues) or (COLLECT and collect_errors):
+            raise SystemExit("graph check failed")
     log = RunLog(run_dir, caps=caps, meta={
         "phase": args_cli.phase, "arm": args_cli.arm, "task": TASK, "task_index": TASK_INDEX,
         "skills_override_file": args_cli.skills_override, "skills_override": override, "pick_check": args_cli.pick_check,
@@ -781,6 +895,8 @@ def main():
 
     with torch.inference_mode():
         for seed in seeds:
+            if recorder is not None and recorder.success_count >= args_cli.num_success:
+                break
             if not simulation_app.is_running():
                 break
             dr_draw, pose_offsets = None, None
@@ -822,12 +938,13 @@ def main():
                 rng_state = np.random.get_state()
                 live.rng = np.random.default_rng(20_000 + seed)
                 if live.cal is None:  # calibration capture: raw estimate rows only
-                    rows, _ = live.raw()
+                    rows, _ = live.raw(tuple(args_cli.perception_objects.split(",")))
                     with open(run_dir / "perception_rows.jsonl", "a") as f:
                         for row in rows:
                             f.write(json.dumps({"seed": seed, **row}) + "\n")
                 else:
-                    live_poses = live.estimate()
+                    live_poses = (live.estimate(("mug", "mug_mat", "bottle"))
+                                  if perceived_pour_targets else live.estimate())
                 np.random.set_state(rng_state)
             if look is not None and not args_cli.capture_only:
                 look["back"] = api.move_hand("left", idle_pose)
@@ -849,8 +966,9 @@ def main():
                 perception_err = live_poses.pop("_err")
                 if args_cli.deploy_verifiers:
                     perception_err = live_poses.get("_diag")
-                if live_poses.get("mug") is None or live_poses.get("mat") is None:
-                    log.end_episode(False, reason="pose_estimate_failed", dr=dr_draw, mug_placed=False,
+                estimate_failure = pose_estimate_failure(live_poses, perceived_pour_targets)
+                if estimate_failure:
+                    log.end_episode(False, reason=estimate_failure, dr=dr_draw, mug_placed=False,
                                     perception_err=perception_err)
                     continue
                 shifted = live_poses
@@ -862,12 +980,12 @@ def main():
                     results["injected"]["calib_tip"] = tip_mug(api, backend, seed)
                 passed, reason, mug_placed, results["repair"] = run_recovery(
                     api, log, subtasks, pose_offsets, shifted, f"injected_{args_cli.inject}", results,
-                    run_dir / "codex", lib, live, forced_skill)
+                    run_dir / "codex", lib, live, forced_skill, perceived_pour_targets=perceived_pour_targets)
                 verify_results.append(passed)
                 log.end_episode(passed, reason=reason, checks=results, dr=dr_draw, object_poses=shifted,
                                 mug_placed=mug_placed, perception_err=perception_err)
                 continue
-            if args_cli.vla_hybrid:
+            if graph is not None or args_cli.vla_hybrid:
                 signal_log = None
                 if args_cli.vla_signal_log:
                     from openarm_agent.vla.stops import SignalLog
@@ -875,11 +993,26 @@ def main():
                 if graph is not None:
                     handlers, ctx = graph_handlers(
                         api, subtasks, pose_offsets, args_cli.vla_segment_steps, shifted,
-                        lambda: make_tools(api, subtasks, pose_offsets, shifted, live), json.loads(args_cli.vla_stops),
+                        lambda: make_tools(api, subtasks, pose_offsets, shifted, live,
+                                           perceived_pour_targets=perceived_pour_targets),
+                        json.loads(args_cli.vla_stops) if args_cli.vla_stops else {},
                         lambda reason, results: run_recovery(api, log, subtasks, pose_offsets, shifted, reason, results,
-                                                             run_dir / "codex", lib, live, forced_skill),
-                        signal_log=signal_log)
-                    passed, reason, mug_placed, results, hybrid = run_graph_episode(graph, handlers, ctx, api)
+                                                             run_dir / "codex", lib, live, forced_skill,
+                                                             perceived_pour_targets=perceived_pour_targets),
+                        signal_log=signal_log, collect=COLLECT)
+                    if recorder is not None:
+                        recorder.start(seed)
+                        backend.recorder = recorder
+                    try:
+                        passed, reason, mug_placed, results, hybrid = run_graph_episode(graph, handlers, ctx, api)
+                    finally:
+                        if recorder is not None:
+                            backend.recorder = None
+                    if recorder is not None:
+                        if ctx["recovered"] is None and not results.get("collector_mug_placed"):
+                            passed, reason = False, "PICK_AND_PLACE_MUG_failed"
+                            hybrid.update(passed=passed, reason=reason)
+                        results["collection"] = recorder.finish(passed, results["graph"]["trace"])
                     if signal_log is not None:
                         signal_log.flush()
                     capture(seed, "end")
@@ -950,6 +1083,11 @@ def main():
                             mug_placed=bool(results.get("PICK_AND_PLACE_MUG", {}).get("subtask", {}).get("mug_placed")))
     if forced_skill is not None and verify_results:
         lib.judge(forced_skill["id"], verify_results, seeds[:len(verify_results)])
+    if recorder is not None:
+        print(f"[collect] clean successes: {recorder.success_count}/{args_cli.num_success}", flush=True)
+        (run_dir / "collection.json").write_text(json.dumps({
+            "success_count": recorder.success_count, "num_success": args_cli.num_success,
+        }) + "\n")
     log.close()
     env.close()
 

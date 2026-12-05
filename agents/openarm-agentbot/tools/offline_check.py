@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-HERE = ROOT / "var/runs/m5_asl"
 sys.path.insert(0, str(ROOT))
 from openarm_agent.graph.exec_graph import check_graph  # noqa: E402
 from openarm_agent.registry.skill_registry import Registry  # noqa: E402
@@ -15,6 +14,7 @@ from openarm_agent.graph.edit.gate import evaluate  # noqa: E402
 from openarm_agent.graph.edit.propose import propose, propose_loop  # noqa: E402
 
 FIX = ROOT / "openarm_agent/tests/fixtures"
+REPLAY = FIX / "replay"  # recorded M1-5 / M3 / M4 runs and the M5 live2 reply (copied from var/runs)
 EXPECTED_JOBS = {"policy.vla_n17_150k.v1", "stop.vla_proprio.v1", "pipeline.pour_water.v2"}
 
 
@@ -46,8 +46,8 @@ def reproduce():
     records = []
     for path, seed in (("m3/data/m3_fresh_g5v1.episodes.jsonl", 4180),
                        ("m1_5/data/m15_fresh.episodes.jsonl", 4111)):
-        signals = HERE.parent / "m1_5/data/m15_fresh.signals.jsonl" if path.startswith("m1_5/") else None
-        rows = digest(HERE.parent / path, signals_path=signals)
+        signals = REPLAY / "m1_5/data/m15_fresh.signals.jsonl" if path.startswith("m1_5/") else None
+        rows = digest(REPLAY / path, signals_path=signals)
         if signals is not None:
             early = next(r for r in rows if r["seed"] == 4111)
             late = next(r for r in rows if r["seed"] == 4142)
@@ -172,7 +172,7 @@ def live_reply_retry():
     result = evaluate(g1, parsed["ops"], reg, parsed["new_components"])
     issue = "edit changes no behaviour: only component labels or the graph id differ"
     assert result["verdict"] == "rejected" and issue in result["structural_issues"]
-    raw = (HERE / "live2/reply_0.txt").read_text()
+    raw = (REPLAY / "m5_asl/live2/reply_0.txt").read_text()
     original = json.loads(raw)
     assert parsed["ops"] == original["ops"]
     for key, value in original["new_components"][0].items():
@@ -219,7 +219,6 @@ def main():
     lines.append("OFFLINE CHECK: " + ("FAIL" if failures else "PASS"))
     output = "\n".join(lines) + "\n"
     print(output, end="")
-    (HERE / "offline_check.out").write_text(output)
     return bool(failures)
 
 

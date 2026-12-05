@@ -1,4 +1,4 @@
-"""M4: write graph v2 (pick approach from above) and the two approach bench graphs, then check them.
+"""Write graph v2, the two approach bench graphs and the v4 candidate, then check them.
 
     python -m openarm_agent build-graphs            # graphs
     python -m openarm_agent build-registry          # registry (reads graph v2)
@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from graph_m3 import N, graph as graph_m3  # noqa: E402
+from tools.graph_m3 import N, graph as graph_m3  # noqa: E402
 from openarm_agent.graph.exec_graph import bom_of, check_graph  # noqa: E402
 from openarm_agent.registry.skill_registry import Registry  # noqa: E402
 
@@ -40,6 +40,15 @@ def graph_v2():
     g["edges"][1:1] = [{"src": "approach_pick", "on": "missed", "dst": "approach_pick_direct", "verifier": APPROACH,
                         "gt": False},
                        {"src": "approach_pick_direct", "on": "done", "dst": "vla_pick", "verifier": None, "gt": False}]
+    return g
+
+
+def graph_v4():
+    g = json.loads((OUT / "graph_pour_water_v3.json").read_text())
+    g["id"] = "graph.pour_water.v4"
+    pour = next(n for n in g["nodes"] if n["id"] == "pour_gate")
+    pour["args"]["pour_targets"] = "perception"
+    pour["component"].append("perception.bottle_cyl.v1")
     return g
 
 
@@ -70,7 +79,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="check against the registry and print Registry.impact")
     a = ap.parse_args()
-    graphs = [graph_v2(), bench("direct"), bench("clear")]
+    graphs = [graph_v2(), bench("direct"), bench("clear"), graph_v4()]
     reg = Registry(OUT / "registry.json") if a.check else None
     for g in graphs:
         if not a.check:

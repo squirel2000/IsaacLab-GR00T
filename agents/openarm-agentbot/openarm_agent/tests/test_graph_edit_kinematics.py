@@ -12,7 +12,7 @@ from openarm_agent.graph.edit import gate, kinematics as kin
 from openarm_agent.registry.skill_registry import Registry
 
 FIXTURES = Path(__file__).parent / "fixtures"
-DATA = kin.RUN_DIR.parent / "m4/data"
+DATA = FIXTURES / "replay/m4/data"
 
 
 def _episode(arm, seed):
