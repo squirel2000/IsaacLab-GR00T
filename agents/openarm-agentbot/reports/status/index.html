@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenArm 進度總覽</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one screen. Current stage first, then the milestone ladder (one row per milestone, newest work highlighted),
+   then the report index. Tokens shared with the OpenArm milestone reports. */
+:root {
+  --bg: #F6F7F4; --surface: #FFFFFF; --fg: #1B2430; --muted: #5A6472; --rule: #D9DED6;
+  --ok: #23784A; --ok-soft: #DCEFE2; --todo: #8A6D1F; --todo-soft: #F5EEDB; --link: #2A63B8;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842;
+  --ok: #6FC495; --ok-soft: #1A3326; --todo: #E3C26A; --todo-soft: #332B17; --link: #7EA8E8; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842;
+  --ok: #6FC495; --ok-soft: #1A3326; --todo: #E3C26A; --todo-soft: #332B17; --link: #7EA8E8; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 3rem; }
+.wrap { max-width: 56rem; margin-inline: auto; display: flex; flex-direction: column; gap: 1.8rem; padding-top: 2.2rem; }
+h1 { font-family: var(--f-display); font-size: clamp(1.7rem, 4vw, 2.2rem); line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-size: 1.25rem; margin: 0; }
+p { margin: 0; }
+a { color: var(--link); }
+.meta { color: var(--muted); font-size: .88rem; }
+.eyebrow { font-size: .78rem; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
+.now { background: var(--todo-soft); border-radius: 10px; padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: .4rem; }
+.now .big { font-family: var(--f-display); font-size: 1.35rem; line-height: 1.4; }
+.now code { font-family: var(--f-mono); font-size: .86em; }
+ol.ladder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.ms { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: .75rem 1rem; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: .2rem 1rem; }
+.ms .id { font-family: var(--f-mono); font-weight: 600; font-size: 1.05rem; grid-row: span 2; }
+.ms.cur { border: 2px solid var(--todo); }
+.ms.later { opacity: .7; }
+.ms .t { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.ms .t b { font-size: 1.02rem; }
+.pill { font-size: .74rem; font-weight: 700; padding: .05rem .55rem; border-radius: 999px; }
+.pill.go { background: var(--todo); color: var(--bg); } .pill.wait { border: 1px solid var(--rule); color: var(--muted); }
+ul.sub { margin: .2rem 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; }
+ul.sub li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); }
+.d { font-weight: 700; } .d.ok { color: var(--ok); } .d.go { color: var(--todo); } .d.no { color: var(--muted); }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem .8rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: .8rem; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+:root { --diagram-require:#267d6f; --diagram-branch:#9e5519; --diagram-couple:#7454aa; }
+@media(prefers-color-scheme:dark) { :root:not([data-theme="light"]) { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; } }
+:root[data-theme="dark"] { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; }
+.diagram { margin:0; overflow-x:auto; }
+.diagram svg { width:100%; height:auto; display:block; }
+.diagram .edge { fill:none; stroke-width:2; }
+.diagram .future { stroke-dasharray:6 4; }
+.diagram .node { fill:var(--surface); stroke:var(--rule); stroke-width:1.4; }
+.diagram .lane { fill:var(--bg); stroke:var(--rule); }
+.diagram .done { fill:var(--ok-soft,var(--stage2-soft)); }
+.diagram .admitted { stroke:var(--link); stroke-width:1.8; }
+.diagram .planned { fill:var(--todo-soft,var(--surface)); stroke-dasharray:5 3; }
+.diagram text { font-family:var(--f-body); fill:var(--fg); font-size:14px; }
+.diagram .label { font-size:12px; fill:var(--muted); paint-order:stroke; stroke:var(--bg); stroke-width:4px; stroke-linejoin:round; }
+.diagram .node-title { font-weight:700; }
+.diagram .sub { fill:var(--muted); font-size:12px; }
+.diagram a:hover .node,.diagram a:focus-visible .node { stroke:var(--link); stroke-width:3; }
+
+.diagram .edge.normal {stroke:var(--muted);}
+.diagram .edge.require {stroke:var(--diagram-require);}
+.diagram .edge.branch {stroke:var(--diagram-branch);}
+.diagram .edge.couple {stroke:var(--diagram-couple);}
+.diagram .edge.verify {stroke:var(--link);}
+.diagram .edge.future {stroke:var(--muted);}
+.now { background:var(--ok-soft); }
+.status-note { display:grid; gap:.65rem; }
+.status-note pre { margin:0; padding:1rem; overflow:auto; border:1px solid var(--rule); border-radius:10px; background:var(--surface); font-family:var(--f-mono); font-size:.82rem; }
+.diagram figcaption { padding-top:.55rem; }
+
+</style>
+
+</head><body>
+
+<main class="wrap">
+<header><p class="eyebrow">OpenArm＋LinkerHand O6</p><h1>進度總覽</h1></header>
+<section class="now"><span class="eyebrow">現行部署</span><strong class="big">M5 從失敗證據編輯圖 · v3 已准入並部署</strong>
+<p>部署指標 <code>registry/DEPLOYED.json</code> 指向執行圖與管線 v3。人工修正的 v2 保留為已准入版本。</p>
+<p><a href="https://claude.ai/artifact/Bd99j1BZ6iju9jmxVNMcK9">M5 從失敗證據編輯圖</a> · <a href="https://claude.ai/artifact/Wnw258mjeKxqpHcZ3d1Rxb">流程播放器</a> · <a href="https://claude.ai/artifact/GoF8gKxzVtCGCWpX3Xojnu#glossary">詞彙表</a></p></section>
+<section><h2>里程碑與相依關係</h2><figure class="diagram" tabindex="0" aria-label="M1–M9 里程碑相依圖">
+  <svg viewBox="0 0 698 623" style="min-width:620px" role="group" aria-labelledby="milestones-title">
+  <title id="milestones-title">M1–M9 里程碑相依圖</title>
+  <defs>
+  <marker id="milestones-arrow-future" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--muted)"/>
+  </marker>
+  <marker id="milestones-arrow-normal" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--muted)"/>
+  </marker>
+  <marker id="milestones-arrow-verify" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--link)"/>
+  </marker>
+  </defs>
+  <a href="https://claude.ai/artifact/ExZjMPP2R8dBUMJwggwbmz">
+  <rect class="node done" x="20" y="28" width="246" height="66" rx="9"/>
+  <text class="node-title" x="32" y="52">M1 閉迴路品質</text>
+  <text class="sub" x="32" y="72">完成 · ASPIRE／PyRUA-Lean</text>
+  </a>
+  <a href="https://claude.ai/artifact/GoF8gKxzVtCGCWpX3Xojnu">
+  <rect class="node done" x="20" y="137" width="246" height="66" rx="9"/>
+  <text class="node-title" x="32" y="161">M2 技能登錄</text>
+  <text class="sub" x="32" y="181">完成 · 技能圖／ASPIRE</text>
+  </a>
+  <a href="https://claude.ai/artifact/LzdYDSpH3rpZmyKYdpPaZp">
+  <rect class="node done" x="20" y="246" width="246" height="66" rx="9"/>
+  <text class="node-title" x="32" y="270">M3 可部署執行圖</text>
+  <text class="sub" x="32" y="290">完成 · GaP／程式即策略</text>
+  </a>
+  <a href="https://claude.ai/artifact/1g5UdgsDK4nkuTcraMnsjg">
+  <rect class="node admitted" x="20" y="355" width="246" height="66" rx="9"/>
+  <text class="node-title" x="32" y="379">M4 接近路徑防撞杯</text>
+  <text class="sub" x="32" y="399">已准入 · 路徑修正／GaP</text>
+  </a>
+  <a href="https://claude.ai/artifact/Bd99j1BZ6iju9jmxVNMcK9">
+  <rect class="node admitted" x="20" y="464" width="246" height="66" rx="9"/>
+  <text class="node-title" x="32" y="488">M5 從失敗證據編輯圖</text>
+  <text class="sub" x="32" y="508">已准入／部署 · 代理自主學習／GaP</text>
+  </a>
+  <a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">
+  <rect class="node planned" x="433" y="137" width="246" height="66" rx="9"/>
+  <text class="node-title" x="445" y="161">M6 A2 示範→技能</text>
+  <text class="sub" x="445" y="181">規劃 · DexAgent／V2D</text>
+  </a>
+  <a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">
+  <rect class="node planned" x="433" y="246" width="246" height="66" rx="9"/>
+  <text class="node-title" x="445" y="270">M7 B2 人類修正→技能</text>
+  <text class="sub" x="445" y="290">規劃 · Recova／資料集聚合</text>
+  </a>
+  <a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">
+  <rect class="node planned" x="433" y="28" width="246" height="66" rx="9"/>
+  <text class="node-title" x="445" y="52">M8 強化學習規模擴充</text>
+  <text class="sub" x="445" y="72">規劃 · RESPRECT／平行模擬</text>
+  </a>
+  <a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">
+  <rect class="node planned" x="433" y="464" width="246" height="66" rx="9"/>
+  <text class="node-title" x="445" y="488">M9 實機殘差微調</text>
+  <text class="sub" x="445" y="508">規劃 · ResFiT／殘差學習</text>
+  </a>
+  <path class="edge normal" d="M143 94 V135" marker-end="url(#milestones-arrow-normal)"/>
+  <text class="label" x="155" y="120">驗證結果</text>
+  <path class="edge normal" d="M143 203 V245" marker-end="url(#milestones-arrow-normal)"/>
+  <text class="label" x="155" y="229">已驗版本</text>
+  <path class="edge normal" d="M143 312 V354" marker-end="url(#milestones-arrow-normal)"/>
+  <text class="label" x="155" y="338">v1 與碰杯紀錄</text>
+  <path class="edge normal" d="M143 421 V463" marker-end="url(#milestones-arrow-normal)"/>
+  <text class="label" x="155" y="447">接近路徑反例</text>
+  <path class="edge verify" d="M266 279 H303 Q316 279 316 292 V484 Q316 497 303 497 H267" marker-end="url(#milestones-arrow-verify)"/>
+  <text class="label" x="324" y="394">v1 底圖</text>
+  <path class="edge future" d="M266 61 H432" marker-end="url(#milestones-arrow-future)"/>
+  <text class="label" x="284" y="51">殘差抓取基準</text>
+  <path class="edge future" d="M266 170 H432" marker-end="url(#milestones-arrow-future)"/>
+  <text class="label" x="284" y="160">技能准入流程</text>
+  <path class="edge future" d="M266 262 H432" marker-end="url(#milestones-arrow-future)"/>
+  <text class="label" x="284" y="252">偵測與復原路由</text>
+  <path class="edge future" d="M266 514 H291 Q304 514 304 527 V550 Q304 563 317 563 H543 Q556 563 556 550 V531" marker-end="url(#milestones-arrow-future)"/>
+  <text class="label" x="342" y="554">模擬流程基準</text>
+  <path class="edge normal" d="M20 601 H55" marker-end="url(#milestones-arrow-normal)"/>
+  <text class="label" x="64" y="605">灰／已用於後續工作</text>
+  <path class="edge verify" d="M242 601 H277" marker-end="url(#milestones-arrow-verify)"/>
+  <text class="label" x="285" y="605">藍／直接衍生</text>
+  <path class="edge future" d="M438 601 H473" marker-end="url(#milestones-arrow-future)"/>
+  <text class="label" x="481" y="605">虛線／規劃所需輸入</text>
+</svg>
+  <figcaption class="meta">綠底為完成，藍框為已准入，虛框為規劃。虛線表示規劃所需的輸入，四項規劃可依資料與設備安排。點里程碑可開啟報告。</figcaption></figure></section>
+<section class="status-note"><h2>為何 M1 之後還有 M4、M5</h2><p>M1-5 可部署口徑為 47／50。M4 修正模型接手前的接近碰杯，M5 將候選修改、離線檢查和相依重驗接成准入流程。<a href="https://claude.ai/artifact/ExZjMPP2R8dBUMJwggwbmz#after-m1">M1 結果與 4109 計分</a>。</p></section>
+<section class="status-note"><h2>可部署圖怎麼跑</h2>
+<p>可部署圖的決策邊只用感知、本體感覺或技能執行結果。模擬器負責成功評分，也供應重設檢查與固定場景物件（瓶、櫃）的姿態。v3 已在模擬驗證。</p>
+<p>由 Isaac Lab 工作目錄執行下列命令。依跑測主機設定 <code>RUN_DIR</code>（新目錄）、<code>SEEDS</code>、<code>ARM</code>（紀錄用組名）、<code>PERCEPTION_CAL</code>（校正檔）、<code>R2_CHECKPOINT</code>（感知殘差抓取權重）、<code>REG_DIR</code>（同步的登錄目錄）與 <code>VLA_HOST</code>（視覺語言動作模型服務主機）。啟動環境由 <code>tools/chain_local.sh</code> 處理，含圖形介面與 SAM3（Segment Anything Model 3）服務設定。</p>
+<pre tabindex="0"><code>OPENARM_GR00T_SCRIPT_ROOT=&quot;$HOME/Gits/openarm_agent_snapshot/gr00t_script_a9d39203&quot; \
+OPENARM_EVALBOT_HARNESS=&quot;$HOME/Gits/openarm_agent_snapshot/evalbot_harness&quot; \
+PYTHONPATH=&quot;$HOME/Gits/openarm_agent_snapshot/pydeps${PYTHONPATH:+:$PYTHONPATH}&quot; \
+&quot;$HOME/miniforge3/envs/env_isaaclab/bin/python&quot; /home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/openarm_agent/runtime/runner.py \
+  --run_dir &quot;$RUN_DIR&quot; --seeds &quot;$SEEDS&quot; --phase M5 --arm &quot;$ARM&quot; \
+  --no_capture --domain_rand --fixed_head_camera --look_away 0,0.15,0.10 \
+  --live_perception --perception_cal &quot;$PERCEPTION_CAL&quot; --sam3_url http://127.0.0.1:8114 \
+  --recovery_lib &quot;$REG_DIR/registry.json&quot; --right_idle_shift=-0.015,-0.03,0.015 --reset_check \
+  --deploy_verifiers --place_mode measure --mug_prompt_fallback --clear_view_v2 \
+  --proprio_lift --reach_guard --grasp_residual &quot;$R2_CHECKPOINT&quot; \
+  --exec_graph &quot;$REG_DIR/graph_pour_water_v3.json&quot; --registry &quot;$REG_DIR/registry.json&quot; \
+  --registry_pipeline pipeline.pour_water.v3 --registry_strict \
+  --vla &quot;$VLA_HOST:3333&quot; --vla_hybrid --vla_hold right \
+  --vla_stops &#x27;{&quot;pick&quot;:{&quot;gap_rad&quot;:0.0445,&quot;lift_m&quot;:0.02,&quot;close_steps&quot;:3,&quot;open_steps&quot;:3},&quot;place&quot;:{&quot;gap_rad&quot;:0.0445,&quot;close_steps&quot;:3,&quot;open_steps&quot;:3}}&#x27;</code></pre>
+<p>流程可依種子自主執行、呼叫復原並保存試行紀錄與錄影。目前沒有訓練資料集匯出功能。</p>
+</section>
+<section class="status-note"><h2>為何 M6–M9 仍是規劃</h2>
+<div class="tbl"><table>
+<tr><th scope="col">里程碑</th><th scope="col">尚待條件</th></tr>
+<tr><td><a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">M6 A2 示範→技能</a></td><td>尚無錄好的人類倒水示範。</td></tr>
+<tr><td><a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">M7 B2 人類修正→技能</a></td><td>尚無人類遙操作修正紀錄。</td></tr>
+<tr><td><a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">M8 強化學習規模擴充</a></td><td>Pegasus 無介面執行與圖形介面錄影規則仍待決策。現有紀錄未列技術阻塞。</td></tr>
+<tr><td><a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">M9 實機殘差微調</a></td><td>實機端的量測介面與驗收條件仍待確認，尚無實機驗收結果。</td></tr>
+</table></div>
+<p><a href="https://claude.ai/artifact/5ThPp3P8PrLYbLMmgiyyRF#milestones">測試條件與技術引入</a></p>
+</section>
+</main></body></html>

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenArm M5 從失敗證據編輯圖</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one long milestone report. Stage line + roadmap on top, then one section per sub-item, newest last.
+   Tokens are shared with the OpenArm history report (v3) so both read as one system. */
+:root {
+  --bg: #F6F7F4; --surface: #FFFFFF; --fg: #1B2430; --muted: #5A6472; --rule: #D9DED6; --code-bg: #EEF1EC;
+  --stage1: #2A63B8; --stage2: #23784A; --percep: #B4531F; --warn: #A3332B; --ok: #23784A; --todo: #8A6D1F;
+  --stage1-soft: #E7EEF8; --stage2-soft: #E4F1E8; --percep-soft: #F8ECE3; --warn-soft: #F7E6E4; --ok-soft: #DCEFE2; --todo-soft: #F5EEDB;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 4rem; }
+.wrap { max-width: 72rem; margin-inline: auto; display: flex; flex-direction: column; gap: 2.4rem; }
+header { padding-block: 2.4rem 0; display: flex; flex-direction: column; gap: 1rem; }
+h1 { font-family: var(--f-display); font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-size: 1.45rem; line-height: 1.35; margin: 0; text-wrap: balance; }
+h3 { font-size: 1.08rem; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 62rem; }
+ul { margin: 0; padding-left: 1.2rem; max-width: 62rem; }
+li + li { margin-top: .25rem; }
+a { color: var(--stage1); }
+.meta { color: var(--muted); font-size: .9rem; }
+.eyebrow { font-size: .78rem; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
+.stage { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; background: var(--surface); border: 1px solid var(--rule);
+  border-left: 5px solid var(--stage2); border-radius: 8px; padding: .6rem 1rem; font-size: .98rem; }
+.stage b { font-family: var(--f-mono); }
+.road { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
+.step { border: 1px solid var(--rule); border-radius: 8px; padding: .5rem .75rem; background: var(--surface); display: flex; flex-direction: column; gap: .15rem; min-width: 0; font-size: .86rem; }
+.step .n { font-family: var(--f-mono); font-size: .78rem; color: var(--muted); }
+.step.done { background: var(--ok-soft); border-color: transparent; }
+.step.now { border: 2px solid var(--todo); background: var(--todo-soft); }
+.step.later { opacity: .72; }
+.pill { font-size: .74rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; align-self: flex-start; }
+.pill.ok { background: var(--ok); color: var(--bg); } .pill.now { background: var(--todo); color: var(--bg); } .pill.later { border: 1px solid var(--rule); color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 1rem; }
+section > .head { display: flex; flex-direction: column; gap: .35rem; border-top: 1px solid var(--rule); padding-top: 1.4rem; }
+.thesis { font-family: var(--f-display); font-size: 1.12rem; line-height: 1.6; border-left: 4px solid var(--fg); padding: .1rem 0 .1rem 1rem; max-width: 60rem; }
+.tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .7rem; }
+.test { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .7rem .95rem; display: flex; flex-direction: column; gap: .25rem; min-width: 0; font-size: .9rem; }
+.test.k1 { border-top: 4px solid var(--stage1); } .test.k2 { border-top: 4px solid var(--stage2); } .test.kp { border-top: 4px solid var(--percep); }
+.s1 { color: var(--stage1); } .s2 { color: var(--stage2); } .pc { color: var(--percep); } .bad { color: var(--warn); } .good { color: var(--ok); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .55rem .85rem; display: flex; flex-direction: column; min-width: 0; }
+.kpi .v { font-family: var(--f-mono); font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.kpi .l { font-size: .8rem; color: var(--muted); }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .45rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: .8rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-family: var(--f-mono); text-align: right; white-space: nowrap; }
+tr.dim td { color: var(--muted); }
+pre { font-family: var(--f-mono); font-size: .78rem; line-height: 1.55; background: var(--code-bg); border-radius: 6px; padding: .75rem .9rem; overflow-x: auto; margin: 0; white-space: pre; }
+code { font-family: var(--f-mono); font-size: .86em; }
+figure { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+figure img { width: 100%; max-width: 100%; border-radius: 6px; display: block; background: #fff; }
+figcaption { font-size: .86rem; color: var(--muted); }
+figcaption b { color: var(--fg); }
+video { width: 100%; max-width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 6px; display: block; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .9rem; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .8rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .8rem; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .8rem 1rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; font-size: .92rem; }
+.card.used { border-top: 4px solid var(--ok); } .card.unused { border-top: 4px solid var(--rule); } .card.fixed { border-top: 4px solid var(--todo); }
+.tag { font-size: .74rem; font-weight: 700; color: var(--muted); }
+.callout { background: var(--warn-soft); border-radius: 8px; padding: .75rem 1rem; display: flex; flex-direction: column; gap: .35rem; font-size: .93rem; }
+.callout.ok { background: var(--ok-soft); }
+footer { color: var(--muted); font-size: .84rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+a:focus-visible, video:focus-visible { outline: 2px solid var(--stage1); outline-offset: 2px; }
+
+:root { --diagram-require:#267d6f; --diagram-branch:#9e5519; --diagram-couple:#7454aa; }
+@media(prefers-color-scheme:dark) { :root:not([data-theme="light"]) { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; } }
+:root[data-theme="dark"] { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; }
+.diagram { margin:0; overflow-x:auto; }
+.diagram svg { width:100%; height:auto; display:block; }
+.diagram .edge { fill:none; stroke-width:2; }
+.diagram .future { stroke-dasharray:6 4; }
+.diagram .node { fill:var(--surface); stroke:var(--rule); stroke-width:1.4; }
+.diagram .lane { fill:var(--bg); stroke:var(--rule); }
+.diagram .done { fill:var(--ok-soft,var(--stage2-soft)); }
+.diagram .admitted { stroke:var(--link,var(--stage1)); stroke-width:1.8; }
+.diagram .planned { fill:var(--todo-soft,var(--surface)); stroke-dasharray:5 3; }
+.diagram text { font-family:var(--f-body); fill:var(--fg); font-size:14px; }
+.diagram .label { font-size:12px; fill:var(--muted); paint-order:stroke; stroke:var(--bg); stroke-width:4px; stroke-linejoin:round; }
+.diagram .node-title { font-weight:700; }
+.diagram .sub { fill:var(--muted); font-size:12px; }
+.diagram a:hover .node,.diagram a:focus-visible .node { stroke:var(--link,var(--stage1)); stroke-width:3; }
+
+.diagram .edge.normal {stroke:var(--muted);}
+.diagram .edge.require {stroke:var(--diagram-require);}
+.diagram .edge.branch {stroke:var(--diagram-branch);}
+.diagram .edge.couple {stroke:var(--diagram-couple);}
+.diagram .edge.verify {stroke:var(--link,var(--stage1));}
+.diagram .edge.future {stroke:var(--muted);}
+</style>
+<style>
+.rg { width: 100%; height: auto; display: block; }
+.rg .box { fill: var(--surface); stroke: var(--rule); stroke-width: 1.2; }
+.rg .box.vla { fill: var(--stage1-soft); stroke: transparent; }
+.rg .box.gate { fill: var(--todo-soft); stroke: transparent; }
+.rg .box.rec { fill: var(--stage2-soft); stroke: transparent; }
+.rg .box.end { fill: var(--fg); }
+.rg .box.gt { fill: var(--warn-soft); stroke: var(--warn); stroke-dasharray: 5 4; }
+.rg .t { fill: var(--fg); font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
+.rg .te { fill: var(--bg); font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
+.rg .s { fill: var(--muted); font-family: var(--f-body); font-size: 11.5px; }
+.rg .e { stroke: var(--muted); fill: none; stroke-width: 1.6; }
+.rg .eg { stroke: var(--todo); fill: none; stroke-width: 2; }
+.rg .ex { stroke: var(--warn); fill: none; stroke-width: 1.8; stroke-dasharray: 5 4; }
+.rg .lab { font-family: var(--f-body); font-size: 11.5px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.rg .lm { fill: var(--muted); } .rg .lg { fill: var(--todo); } .rg .lx { fill: var(--warn); }
+.rg .fl { fill: var(--fg); font-family: var(--f-body); font-size: 12.5px; }
+</style>
+<style>
+.gp { width: 100%; height: auto; display: block; }
+.gp .box { fill: var(--surface); stroke: var(--rule); stroke-width: 1.2; }
+.gp .llm { fill: var(--stage1-soft); stroke: transparent; }
+.gp .chk { fill: var(--todo-soft); stroke: transparent; }
+.gp .out { fill: var(--stage2-soft); stroke: transparent; }
+.gp .t { fill: var(--fg); font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
+.gp .s { fill: var(--muted); font-family: var(--f-body); font-size: 11.5px; }
+.gp .e { stroke: var(--muted); fill: none; stroke-width: 1.6; }
+.gp .ex { stroke: var(--warn); fill: none; stroke-width: 1.8; stroke-dasharray: 5 4; }
+.gp .lx { fill: var(--warn); font-family: var(--f-body); font-size: 11.5px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.gp .ah { fill: var(--muted); } .gp .ahx { fill: var(--warn); }
+</style>
+
+</head><body>
+<div class="wrap">
+<header>
+  <span class="eyebrow">OpenArm＋O6 倒水代理人 · 里程碑報告</span>
+  <h1>M5 從失敗證據編輯圖</h1><p class="meta">已准入 · v3 現行部署 · <a href="https://claude.ai/artifact/LzdYDSpH3rpZmyKYdpPaZp">M3 可部署執行圖</a>＋<a href="https://claude.ai/artifact/1g5UdgsDK4nkuTcraMnsjg">M4 接近路徑防撞杯</a> 的證據 → M5 · <a href="https://claude.ai/artifact/GoF8gKxzVtCGCWpX3Xojnu#glossary">詞彙表</a></p>
+  <div class="stage"><span>目前階段</span><b>M5 已准入 · v3 現行部署</b><span>v2 保留為已准入版本</span></div>
+  <p class="thesis">大型語言模型（LLM）讀失敗摘要，用一組固定的操作提出執行圖修改。候選圖依序經過關卡（gate）：圖結構、技能登錄檔、處理函式參數規格、離線運動學重放，最後算出要重跑哪些基準。拿到 gate 回饋後，LLM 把抬高高度從 0.10 → 0.03 → 0.01 m 逐步調低，第 3 次通過。三個提案都在 sim 裡驗證了 gate 的預測，通過的那個在新 seed 完整流程跑出 <b>50／50</b>。</p>
+  <p class="meta"><a href="https://claude.ai/artifact/9nw63mnsehpAcyM9KUHbNd">進度總覽</a> · <a href="https://claude.ai/artifact/1g5UdgsDK4nkuTcraMnsjg">M4 報告</a> · 原始資料：<code>agents/openarm-agentbot/var/runs/m5_asl/REPORT.md</code>、<code>runs/m5_kin/</code></p>
+<p class="meta">ASL 為代理自主學習，VLA 為視覺語言動作模型，DR 為領域隨機化。</p></header>
+
+<section>
+  <div class="head"><span class="eyebrow">結果</span><h2>離線檢查以 M4 定版為對照，篩掉不可達與碰杯路徑</h2></div>
+  <div class="kpis">
+    <div class="kpi"><span class="v good">7＋1＋2</span><span class="l">gate 擋下的錯誤修改類型：結構 7 種、「只改標籤」1 種、運動學 2 種（沒到位、碰杯）</span></div>
+    <div class="kpi"><span class="v good">94–100%</span><span class="l">離線運動學重放與 sim 的到位一致率（6 組、186 集）</span></div>
+    <div class="kpi"><span class="v">19 s</span><span class="l">CPU 重放 36 個 seed（sim 同樣的 bench 約 12 分鐘）</span></div>
+    <div class="kpi"><span class="v">14 s</span><span class="l">一次 LLM 提案（約 1.7 萬輸入 token）</span></div>
+    <div class="kpi"><span class="v">420</span><span class="l">單元測試通過</span></div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>修改</th><th>結構＋registry</th><th>離線運動學（36 seed，4127 標為不可達）</th><th>結論</th></tr>
+    <tr><td>LLM 第 1 次：跳過兩段 VLA</td><td class="bad">擋下：8 個節點不可達</td><td>—</td><td>看不出杯子何時倒，誤判為 VLA 失敗</td></tr>
+    <tr><td>LLM 第 2 次（補了傾斜開始時間）</td><td class="bad">格式錯誤</td><td>—</td><td>診斷對了，但只加元件標籤，行為不變</td></tr>
+    <tr><td>LLM 第 3 次：<code>clear_m 0.10</code>，無退回</td><td class="good">通過</td><td class="bad">11 個 seed 沒到位（關節 1／4／6／7 上限）</td><td>擋下；不進 sim</td></tr>
+    <tr><td>graph v1（直線）</td><td class="good">通過</td><td class="bad">3 個 seed 碰杯（11、4111、4180）</td><td>擋下</td></tr>
+    <tr><td>graph v2（M4 定版）</td><td class="good">通過</td><td class="good">0 沒到位、0 碰杯</td><td>放行；sim 也已驗證並准入</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">sim 驗證</span><h2>模型通過檢查的提案，新種子 50／50</h2></div>
+  <div class="tbl"><table>
+    <tr><th>LLM 第幾次</th><th>提案</th><th>gate 預測（36 seed）</th><th>sim bench（同 36 seed，不接 VLA）</th></tr>
+    <tr><td>1</td><td><code>clear_m 0.10</code>，無退回</td><td class="bad">12 個沒到位 → 擋下</td><td>9 個沒到位；一致 33／36，<b>0 漏判</b>，多報 3 個；0 碰杯</td></tr>
+    <tr><td>2</td><td><code>clear_m 0.03</code>，無退回</td><td class="bad">49、4127 沒到位 → 擋下</td><td>49、4127；一致 36／36；0 碰杯</td></tr>
+    <tr><td>3</td><td><code>clear_m 0.01</code>，無退回</td><td class="good">只有 4127（運動學極限）→ 放行</td><td class="good">只有 4127；一致 36／36；0 碰杯、0 位移，誤差 ≤ 5.4 mm</td></tr>
+  </table></div>
+  <div class="kpis">
+    <div class="kpi"><span class="v good">50／50</span><span class="l">LLM 的修改（graph v3），新 seed 4250–4299，完整流程（VLA＋DR）</span></div>
+    <div class="kpi"><span class="v">8</span><span class="l">其中杯子 yaw ≥ 30° 的難例，全部成功</span></div>
+    <div class="kpi"><span class="v">3</span><span class="l">復原次數（VLA 放偏），全部救回</span></div>
+    <div class="kpi"><span class="v good">49＋50</span><span class="l">影響範圍重跑：4100–4149（v2 為 48）、0–49（v2 為 50）→ <b>已准入</b></span></div>
+  </div>
+  <p>兩版在各自新種子上皆為 50／50，接近測試到位皆為 35／36。v3 透過離線檢查的回饋將過渡高度降至 0.01 m，路徑維持在可達的姿態分支。</p>
+</section>
+
+<section id="versions"><div class="head"><h2>v1、v2、v3 與種子 4115</h2></div><figure class="diagram" tabindex="0" aria-label="v1、v2、v3 接近路徑比較">
+  <svg viewBox="0 0 988 341" style="min-width:690px" role="img" aria-labelledby="versions-title">
+  <title id="versions-title">v1、v2、v3 接近路徑比較</title>
+  <defs>
+  <marker id="versions-arrow-branch" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--diagram-branch)"/>
+  </marker>
+  <marker id="versions-arrow-normal" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--muted)"/>
+  </marker>
+  <marker id="versions-arrow-verify" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--link,var(--stage1))"/>
+  </marker>
+  </defs>
+  <rect class="node done" x="20" y="137" width="195" height="58" rx="9"/>
+  <text class="node-title" x="32" y="161">v1 · M3 完成</text>
+  <text class="sub" x="32" y="181">回待機，原直線接近</text>
+  <rect class="node admitted" x="360" y="36" width="270" height="58" rx="9"/>
+  <text class="node-title" x="372" y="60">v2 · M4 已准入</text>
+  <text class="sub" x="372" y="80">人工設計，從上方 0.03 m</text>
+  <rect class="node admitted" x="360" y="236" width="270" height="58" rx="9"/>
+  <text class="node-title" x="372" y="260">v3 · M5 已准入並部署</text>
+  <text class="sub" x="372" y="280">模型提案，從上方 0.01 m</text>
+  <rect class="node " x="748" y="36" width="220" height="58" rx="9"/>
+  <text class="node-title" x="760" y="60">可退回原直線</text>
+  <text class="sub" x="760" y="80">missed → approach_pick_direct</text>
+  <rect class="node " x="748" y="236" width="220" height="58" rx="9"/>
+  <text class="node-title" x="760" y="260">單一路徑</text>
+  <text class="sub" x="760" y="280">無直線備援，直接交接抓取</text>
+  <path class="edge normal" d="M215 160 H266 Q280 160 280 146 V78 Q280 65 293 65 H359" marker-end="url(#versions-arrow-normal)"/>
+  <text class="label" x="291" y="56">人工改圖</text>
+  <path class="edge normal" d="M215 177 H266 Q280 177 280 190 V252 Q280 265 293 265 H359" marker-end="url(#versions-arrow-normal)"/>
+  <text class="label" x="287" y="254">模型改圖</text>
+  <path class="edge verify" d="M495 94 V235" marker-end="url(#versions-arrow-verify)"/>
+  <text class="label" x="507" y="178">M4 反例與路徑驗證</text>
+  <path class="edge branch" d="M630 65 H747" marker-end="url(#versions-arrow-branch)"/>
+  <text class="label" x="656" y="55">未到位</text>
+  <path class="edge normal" d="M630 265 H747" marker-end="url(#versions-arrow-normal)"/>
+  <text class="label" x="648" y="255">接近呼叫完成</text>
+  <path class="edge normal" d="M20 322 H54" marker-end="url(#versions-arrow-normal)"/>
+  <text class="label" x="62" y="326">灰／版本血緣或動作交接</text>
+  <path class="edge verify" d="M333 322 H367" marker-end="url(#versions-arrow-verify)"/>
+  <text class="label" x="375" y="326">藍／驗證證據</text>
+  <path class="edge branch" d="M586 322 H620" marker-end="url(#versions-arrow-branch)"/>
+  <text class="label" x="628" y="326">橘／備援分支</text>
+</svg>
+  <figcaption class="meta">兩版都從 v1 改。v3 沿用 M4 新增的可調接近能力，通過圖結構、登錄版本、處理函式契約及離線運動學檢查。</figcaption></figure><div class="grid2"><figure><img src="v/img/v2_4115.jpg" alt="v2 左手近端抓杯及失敗時杯留在桌面" loading="lazy"><figcaption><b>v2 · 種子 4115。</b> 第 400 格近端抓杯；第 1405 格杯仍在桌上。交接時杯僅離桌 4.7 mm，復原重抓不可達。</figcaption></figure><figure><img src="v/img/v3_4115.jpg" alt="v3 放手後重抓重放成功，右手完成倒水" loading="lazy"><figcaption><b>v3 · 同一種子。</b> 第 472 格模型放手後杯留在桌上；第 1652 格已經復原重放並完成倒水。兩次近端抓取結果不同，單一配對無法估計接近路徑的因果效果。</figcaption></figure></div></section><section>
+  <div class="head"><span class="eyebrow">流程</span><h2>從失敗摘要到准入</h2></div>
+<figure class="diagram" tabindex="0" aria-label="從失敗摘要到准入">
+  <svg viewBox="0 0 880 289" style="min-width:680px" role="img" aria-labelledby="proposal-title">
+  <title id="proposal-title">從失敗摘要到准入</title>
+  <defs>
+  <marker id="proposal-arrow-branch" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--diagram-branch)"/>
+  </marker>
+  <marker id="proposal-arrow-normal" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--muted)"/>
+  </marker>
+  </defs>
+  <rect class="node " x="20" y="28" width="154" height="56" rx="9"/>
+  <text class="node-title" x="32" y="52">失敗摘要</text>
+  <text class="sub" x="32" y="72">傾斜時序、杯偏航</text>
+  <rect class="node " x="240" y="28" width="154" height="56" rx="9"/>
+  <text class="node-title" x="252" y="52">模型提出修改</text>
+  <text class="sub" x="252" y="72">允許的圖編輯</text>
+  <rect class="node " x="460" y="28" width="154" height="56" rx="9"/>
+  <text class="node-title" x="472" y="52">建立候選圖</text>
+  <text class="sub" x="472" y="72">保留原圖</text>
+  <rect class="node " x="680" y="28" width="180" height="56" rx="9"/>
+  <text class="node-title" x="692" y="52">圖結構與登錄</text>
+  <text class="sub" x="692" y="72">槽位、版本與證據</text>
+  <rect class="node " x="680" y="135" width="180" height="56" rx="9"/>
+  <text class="node-title" x="692" y="159">處理函式契約</text>
+  <text class="sub" x="692" y="179">允許的操作及參數</text>
+  <rect class="node " x="460" y="135" width="154" height="56" rx="9"/>
+  <text class="node-title" x="472" y="159">離線運動學</text>
+  <text class="sub" x="472" y="179">Pink 反向運動學重放</text>
+  <rect class="node " x="240" y="135" width="154" height="56" rx="9"/>
+  <text class="node-title" x="252" y="159">模擬與相依重驗</text>
+  <text class="sub" x="252" y="179">准入由人決定</text>
+  <path class="edge normal" d="M174 56 H239" marker-end="url(#proposal-arrow-normal)"/>
+  <text class="label" x="184" y="47">證據</text>
+  <path class="edge normal" d="M394 56 H459" marker-end="url(#proposal-arrow-normal)"/>
+  <text class="label" x="403" y="47">提案</text>
+  <path class="edge normal" d="M614 56 H679" marker-end="url(#proposal-arrow-normal)"/>
+  <text class="label" x="624" y="47">套用</text>
+  <path class="edge normal" d="M770 84 V134" marker-end="url(#proposal-arrow-normal)"/>
+  <text class="label" x="781" y="114">通過</text>
+  <path class="edge normal" d="M680 163 H615" marker-end="url(#proposal-arrow-normal)"/>
+  <text class="label" x="628" y="153">通過</text>
+  <path class="edge normal" d="M460 163 H395" marker-end="url(#proposal-arrow-normal)"/>
+  <text class="label" x="407" y="153">通過</text>
+  <path class="edge branch" d="M537 191 V223 Q537 236 524 236 H220 Q207 236 207 223 V108 Q207 95 220 95 H255 Q268 95 268 85" marker-end="url(#proposal-arrow-branch)"/>
+  <text class="label" x="306" y="228">拒絕時回傳理由</text>
+  <path class="edge normal" d="M20 272 H52" marker-end="url(#proposal-arrow-normal)"/>
+  <text class="label" x="61" y="276">灰／處理順序</text>
+  <path class="edge branch" d="M287 272 H319" marker-end="url(#proposal-arrow-branch)"/>
+  <text class="label" x="328" y="276">橘／拒絕回饋</text>
+</svg>
+  <figcaption class="meta">任一檢查拒絕，回傳理由供下一次提案。候選通過後，由 <code>Registry.impact</code> 列出相依重驗項目，再跑模擬准入。</figcaption></figure>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">運動學</span><h2>離線重放與 sim 的對照</h2></div>
+  <div class="tbl"><table>
+    <tr><th>bench（M4 實跑）</th><th>到位一致率</th><th>不一致</th><th>碰杯</th></tr>
+    <tr><td>直線（v1）</td><td class="n good">100%</td><td>—</td><td>重現 4111、4180；多報 seed 11（重疊 0.54 mm）</td></tr>
+    <tr><td>bench 1（不回 idle）</td><td class="n good">100%</td><td>—</td><td>0</td></tr>
+    <tr><td>bench 2（idle 上方 10 cm）</td><td class="n">94.4%</td><td>4138、4170：重放翻到關節 1 上限，sim 沒有</td><td>0</td></tr>
+    <tr><td>bench 3（+5 cm）</td><td class="n good">100%</td><td>—</td><td>0</td></tr>
+    <tr><td>sweep（+3 cm）</td><td class="n good">100%</td><td>—</td><td>0</td></tr>
+    <tr><td>v2 定版（+3 cm＋退回）</td><td class="n good">100%</td><td>—</td><td>0</td></tr>
+  </table></div>
+  <div class="callout"><b>碰杯判斷還不能當硬性否決</b><span>到位判斷只用從 sim 複製的 Pink 參數，沒有另外調。碰杯則不同：拇指的球半徑是在同一批 bench 上校準的，4180 的重疊只有 0.18 mm，等於在校準資料上「剛好分得開」。要當硬性否決，需要先用沒看過的 seed，或改用真正的碰撞網格，做一次獨立驗證。</span></div>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">怎麼測</span><h2>測試問題與函式呼叫鏈</h2></div>
+  <div class="tests">
+    <div class="test k1"><span class="eyebrow s1">Stage 1 · 花 token／算力</span><b>LLM 從失敗證據提出可用的修改，要花多少？</b><span class="meta">每次提案約 1.7 萬輸入 token、14–29 秒；3 次中有 1 次通過結構檢查，0 次通過運動學檢查</span></div>
+    <div class="test k2"><span class="eyebrow s2">Stage 2 · 0 token</span><b>gate 能不能在進 sim 前擋下會失敗的修改？</b><span class="meta">M4 試錯的 3 個失敗路徑、LLM 提案、v1 都被擋下；v2 放行，與 sim 結果一致</span></div>
+    <div class="test kp"><span class="eyebrow pc">感知</span><b>運動學重放用的是感知估的杯子，可信嗎？</b><span class="meta">杯子位置與杯頂高度取自 SAM3＋ZED 2i 的估計（<code>object_poses._deploy</code>）；碰杯半徑另需獨立驗證</span></div>
+  </div>
+  <pre>live_propose.py（或 agent）
+ ├ digest(episodes, signals) → 每集 &lt; 1 kB 的失敗摘要（真值欄位標註為診斷用）
+ ├ propose_loop → propose → CodexCli（GPT 模型）→ 嚴格 JSON：diagnosis／ops／new_components
+ └ gate.evaluate(graph, ops, registry, stubs, kinematics=approach_check)
+     ├ ops.apply（7 種 op，純函式）
+     ├ exec_graph.check_graph ＋ Registry overlay（stub 規則）＋ validate（只算新增的錯誤）
+     ├ handler 參數規格（AST 讀 runner.graph_handlers，不 import）＋「不改行為」檢查
+     ├ kinematics.approach_check → replay_approach → RoboAPI／TrajectoryPlayer on KinematicBackend
+     │      → Pink FrameTask（pinocchio＋DAQP, 1/120 s）→ 到位誤差、關節極限、手部球體 vs 杯子圓柱
+     └ Registry.impact → 重跑清單與集數 → write_proposal（不啟動任何 run）</pre>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">限制</span><h2>驗證範圍</h2></div>
+  <ul>
+    <li>重放不是乾淨的「M4 之前」：<code>clear_m</code> 參數和 <code>motion.approach</code> 的 coupling 都是 M4 加的，handler 說明也寫了它的用途。所以只證明 LLM 能根據證據挑出並設定已有的能力，不能證明它能自己發明 M4 的修法。</li>
+    <li>M3 的 run 沒有逐步訊號，4180 等 seed 的傾斜開始時間仍是未知；只有 M1-5 的 4111 有 VLA 第 0 步的證據。</li>
+    <li>LLM 的修改已按 <code>Registry.impact</code> 重跑並准入（2026-11-23 17:25）：4100–4149 49／50（4127 運動學極限）、0–49 50／50。各 150 集 VLA 累計：v2 148／150、v3 149／150，唯一不同結果是 4115 的弱抓與復原，兩版皆有可達的接近交接。</li>
+    <li>0.01 m 的拇指餘裕很小；bench 與完整流程都沒有碰杯，但碰杯模型本身仍是校準出來的。</li>
+  </ul>
+</section>
+<details class="meta refs"><summary>參考文獻</summary><ul><li><a href="https://arxiv.org/abs/2611.09030">A Controlled Study of Models, Skills, Feedback, and Curriculum in Agentic Robotics（Agentic Self-Learning 對照），arXiv，2026。</a></li><li><a href="https://arxiv.org/abs/2607.05369">GaP: A Graph-as-Policy Multi-Agent Self-Learning Harness For Variational Automation Tasks，arXiv，2026。</a></li></ul></details></div>
+</body></html>

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OpenArm 流程播放器</title>
+<style>
+:root {
+  --bg: #F6F7F4; --surface: #FFFFFF; --fg: #1B2430; --muted: #5A6472; --rule: #D9DED6; --code-bg: #EEF1EC;
+  --stage1: #2A63B8; --stage2: #23784A; --percep: #B4531F; --warn: #A3332B; --ok: #23784A; --todo: #8A6D1F;
+  --stage1-soft: #E7EEF8; --stage2-soft: #E4F1E8; --percep-soft: #F8ECE3; --warn-soft: #F7E6E4; --ok-soft: #DCEFE2; --todo-soft: #F5EEDB;
+  --video-bg: #12171D;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  --video-bg: #0B0F13; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  --video-bg: #0B0F13; color-scheme: dark }
+
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:1rem/1.5 var(--f-body); }
+/* 16:9 stage: on a desktop the whole player fits one slide-shaped frame (1280×720 at 100 %) */
+main { width:min(80rem, 100%); margin:0 auto; padding-block:.8rem .8rem;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:grid; gap:.7rem; }
+h1,h2 { margin:0; font-family:var(--f-display); line-height:1.25; text-wrap:balance; }
+h1 { font-size:1.55rem; }
+h2 { font-size:1.08rem; }
+p { margin:0; }
+a { color:var(--stage1); }
+code { font-family:var(--f-mono); overflow-wrap:anywhere; }
+.meta { color:var(--muted); font-size:.82rem; }
+button { font:inherit; color:inherit; cursor:pointer; }
+button:focus-visible { outline:2px solid var(--stage1); outline-offset:2px; }
+
+header { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:.6rem 1.2rem; }
+header .titles { display:grid; gap:.15rem; min-width:0; }
+.cases { display:flex; flex-wrap:wrap; gap:.4rem; }
+.cases button { padding:.32rem .6rem; background:var(--surface); border:1px solid var(--rule); border-radius:.45rem; font-size:.85rem; }
+.cases button[aria-pressed="true"] { border-color:var(--stage1); background:var(--stage1-soft); font-weight:600; }
+
+.panel { display:grid; grid-template-columns:38rem minmax(0,1fr); gap:1rem; align-items:stretch; }
+video { display:block; width:100%; aspect-ratio:4/3; background:var(--video-bg); border-radius:.55rem; }
+.side { min-width:0; display:grid; grid-template-rows:auto auto auto minmax(0,1fr); gap:.55rem; height:28.5rem; }
+.case-head { display:grid; gap:.2rem; }
+#case-desc { font-size:.92rem; }
+.card { border:1px solid var(--rule); border-radius:.55rem; background:var(--surface); padding:.55rem .7rem; min-width:0; }
+.now { border-inline-start:4px solid var(--tone, var(--rule)); display:grid; gap:.12rem; min-height:5.6rem; align-content:start; }
+.now .kicker { font-size:.74rem; letter-spacing:.06em; color:var(--muted); }
+.now .head { display:flex; align-items:baseline; gap:.5rem; flex-wrap:wrap; }
+.now .head strong { font-size:1.02rem; }
+.now code { font-size:.8rem; color:var(--muted); }
+.now .args { font-size:.86rem; overflow-wrap:anywhere; }
+.chip { display:inline-block; padding:.05rem .45rem; border-radius:999px; font-size:.78rem; font-weight:600; background:var(--tint); color:var(--tone); }
+.chip.pass { --tone:var(--ok); --tint:var(--ok-soft); }
+.chip.fail { --tone:var(--warn); --tint:var(--warn-soft); }
+.verdict { font-size:.86rem; }
+.empty { color:var(--muted); font-size:.86rem; }
+
+.list { display:grid; grid-template-rows:auto minmax(0,1fr); gap:.3rem; min-height:0; }
+.list h2 { font-size:.9rem; font-family:var(--f-body); font-weight:600; display:flex; justify-content:space-between; gap:.5rem; }
+#calls { overflow:auto; display:grid; gap:.22rem; align-content:start; padding:.4rem; min-height:0; }
+#calls button { text-align:left; padding:.2rem .45rem; border:1px solid var(--rule); border-inline-start:3px solid var(--tone); border-radius:.25rem; background:var(--surface); font-size:.8rem; overflow-wrap:anywhere; }
+#calls button[aria-current="true"] { background:var(--tint); font-weight:600; }
+
+.timeline { display:grid; gap:.35rem; }
+.legend { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1rem; color:var(--muted); font-size:.84rem; }
+.legend #time { margin-inline-start:auto; font-family:var(--f-mono); font-size:.8rem; }
+.swatch::before { content:""; display:inline-block; width:.75em; height:.75em; border-radius:.16em; margin-right:.35em; background:var(--tone); vertical-align:-.05em; }
+.diamond::before { content:"◆"; color:var(--todo); margin-right:.3em; }
+.skill { --tone:var(--stage1); --tint:var(--stage1-soft); }
+.vla { --tone:var(--stage2); --tint:var(--stage2-soft); }
+.recovery { --tone:var(--percep); --tint:var(--percep-soft); }
+.decision { --tone:var(--todo); --tint:var(--todo-soft); }
+#stages { position:relative; background:var(--surface); border:1px solid var(--rule); border-radius:.5rem; height:4rem; }
+.block { position:absolute; top:.3rem; height:2.1rem; padding:0 .2rem; background:var(--tint); border:1px solid var(--tone); border-radius:.25rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:.76rem; }
+.block[aria-current="true"] { background:var(--tone); color:var(--bg); font-weight:600; }
+.mark { position:absolute; bottom:.1rem; width:1.4rem; height:1.3rem; border:0; background:transparent; color:var(--todo); padding:0; line-height:1; transform:translateX(-50%); }
+.mark[aria-current="true"] { background:var(--todo-soft); border-radius:.25rem; }
+#cursor { position:absolute; inset-block:0; width:2px; background:var(--fg); pointer-events:none; }
+.foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem 1rem; }
+.foot details summary { cursor:pointer; }
+
+@media (max-width:62rem) {
+  .panel { grid-template-columns:1fr; }
+  .side { height:auto; grid-template-rows:none; }
+  #calls { max-height:16rem; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="titles">
+    <p class="meta">OpenArm＋LinkerHand O6 · 倒水 · 流程播放器</p>
+    <h1 id="case-title"></h1>
+  </div>
+  <nav class="cases" id="cases" aria-label="試行案例"></nav>
+</header>
+<div class="panel">
+  <video id="video" controls playsinline muted preload="metadata" aria-label="試行影片"></video>
+  <div class="side">
+    <div class="case-head"><p id="case-desc"></p></div>
+    <div id="call" class="card now" aria-label="目前動作"></div>
+    <div id="decision" class="card now decision" aria-label="最近判斷"></div>
+    <section class="list" aria-label="依序檢視全部呼叫">
+      <h2><span>依序檢視全部呼叫</span><span class="meta" id="count"></span></h2>
+      <div id="calls" class="card"></div>
+    </section>
+  </div>
+</div>
+<section class="timeline" aria-label="動作與判斷時間軸">
+  <div class="legend"><span class="swatch skill">技能</span><span class="swatch vla">VLA</span><span class="swatch recovery">復原</span><span class="diamond">判斷</span><span id="time"></span></div>
+  <div id="stages"><span id="cursor"></span></div>
+</section>
+<div class="foot">
+  <p class="meta" id="evidence"></p>
+  <p class="meta"><a href="https://claude.ai/artifact/Bd99j1BZ6iju9jmxVNMcK9">M5 從失敗證據編輯圖</a> · <a href="https://claude.ai/artifact/9nw63mnsehpAcyM9KUHbNd">進度總覽</a></p>
+</div>
+<details class="meta foot"><summary>說明與參考</summary><p>點時間軸上的色塊或 ◆ 查看同一影格的呼叫、參數與判定；同一影格可能有多筆零步數判斷，重按 ◆ 依序切換。VLA 為視覺語言動作模型。版面參考 <a href="https://robot-agent-exploration.com/">RAX 專案</a>（<a href="https://arxiv.org/abs/2610.22496">arXiv 2610.22496</a>）的方法與案例頁。</p></details>
+</main>
+<script type="application/json" id="records">[{"id":"v3_4250","seed":4250,"arm":"m5_fresh_llm","title":"正常成功","desc":"由上接近後，左手抓、搬、放；放好檢查通過，右手倒水。","fps":30.0,"frames":1225,"calls":[{"fn":"move_hand","label":"移手","n":85,"start":0,"kind":"skill","args":"手側 左 · 目標座標 [0.155, 0.432, 0.863] m","verdict":""},{"fn":"move_hand","label":"移手","n":85,"start":85,"kind":"skill","args":"手側 左 · 目標座標 [0.155, 0.282, 0.763] m","verdict":""},{"fn":"run_skill_to_approach","label":"技能接近杯子","n":135,"start":170,"kind":"skill","args":"技能 左手抓杯 · 抬高量 0.01","verdict":""},{"fn":"vla_act","label":"模型抓杯","n":95,"start":305,"kind":"vla","args":"固定手側 右 · 上限 400","verdict":""},{"fn":"run_skill_to_approach","label":"技能搬到杯墊","n":74,"start":400,"kind":"skill","args":"技能 左手放杯","verdict":""},{"fn":"vla_act","label":"模型放杯","n":29,"start":474,"kind":"vla","args":"固定手側 右 · 上限 400","verdict":""},{"fn":"set_fingers","label":"設手勢","n":40,"start":503,"kind":"skill","args":"手側 左 · 手勢 張手","verdict":""},{"fn":"run_skills","label":"左手退開","n":74,"start":543,"kind":"skill","args":"技能順序 左手退開","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":617,"kind":"skill","args":"手側 左","verdict":""},{"fn":"deploy_verifier","label":"G5 放好／倒水","n":0,"start":617,"kind":"decision","args":"關卡 G5 · 檢查階段 final_perceived","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 12.36 mm"},{"fn":"set_fingers","label":"設手勢","n":40,"start":617,"kind":"skill","args":"手側 左 · 手勢 張手","verdict":""},{"fn":"run_skills","label":"左手退開","n":29,"start":657,"kind":"skill","args":"技能順序 左手退開","verdict":""},{"fn":"run_skills","label":"右手倒水與收瓶","n":539,"start":686,"kind":"skill","args":"技能順序 右手拿瓶 → 右手倒水 → 收瓶回櫃 → 回起始位","verdict":""},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":1225,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 12.36 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":1225,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 12.36 mm"},{"fn":"check","label":"模擬評分","n":0,"start":1225,"kind":"decision","args":"無記錄參數","verdict":"任務完成 是 · 杯傾斜 1.3°"}]},{"id":"v3_4252","seed":4252,"arm":"m5_fresh_llm","title":"復原後成功","desc":"放杯偏差 18.45 mm，驗證拒絕倒水；復原重放後量到 2.73 mm，右手完成倒水。","fps":30.0,"frames":1780,"calls":[{"fn":"move_hand","label":"移手","n":85,"start":0,"kind":"skill","args":"手側 左 · 目標座標 [0.075, 0.451, 0.887] m","verdict":""},{"fn":"move_hand","label":"移手","n":85,"start":85,"kind":"skill","args":"手側 左 · 目標座標 [0.075, 0.301, 0.787] m","verdict":""},{"fn":"run_skill_to_approach","label":"技能接近杯子","n":135,"start":170,"kind":"skill","args":"技能 左手抓杯 · 抬高量 0.01","verdict":""},{"fn":"vla_act","label":"模型抓杯","n":54,"start":305,"kind":"vla","args":"固定手側 右 · 上限 400","verdict":""},{"fn":"run_skill_to_approach","label":"技能搬到杯墊","n":74,"start":359,"kind":"skill","args":"技能 左手放杯","verdict":""},{"fn":"vla_act","label":"模型放杯","n":47,"start":433,"kind":"vla","args":"固定手側 右 · 上限 400","verdict":""},{"fn":"set_fingers","label":"設手勢","n":40,"start":480,"kind":"skill","args":"手側 左 · 手勢 張手","verdict":""},{"fn":"run_skills","label":"左手退開","n":74,"start":520,"kind":"skill","args":"技能順序 左手退開","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":594,"kind":"skill","args":"手側 左","verdict":""},{"fn":"deploy_verifier","label":"G5 放好／倒水","n":0,"start":594,"kind":"decision","args":"關卡 G5 · 檢查階段 final_perceived","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.45 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":594,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.45 mm"},{"fn":"hand_pose","label":"讀手姿","n":0,"start":594,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":594,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 未確認 · 持杯 否 · 杯墊距離 未確認"},{"fn":"set_fingers","label":"設手勢","n":40,"start":594,"kind":"recovery","args":"手側 左 · 手勢 張手","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":634,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"move_hand","label":"移手","n":40,"start":634,"kind":"recovery","args":"手側 左 · 目標座標 [0.093, 0.306, 0.729] m","verdict":""},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":674,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 未確認 · 持杯 否 · 杯墊距離 未確認"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":674,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.45 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":674,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.45 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":674,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.45 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":674,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.47 mm"},{"fn":"deploy_verifier","label":"G1 持杯","n":0,"start":674,"kind":"decision","args":"關卡 G1 · 檢查階段 pre_pick","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.47 mm"},{"fn":"hand_pose","label":"讀手姿","n":0,"start":674,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"show","label":"取影像","n":0,"start":674,"kind":"recovery","args":"camera head","verdict":""},{"fn":"show","label":"取影像","n":0,"start":674,"kind":"recovery","args":"camera wrist_L","verdict":""},{"fn":"reach_guard","label":"可達檢查","n":0,"start":674,"kind":"recovery","args":"無記錄參數","verdict":"拒絕 否"},{"fn":"hand_pose","label":"讀手姿","n":0,"start":674,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"run_skills_residual","label":"殘差重抓","n":164,"start":674,"kind":"recovery","args":"技能順序 左手抓杯","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":838,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"move_hand","label":"移手","n":40,"start":838,"kind":"recovery","args":"手側 左 · 目標座標 [0.188, 0.130, 0.798] m","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":878,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":878,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":878,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"proprio_lift","label":"依手高補抬","n":0,"start":878,"kind":"recovery","args":"無記錄參數","verdict":""},{"fn":"deploy_verifier","label":"G1 持杯","n":0,"start":878,"kind":"decision","args":"關卡 G1 · 檢查階段 post_lift","verdict":"放好 否 · 直立 是 · 持杯 是 · 杯墊距離 18.47 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":878,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 是 · 持杯 是 · 杯墊距離 18.47 mm"},{"fn":"deploy_verifier","label":"G1 持杯","n":0,"start":878,"kind":"decision","args":"關卡 G1 · 檢查階段 before_shake_check","verdict":"放好 否 · 直立 是 · 持杯 是 · 杯墊距離 18.47 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":878,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 否 · 直立 是 · 持杯 是 · 杯墊距離 18.47 mm"},{"fn":"deploy_verifier","label":"G1 持杯","n":0,"start":878,"kind":"decision","args":"關卡 G1 · 檢查階段 before_skill_place","verdict":"放好 否 · 直立 是 · 持杯 是 · 杯墊距離 18.47 mm"},{"fn":"run_skills","label":"左手放杯","n":119,"start":878,"kind":"recovery","args":"技能順序 左手放杯","verdict":""},{"fn":"deploy_verifier","label":"G3 直立","n":0,"start":997,"kind":"decision","args":"關卡 G3 · 檢查階段 place_upright","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.47 mm"},{"fn":"deploy_verifier","label":"G4 開手","n":0,"start":997,"kind":"decision","args":"關卡 G4 · 檢查階段 before_clearance","verdict":"放好 否 · 直立 是 · 持杯 否 · 杯墊距離 18.47 mm"},{"fn":"hand_pose","label":"讀手姿","n":0,"start":997,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"move_hand","label":"移手","n":40,"start":997,"kind":"recovery","args":"手側 左 · 目標座標 [0.180, 0.187, 0.835] m","verdict":""},{"fn":"hand_pose","label":"讀手姿","n":0,"start":1037,"kind":"recovery","args":"手側 左","verdict":""},{"fn":"clear_view_v2","label":"讓出相機視線","n":0,"start":1037,"kind":"recovery","args":"無記錄參數","verdict":""},{"fn":"deploy_verifier","label":"G3 直立","n":0,"start":1037,"kind":"decision","args":"關卡 G3 · 檢查階段 G3-post","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 2.77 mm"},{"fn":"deploy_verifier","label":"G2 量測／重放","n":0,"start":1037,"kind":"decision","args":"關卡 G2 · 檢查階段 measure_retry","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 2.77 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":1037,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 2.77 mm"},{"fn":"deploy_verifier","label":"G5 放好／倒水","n":0,"start":1037,"kind":"decision","args":"關卡 G5 · 檢查階段 final_perceived","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 2.73 mm"},{"fn":"set_fingers","label":"設手勢","n":40,"start":1037,"kind":"skill","args":"手側 左 · 手勢 張手","verdict":""},{"fn":"run_skills","label":"左手退開","n":74,"start":1077,"kind":"skill","args":"技能順序 左手退開","verdict":""},{"fn":"run_skills","label":"右手倒水與收瓶","n":629,"start":1151,"kind":"skill","args":"技能順序 右手拿瓶 → 右手倒水 → 收瓶回櫃 → 回起始位","verdict":""},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":1780,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 2.73 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":1780,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 2.73 mm"},{"fn":"deploy_verifier","label":"G6 狀態回報","n":0,"start":1780,"kind":"decision","args":"關卡 G6 · 檢查階段 check","verdict":"放好 是 · 直立 是 · 持杯 否 · 杯墊距離 2.73 mm"}]},{"id":"v1_4111","seed":4111,"arm":"m4b_direct","title":"直線接近撞杯","desc":"接近試驗只跑到抓取交接點。拇指掃過杯緣，模擬診斷杯子傾斜 89.9°。","fps":30.0,"frames":245,"calls":[{"fn":"move_hand","label":"移手","n":85,"start":0,"kind":"skill","args":"手側 左 · 目標座標 [0.120, 0.508, 0.855] m","verdict":""},{"fn":"move_hand","label":"移手","n":85,"start":85,"kind":"skill","args":"手側 左 · 目標座標 [0.120, 0.358, 0.755] m","verdict":""},{"fn":"run_skill_to_approach","label":"技能接近杯子","n":75,"start":170,"kind":"skill","args":"技能 左手抓杯","verdict":""},{"fn":"check","label":"模擬評分","n":0,"start":245,"kind":"decision","args":"無記錄參數","verdict":"任務完成 否 · 杯傾斜 89.9°"}]}]</script>
+
+<script>
+const cases = JSON.parse(document.querySelector('#records').textContent);
+const $ = id => document.getElementById(id);
+const video = $('video');
+const toneName = {skill:'技能', vla:'VLA', recovery:'復原', decision:'判斷'};
+// gate → the verdict field that gate decides (for the pass / fail chip)
+const gateKey = {G1:'持杯', G2:'放好', G3:'直立', G5:'放好'};
+// when several zero-step decisions share a frame, the latest-decision card shows the most telling one
+const gateRank = {G5:0, G2:1, G1:2, G3:3, G4:4, check:5, G6:6};
+let activeCase, selected, marks, blocks, rows, shownCall, shownDec, pendingSeek, decisionIdx;
+function button(label, handler) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.textContent = label;
+  el.addEventListener('click', handler);
+  return el;
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function gateOf(call) {
+  const m = /關卡 (G\d)/.exec(call.args);
+  return m ? m[1] : (call.fn === 'check' ? 'check' : '');
+}
+function chip(call) {
+  const key = gateKey[gateOf(call)];
+  if (call.fn === 'check') {
+    const ok = /任務完成 是/.test(call.verdict);
+    return el('span', `chip ${ok ? 'pass' : 'fail'}`, ok ? '任務完成' : '任務未完成');
+  }
+  if (!key || !call.verdict) return null;
+  if (new RegExp(`${key} 是`).test(call.verdict)) return el('span', 'chip pass', `${key} 通過`);
+  if (new RegExp(`${key} 否`).test(call.verdict)) return el('span', 'chip fail', `${key} 未過`);
+  return null;
+}
+function fillCard(panel, call, kicker) {
+  panel.replaceChildren();
+  if (!call) { panel.append(el('span', 'kicker', kicker), el('p', 'empty', '尚無')); panel.style.removeProperty('--tone'); return; }
+  panel.style.setProperty('--tone', `var(--${{skill:'stage1', vla:'stage2', recovery:'percep', decision:'todo'}[call.kind]})`);
+  panel.append(el('span', 'kicker', call.kind === 'decision' ? kicker : `${kicker} · ${toneName[call.kind]}`));
+  const head = el('div', 'head');
+  head.append(el('strong', '', call.label), el('code', '', call.fn));
+  const c = chip(call);
+  if (c) head.append(c);
+  panel.append(head);
+  const range = call.n ? `影格 ${call.start}–${call.start + call.n - 1}` : `影格 ${call.start}`;
+  panel.append(el('p', 'args', `${range} · ${call.args}`));
+  if (call.verdict) panel.append(el('p', 'verdict', `判定：${call.verdict}`));
+}
+function scrollRow(i) {
+  const box = $('calls'), row = rows[i];
+  if (!row) return;
+  const top = row.offsetTop - box.offsetTop, bottom = top + row.offsetHeight;
+  if (top < box.scrollTop + 8) box.scrollTop = Math.max(0, top - 8);
+  else if (bottom > box.scrollTop + box.clientHeight - 8) box.scrollTop = bottom - box.clientHeight + 8;
+}
+function show(callI, decI) {
+  if (callI !== shownCall) {
+    shownCall = callI;
+    fillCard($('call'), callI >= 0 ? activeCase.calls[callI] : null, '目前動作');
+  }
+  if (decI !== shownDec) {
+    shownDec = decI;
+    fillCard($('decision'), decI >= 0 ? activeCase.calls[decI] : null, '最近判斷 ◆');
+  }
+  const cur = selected ?? (decI >= 0 && activeCase.calls[decI].start >= (activeCase.calls[callI]?.start ?? -1) ? decI : callI);
+  rows.forEach((r, j) => r.setAttribute('aria-current', j === cur));
+  blocks.forEach((b, j) => b.setAttribute('aria-current', j === callI));
+  scrollRow(cur);
+}
+function seek(i) {
+  selected = i;
+  const time = Math.min(activeCase.calls[i].start + .25, activeCase.frames - .75) / activeCase.fps;
+  if (video.readyState === 0) pendingSeek = time;
+  else video.currentTime = time;
+  update(time);
+}
+function latestDecision(frame) {
+  // best-ranked decision in the latest decision frame at or before `frame`
+  let best = -1;
+  for (const m of marks) {
+    if (m.frame > frame) break;
+    best = m.best;
+  }
+  return best;
+}
+function update(time = video.currentTime) {
+  if (!activeCase) return;
+  const frame = Math.max(0, Math.min(activeCase.frames - 1, Math.floor(time * activeCase.fps + .01)));
+  $('cursor').style.left = `${100 * frame / activeCase.frames}%`;
+  $('time').textContent = `${time.toFixed(2)} 秒 · 影格 ${frame}／${activeCase.frames - 1}`;
+  let action = activeCase.calls.findIndex(c => c.n && c.start <= frame && frame < c.start + c.n);
+  if (action < 0) action = activeCase.calls.reduce((k, c, j) => (c.n && c.start <= frame ? j : k), -1);
+  const atEnd = video.ended || frame >= activeCase.frames - 1;
+  let dec = latestDecision(atEnd ? activeCase.frames : frame);
+  const sel = selected !== null && selected !== undefined ? activeCase.calls[selected] : null;
+  if (sel && !sel.n) dec = selected;
+  if (sel && sel.n) action = selected;
+  marks.forEach(m => m.el.setAttribute('aria-current', m.indices.includes(dec)));
+  show(action, dec);
+}
+function load(item) {
+  video.pause();
+  activeCase = item;
+  selected = shownCall = shownDec = pendingSeek = null;
+  marks = [];
+  blocks = new Map();
+  rows = [];
+  $('cases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.case === item.id));
+  $('case-title').textContent = `${item.id.startsWith('v1') ? 'v1 接近試驗' : '部署 v3'} · 種子 ${item.seed} · ${item.title}`;
+  $('case-desc').textContent = item.desc;
+  $('count').textContent = `${item.calls.length} 筆`;
+  $('evidence').textContent = `紀錄 ${item.arm}.calls.jsonl · 種子 ${item.seed} · ${item.fps} 格／秒 · ${item.frames} 格（一個 sim_step 一格）`;
+  video.src = `v/${item.id}.mp4`;
+  video.load();
+  $('stages').replaceChildren($('cursor'));
+  $('calls').replaceChildren();
+  const decisions = new Map();
+  item.calls.forEach((c, i) => {
+    const label = `${c.label} · ${c.fn}`;
+    const row = button(`${c.start} 格 · ${c.kind === 'decision' ? '◆ ' : ''}${label}`, () => seek(i));
+    row.className = c.kind;
+    $('calls').append(row);
+    rows.push(row);
+    if (c.n) {
+      const block = button(c.label, () => seek(i));
+      block.className = `block ${c.kind}`;
+      block.style.left = `${100*c.start/item.frames}%`;
+      block.style.width = `${100*c.n/item.frames}%`;
+      block.title = label;
+      block.setAttribute('aria-label', label);
+      $('stages').insertBefore(block, $('cursor'));
+      blocks.set(i, block);
+    } else if (c.kind === 'decision') {
+      if (!decisions.has(c.start)) decisions.set(c.start, []);
+      decisions.get(c.start).push(i);
+    }
+  });
+  [...decisions.entries()].sort((a, b) => a[0] - b[0]).forEach(([frame, indices]) => {
+    const best = [...indices].sort((a, b) => (gateRank[gateOf(item.calls[a])] ?? 9) - (gateRank[gateOf(item.calls[b])] ?? 9) || a - b)[0];
+    const b = button('◆', () => {
+      const k = indices.indexOf(selected);
+      seek(indices[(k + 1) % indices.length]);
+    });
+    b.className = 'mark';
+    b.style.left = `clamp(.7rem, ${100*frame/item.frames}%, calc(100% - .7rem))`;
+    b.title = `第 ${frame} 格 · ${indices.length} 筆判斷。重按可依序切換。`;
+    b.setAttribute('aria-label', b.title);
+    $('stages').insertBefore(b, $('cursor'));
+    marks.push({el: b, frame, indices, best});
+  });
+  update(0);
+}
+cases.forEach(item => {
+  const version = item.id.startsWith('v1') ? 'v1 接近試驗' : 'v3';
+  const b = button(`${item.seed} · ${item.title}`, () => load(item));
+  b.setAttribute('aria-label', `${version} · ${item.seed} · ${item.title}`);
+  b.dataset.case = item.id;
+  $('cases').append(b);
+});
+video.addEventListener('loadedmetadata', () => {
+  if (pendingSeek !== null) {
+    video.currentTime = pendingSeek;
+    pendingSeek = null;
+  }
+  update();
+});
+video.addEventListener('play', () => { selected = null; });
+video.addEventListener('seeking', () => {
+  if (selected !== null) {
+    const target = Math.min(activeCase.calls[selected].start, activeCase.frames - 1);
+    if (Math.abs(video.currentTime * activeCase.fps - target) > 1) selected = null;
+  }
+  update();
+});
+video.addEventListener('timeupdate', () => update());
+video.addEventListener('ended', () => update());
+if ('requestVideoFrameCallback' in video) {
+  const sync = (_, frame) => {
+    update(frame.mediaTime);
+    video.requestVideoFrameCallback(sync);
+  };
+  video.requestVideoFrameCallback(sync);
+}
+const start = cases.find(c => `#${c.id.replace("_", "-")}` === location.hash) || cases[0];
+load(start);
+window.addEventListener('hashchange', () => { const c = cases.find(x => `#${x.id.replace("_", "-")}` === location.hash); if (c) load(c); });
+</script>
+</body>
+</html>

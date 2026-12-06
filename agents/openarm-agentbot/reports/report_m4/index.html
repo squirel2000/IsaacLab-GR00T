@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenArm M4 接近路徑</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one long milestone report. Stage line + roadmap on top, then one section per sub-item, newest last.
+   Tokens are shared with the OpenArm history report (v3) so both read as one system. */
+:root {
+  --bg: #F6F7F4; --surface: #FFFFFF; --fg: #1B2430; --muted: #5A6472; --rule: #D9DED6; --code-bg: #EEF1EC;
+  --stage1: #2A63B8; --stage2: #23784A; --percep: #B4531F; --warn: #A3332B; --ok: #23784A; --todo: #8A6D1F;
+  --stage1-soft: #E7EEF8; --stage2-soft: #E4F1E8; --percep-soft: #F8ECE3; --warn-soft: #F7E6E4; --ok-soft: #DCEFE2; --todo-soft: #F5EEDB;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171D; --surface: #1A2129; --fg: #E4E8EC; --muted: #9AA4AF; --rule: #2E3842; --code-bg: #20282F;
+  --stage1: #7EA8E8; --stage2: #6FC495; --percep: #E99A6A; --warn: #EF8A80; --ok: #6FC495; --todo: #E3C26A;
+  --stage1-soft: #1C2A3D; --stage2-soft: #1A2E24; --percep-soft: #33241B; --warn-soft: #36201E; --ok-soft: #1A3326; --todo-soft: #332B17;
+  color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 4rem; }
+.wrap { max-width: 72rem; margin-inline: auto; display: flex; flex-direction: column; gap: 2.4rem; }
+header { padding-block: 2.4rem 0; display: flex; flex-direction: column; gap: 1rem; }
+h1 { font-family: var(--f-display); font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-size: 1.45rem; line-height: 1.35; margin: 0; text-wrap: balance; }
+h3 { font-size: 1.08rem; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 62rem; }
+ul { margin: 0; padding-left: 1.2rem; max-width: 62rem; }
+li + li { margin-top: .25rem; }
+a { color: var(--stage1); }
+.meta { color: var(--muted); font-size: .9rem; }
+.eyebrow { font-size: .78rem; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
+.stage { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; background: var(--surface); border: 1px solid var(--rule);
+  border-left: 5px solid var(--stage2); border-radius: 8px; padding: .6rem 1rem; font-size: .98rem; }
+.stage b { font-family: var(--f-mono); }
+.road { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
+.step { border: 1px solid var(--rule); border-radius: 8px; padding: .5rem .75rem; background: var(--surface); display: flex; flex-direction: column; gap: .15rem; min-width: 0; font-size: .86rem; }
+.step .n { font-family: var(--f-mono); font-size: .78rem; color: var(--muted); }
+.step.done { background: var(--ok-soft); border-color: transparent; }
+.step.now { border: 2px solid var(--todo); background: var(--todo-soft); }
+.step.later { opacity: .72; }
+.pill { font-size: .74rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; align-self: flex-start; }
+.pill.ok { background: var(--ok); color: var(--bg); } .pill.now { background: var(--todo); color: var(--bg); } .pill.later { border: 1px solid var(--rule); color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 1rem; }
+section > .head { display: flex; flex-direction: column; gap: .35rem; border-top: 1px solid var(--rule); padding-top: 1.4rem; }
+.thesis { font-family: var(--f-display); font-size: 1.12rem; line-height: 1.6; border-left: 4px solid var(--fg); padding: .1rem 0 .1rem 1rem; max-width: 60rem; }
+.tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .7rem; }
+.test { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .7rem .95rem; display: flex; flex-direction: column; gap: .25rem; min-width: 0; font-size: .9rem; }
+.test.k1 { border-top: 4px solid var(--stage1); } .test.k2 { border-top: 4px solid var(--stage2); } .test.kp { border-top: 4px solid var(--percep); }
+.s1 { color: var(--stage1); } .s2 { color: var(--stage2); } .pc { color: var(--percep); } .bad { color: var(--warn); } .good { color: var(--ok); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .55rem .85rem; display: flex; flex-direction: column; min-width: 0; }
+.kpi .v { font-family: var(--f-mono); font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.kpi .l { font-size: .8rem; color: var(--muted); }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .45rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: .8rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-family: var(--f-mono); text-align: right; white-space: nowrap; }
+tr.dim td { color: var(--muted); }
+pre { font-family: var(--f-mono); font-size: .78rem; line-height: 1.55; background: var(--code-bg); border-radius: 6px; padding: .75rem .9rem; overflow-x: auto; margin: 0; white-space: pre; }
+code { font-family: var(--f-mono); font-size: .86em; }
+figure { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+figure img { width: 100%; max-width: 100%; border-radius: 6px; display: block; background: #fff; }
+figcaption { font-size: .86rem; color: var(--muted); }
+figcaption b { color: var(--fg); }
+video { width: 100%; max-width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 6px; display: block; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .9rem; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .8rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .8rem; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .8rem 1rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; font-size: .92rem; }
+.card.used { border-top: 4px solid var(--ok); } .card.unused { border-top: 4px solid var(--rule); } .card.fixed { border-top: 4px solid var(--todo); }
+.tag { font-size: .74rem; font-weight: 700; color: var(--muted); }
+.callout { background: var(--warn-soft); border-radius: 8px; padding: .75rem 1rem; display: flex; flex-direction: column; gap: .35rem; font-size: .93rem; }
+.callout.ok { background: var(--ok-soft); }
+footer { color: var(--muted); font-size: .84rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+a:focus-visible, video:focus-visible { outline: 2px solid var(--stage1); outline-offset: 2px; }
+
+:root { --diagram-require:#267d6f; --diagram-branch:#9e5519; --diagram-couple:#7454aa; }
+@media(prefers-color-scheme:dark) { :root:not([data-theme="light"]) { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; } }
+:root[data-theme="dark"] { --diagram-require:#6ccbbb; --diagram-branch:#f0ad76; --diagram-couple:#bea5ef; }
+.diagram { margin:0; overflow-x:auto; }
+.diagram svg { width:100%; height:auto; display:block; }
+.diagram .edge { fill:none; stroke-width:2; }
+.diagram .future { stroke-dasharray:6 4; }
+.diagram .node { fill:var(--surface); stroke:var(--rule); stroke-width:1.4; }
+.diagram .lane { fill:var(--bg); stroke:var(--rule); }
+.diagram .done { fill:var(--ok-soft,var(--stage2-soft)); }
+.diagram .admitted { stroke:var(--link,var(--stage1)); stroke-width:1.8; }
+.diagram .planned { fill:var(--todo-soft,var(--surface)); stroke-dasharray:5 3; }
+.diagram text { font-family:var(--f-body); fill:var(--fg); font-size:14px; }
+.diagram .label { font-size:12px; fill:var(--muted); paint-order:stroke; stroke:var(--bg); stroke-width:4px; stroke-linejoin:round; }
+.diagram .node-title { font-weight:700; }
+.diagram .sub { fill:var(--muted); font-size:12px; }
+.diagram a:hover .node,.diagram a:focus-visible .node { stroke:var(--link,var(--stage1)); stroke-width:3; }
+
+.diagram .edge.normal {stroke:var(--muted);}
+.diagram .edge.require {stroke:var(--diagram-require);}
+.diagram .edge.branch {stroke:var(--diagram-branch);}
+.diagram .edge.couple {stroke:var(--diagram-couple);}
+.diagram .edge.verify {stroke:var(--link,var(--stage1));}
+.diagram .edge.future {stroke:var(--muted);}
+</style>
+<style>
+.rg { width: 100%; height: auto; display: block; }
+.rg .box { fill: var(--surface); stroke: var(--rule); stroke-width: 1.2; }
+.rg .box.vla { fill: var(--stage1-soft); stroke: transparent; }
+.rg .box.gate { fill: var(--todo-soft); stroke: transparent; }
+.rg .box.rec { fill: var(--stage2-soft); stroke: transparent; }
+.rg .box.end { fill: var(--fg); }
+.rg .box.gt { fill: var(--warn-soft); stroke: var(--warn); stroke-dasharray: 5 4; }
+.rg .t { fill: var(--fg); font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
+.rg .te { fill: var(--bg); font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
+.rg .s { fill: var(--muted); font-family: var(--f-body); font-size: 11.5px; }
+.rg .e { stroke: var(--muted); fill: none; stroke-width: 1.6; }
+.rg .eg { stroke: var(--todo); fill: none; stroke-width: 2; }
+.rg .ex { stroke: var(--warn); fill: none; stroke-width: 1.8; stroke-dasharray: 5 4; }
+.rg .lab { font-family: var(--f-body); font-size: 11.5px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.rg .lm { fill: var(--muted); } .rg .lg { fill: var(--todo); } .rg .lx { fill: var(--warn); }
+.rg .fl { fill: var(--fg); font-family: var(--f-body); font-size: 12.5px; }
+</style>
+<style>
+.pv { width: 100%; height: auto; display: block; }
+.pv .tbl-top { fill: var(--rule); }
+.pv .mug { fill: var(--fg); opacity: .85; }
+.pv .mugin { fill: var(--surface); }
+.pv .ax { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 3 4; }
+.pv .old { stroke: var(--warn); stroke-width: 2.2; fill: none; stroke-dasharray: 7 5; }
+.pv .new { stroke: var(--stage2); stroke-width: 2.6; fill: none; }
+.pv .fb { stroke: var(--todo); stroke-width: 2; fill: none; stroke-dasharray: 2 4; }
+.pv .dot { fill: var(--fg); }
+.pv .hit { fill: var(--warn); }
+.pv .t { fill: var(--fg); font-family: var(--f-body); font-size: 12.5px; }
+.pv .tm { fill: var(--muted); font-family: var(--f-mono); font-size: 11px; }
+.pv .tw { fill: var(--warn); font-family: var(--f-body); font-size: 12px; font-weight: 700; }
+.pv .tg { fill: var(--stage2); font-family: var(--f-body); font-size: 12px; font-weight: 700; }
+.pv .ty { fill: var(--todo); font-family: var(--f-body); font-size: 12px; font-weight: 700; }
+.pv .lab { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+</style>
+
+</head><body>
+<div class="wrap">
+<header>
+  <span class="eyebrow">OpenArm＋O6 倒水代理人 · 里程碑報告</span>
+  <h1>M4 接近路徑防撞杯</h1><p class="meta">已准入 · <a href="https://claude.ai/artifact/LzdYDSpH3rpZmyKYdpPaZp">M3 可部署執行圖</a> → M4 → <a href="https://claude.ai/artifact/Bd99j1BZ6iju9jmxVNMcK9">M5 從失敗證據編輯圖</a> · <a href="https://claude.ai/artifact/GoF8gKxzVtCGCWpX3Xojnu#glossary">詞彙表</a></p>
+  <div class="stage"><span>目前階段</span><b>M4 完成（4/4，已准入）</b><span>後續：M5 從失敗證據編輯圖（已准入）</span></div>
+  <p class="thesis">4 個被記為視覺語言動作模型（VLA）半空放手的案例中，3 個在模型接手前已碰杯。直線接近時拇指會在杯緣高度掃過。M4 把接近改成先抬高 3 cm、平移、再垂直下降；如果手臂卡在關節極限沒到位，就退回 v1 的直線接近。新 seed 50／50，撞杯的 bench 從 1 撞倒 2 推走降到 0。</p>
+  <p class="meta"><a href="https://claude.ai/artifact/9nw63mnsehpAcyM9KUHbNd">進度總覽</a> · <a href="https://claude.ai/artifact/LzdYDSpH3rpZmyKYdpPaZp">M3 報告</a> · 原始資料：<code>agents/openarm-agentbot/var/runs/m4/REPORT.md</code>、<code>diag/DIAG.md</code>、<code>DESIGN.md</code></p>
+</header>
+
+<section>
+  <div class="head"><span class="eyebrow">結果</span><h2>已准入：新 seed 50／50，影響範圍重跑 48／50 與 50／50</h2></div>
+  <div class="kpis">
+    <div class="kpi"><span class="v good">50／50</span><span class="l">v2 可部署圖，新 seed 4200–4249（M3 v1：48／50）</span></div>
+    <div class="kpi"><span class="v good">0</span><span class="l">bench 撞倒＋推走（36 個高 yaw seed；直線路徑為 1＋2）</span></div>
+    <div class="kpi"><span class="v">35／36</span><span class="l">bench 到位；唯一沒到位的 4127 是運動學極限</span></div>
+    <div class="kpi"><span class="v">13</span><span class="l">新 seed 中 yaw ≥ 30° 的難例，全部成功</span></div>
+    <div class="kpi"><span class="v good">48＋50</span><span class="l">影響範圍重跑：4100–4149（M1-5 C 為 47）、0–49（M3 為 50）</span></div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>組別（GUI 錄影，DR 開）</th><th>seed</th><th>路徑／圖</th><th>結果</th><th>說明</th></tr>
+    <tr><td>新 seed（驗收）</td><td>4200–4249</td><td>v2 可部署圖</td><td class="n good">50／50</td><td>沒有用到退回；4 次復原全部救回（4204、4238、4244 杯子放偏；4218 杯子掉桌）</td></tr>
+    <tr><td>bench：直線（v1）</td><td>36 個 yaw ≥ 28°</td><td>只跑接近，不接 VLA</td><td class="n bad">1 倒＋2 推</td><td>4111 倒下 90°；4180 被推走 63 mm；4127 沒到位</td></tr>
+    <tr><td>bench：v2 定版</td><td>同上</td><td>抬高 3 cm＋退回</td><td class="n good">0 倒＋0 推</td><td>49 第一次沒到位，退回直線後到位；4127 運動學極限（不可達）</td></tr>
+    <tr><td>影響範圍重跑：停止規則基準</td><td>4100–4149</td><td>v2 可部署圖</td><td class="n good">48／50</td><td>4111（M1-5 撞倒）現在成功；4127 運動學極限（不可達）；<b class="bad">4115</b>：VLA 判定「已舉起」時杯子只離桌 4.7 mm（沒抓牢），放杯逾時，復原重抓被 reach guard 擋下（硬極限）。交接狀態乾淨，但交接時手臂姿態和 v1 略有不同，不能完全排除間接影響 VLA</td></tr>
+    <tr><td>影響範圍重跑：VLA 基準</td><td>0–49</td><td>v2 可部署圖</td><td class="n good">50／50</td><td>49 從上方沒到位，退回直線後成功</td></tr>
+  </table></div>
+  <div class="callout"><b>4218 不是 v2 造成的</b><span>杯子是在回 idle 的那一步（frame 120–169）被推走 21 mm。這一步 v2 沒改動，和 M3 4151 倒杯是同一機制，約 2／350 集。VLA 之後放手，G5 拒絕倒水，由杯子掉桌的復原救回。標為殘餘風險。</span></div>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">診斷</span><h2>接近時拇指掃到杯緣，模型接手前杯子已倒</h2></div>
+  <div class="tbl"><table>
+    <tr><th>seed</th><th>杯 yaw</th><th>VLA 開始時杯子傾斜</th><th>什麼時候倒</th><th>原因</th></tr>
+    <tr><td>4111（M1-5）</td><td class="n">44°</td><td class="n">90°</td><td>VLA 第 0 步前就倒了</td><td>接近動作</td></tr>
+    <tr><td>4151（M3）</td><td class="n">45°</td><td class="n">89°</td><td>回 idle 那一步</td><td>伸出的拇指掃過杯子</td></tr>
+    <tr><td>4180（M3）</td><td class="n">39°</td><td class="n">84°</td><td>skill 接近那一步</td><td>拇指尖進到杯口，手腕轉動把杯子翻倒</td></tr>
+    <tr><td>4185（M3）</td><td class="n">−45°</td><td class="n">44°</td><td>VLA 抓取時</td><td>真正的 VLA 失敗：抓歪後放手</td></tr>
+  </table></div>
+  <p>正常的 episode 在 VLA 交接時，杯子傾斜只有 3–8°。三個撞倒都出現在 yaw 39–45° 的區間，此時接近點在杯子另一側，直線路徑剛好橫過杯子。原本的候選方案 1a（VLA 開始張手時停住）作用在 VLA 抓取之後，救不到這三個，所以改做接近路徑。</p>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">修正</span><h2>抬高 3 cm 再下降，沒到位就退回直線</h2></div>
+<figure class="diagram" tabindex="0" aria-label="M4 由上接近與直線備援">
+  <svg viewBox="0 0 1050 335" style="min-width:730px" role="img" aria-labelledby="approach-title">
+  <title id="approach-title">M4 由上接近與直線備援</title>
+  <defs>
+  <marker id="approach-arrow-branch" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--diagram-branch)"/>
+  </marker>
+  <marker id="approach-arrow-normal" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+  <path d="M0 0 H8 V8 H0 L3 4 Z" fill="var(--muted)"/>
+  </marker>
+  </defs>
+  <rect class="node " x="20" y="96" width="164" height="56" rx="9"/>
+  <text class="node-title" x="32" y="120">待機位置</text>
+  <text class="sub" x="32" y="140">回看完成</text>
+  <rect class="node " x="243" y="96" width="157" height="56" rx="9"/>
+  <text class="node-title" x="255" y="120">抬到目標上方</text>
+  <text class="sub" x="255" y="140">加 30 mm</text>
+  <rect class="node " x="467" y="96" width="135" height="56" rx="9"/>
+  <text class="node-title" x="479" y="120">平移轉腕</text>
+  <text class="sub" x="479" y="140">避過杯緣</text>
+  <rect class="node " x="668" y="96" width="141" height="56" rx="9"/>
+  <text class="node-title" x="680" y="120">垂直下降</text>
+  <text class="sub" x="680" y="140">回接近高度</text>
+  <rect class="node " x="866" y="96" width="164" height="56" rx="9"/>
+  <text class="node-title" x="878" y="120">近端抓取</text>
+  <text class="sub" x="878" y="140">交接原目標</text>
+  <rect class="node " x="370" y="227" width="227" height="56" rx="9"/>
+  <text class="node-title" x="382" y="251">原直線路徑</text>
+  <text class="sub" x="382" y="271">回待機後再走一次</text>
+  <rect class="node " x="668" y="227" width="141" height="56" rx="9"/>
+  <text class="node-title" x="680" y="251">未到位</text>
+  <text class="sub" x="680" y="271">手姿誤差過大</text>
+  <path class="edge normal" d="M184 124 H242" marker-end="url(#approach-arrow-normal)"/>
+  <text class="label" x="194" y="114">先抬</text>
+  <path class="edge normal" d="M400 124 H466" marker-end="url(#approach-arrow-normal)"/>
+  <text class="label" x="416" y="114">平移</text>
+  <path class="edge normal" d="M602 124 H667" marker-end="url(#approach-arrow-normal)"/>
+  <text class="label" x="615" y="114">下放</text>
+  <path class="edge normal" d="M809 124 H865" marker-end="url(#approach-arrow-normal)"/>
+  <text class="label" x="819" y="114">到位</text>
+  <path class="edge branch" d="M739 152 V226" marker-end="url(#approach-arrow-branch)"/>
+  <text class="label" x="749" y="195">本體感覺未到位</text>
+  <path class="edge branch" d="M668 255 H598" marker-end="url(#approach-arrow-branch)"/>
+  <text class="label" x="611" y="247">退回</text>
+  <path class="edge branch" d="M370 255 H115 Q102 255 102 242 V153" marker-end="url(#approach-arrow-branch)"/>
+  <text class="label" x="151" y="247">回待機位置</text>
+  <path class="edge branch" d="M184 104 H200 Q212 104 212 92 V59 Q212 47 224 47 H936 Q948 47 948 59 V95" marker-end="url(#approach-arrow-branch)"/>
+  <text class="label" x="475" y="40">v1 直線／v2 備援；在原高度接近</text>
+  <path class="edge normal" d="M20 313 H53" marker-end="url(#approach-arrow-normal)"/>
+  <text class="label" x="61" y="317">灰／v2 由上方接近</text>
+  <path class="edge branch" d="M380 313 H413" marker-end="url(#approach-arrow-branch)"/>
+  <text class="label" x="421" y="317">橘／未到位退回與原直線路徑</text>
+</svg>
+  <figcaption class="meta">同一個抓取交接點。路徑先抬高、再平移及轉腕，最後垂直下降。若最終手姿偏離超過 10 mm 或 5°，先回待機姿勢才啟動備援。</figcaption></figure>
+  <div class="grid2">
+    <figure><img src="v/img/m4_bench_4111.jpg" alt="seed 4111 接近過程：上排直線撞倒杯子，下排 v2 杯子直立"><figcaption><b>4111（yaw 44°）。</b>上排是 v1 直線，杯子被撞倒（傾斜 90°）。下排是 v2，杯子保持直立（1.3°）。</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">過程</span><h2>試了 4 版定案：回待機姿勢後再調接近高度</h2></div>
+  <div class="tbl"><table>
+    <tr><th>版本</th><th>路徑</th><th>撞杯</th><th>沒到位</th><th>學到什麼</th></tr>
+    <tr><td>smoke 1</td><td>不回 idle，在 0.90 m 平移並轉腕（+12 cm）</td><td class="n">0</td><td class="n bad">2／2</td><td>高處轉腕讓手臂進到另一個 IK 分支（肘部抬高，還擋住相機）</td></tr>
+    <tr><td>bench 1</td><td>不回 idle，在 look-away 的 xy 先降到 +5 cm</td><td class="n">0</td><td class="n bad">3／36</td><td>look-away 姿態下關節 1 已到 0.95–1.37 rad</td></tr>
+    <tr><td>bench 2</td><td>回到 idle 上方 10 cm</td><td class="n">0</td><td class="n bad">10／36</td><td>微分反向運動學無法自行恢復待機時的關節姿勢。<a href="#bench49">看種子 49 的對照影格</a></td></tr>
+    <tr><td>bench 3</td><td>照 v1 回 idle，再 +5 cm</td><td class="n">0</td><td class="n">2／36</td><td>49、4141 在 idle 時關節 1 已達 1.2–1.36 rad</td></tr>
+    <tr><td><b>定版</b></td><td>回 idle，+3 cm，沒到位就退回直線</td><td class="n good">0</td><td class="n good">1／36</td><td>4127 是運動學極限，兩種路徑都到不了</td></tr>
+  </table></div>
+<div id="bench49"><figure><img src="v/img/bench2_49.jpg" alt="第二版：高位回待機後，肩擺至關節一限位，手停在目標上方" loading="lazy"><figcaption><b>第二版 · 種子 49。</b> 影格 83／162／198／234／264。回看後返回待機上方 10 cm → 平移 → 手臂擺向第 1 關節限位 → 下降末段手仍停在目標上方。紀錄為 80°、末端位置誤差 38.8 mm（向量長度）。和最終版直線到位點相比，末端高約 37 mm。同版其餘未到位案例約 15–39 mm。</figcaption></figure><figure><img src="v/img/final_49.jpg" alt="最終版：回待機再抬高，未到位後走直線備援" loading="lazy"><figcaption><b>最終版 · 同一種子。</b> 影格 83／169／264／311／396／464。先回待機 → 高 3 cm 平移下降 → 未到位 → 退回待機 → 直線接近到位，杯子保持直立。</figcaption></figure></div><div class="callout"><b>做法上的檢討</b><span>這 4 版都是直接進 sim 試出來的。照 CLAUDE.md 規則 4，應該先用離線的 正向／反向運動學模型（同一套微分反向運動學與機器人模型，於 CPU 執行）重現撞杯和關節 1 極限，在離線篩過路徑後才進 sim。之後的新設計（包括 M5）都先過離線檢查。</span></div>
+</section>
+
+<section id="lineage"><div class="head"><h2>為何從 v1 走到 v2、v3</h2></div><p><b>v1 → v2：</b>直線在杯緣高度掃過，人工加高 0.03 m 再下降。種子 49 顯示同一目標可因手臂姿態而不可達，因此保留 <code>missed → approach_pick_direct</code>。</p><p><b>v1 → v3：</b>這組可達性反例成為 M5 的離線檢查輸入；模型從 v1 提案，經回饋採用 0.01 m 的上方接近。v2 與 v3 各自准入，現行採 v3。<a href="https://claude.ai/artifact/Bd99j1BZ6iju9jmxVNMcK9#versions">三個版本的比較</a>。</p></section><section>
+  <div class="head"><span class="eyebrow">怎麼測</span><h2>測試問題與函式呼叫鏈</h2></div>
+  <div class="tests">
+    <div class="test k1"><span class="eyebrow s1">Stage 1 · 花 token／算力</span><b>把失敗定位到元件，再用一個新版本修，要花多少？</b><span class="meta">診斷用逐步訊號＋錄影；路徑在 sim 試了 4 版（206 個只跑接近的 episode，不用 VLA）</span></div>
+    <div class="test k2"><span class="eyebrow s2">Stage 2 · 0 token</span><b>新圖在沒看過的 seed 上，成功率夠不夠高？</b><span class="meta">新 seed 4200–4249：50／50；另跑 <code>Registry.impact</code> 指定的兩組重跑</span></div>
+    <div class="test kp"><span class="eyebrow pc">感知</span><b>接近點用的是感知估的杯子位置，修正後還準嗎？</b><span class="meta">接近點仍由 SAM3＋ZED 2i 深度估計決定，耦合 <code>perception.sam3.v2</code>；bench 到位誤差 ≤ 5.6 mm，新 seed ≤ 3.5 mm</span></div>
+  </div>
+  <pre>runner.main（M3 參數 ＋ --exec_graph graph_pour_water_v2.json --registry_pipeline pipeline.pour_water.v2）
+ ├ look-away → live.estimate（SAM3＋ZED 2i）→ look-back 回 idle（和 v1 相同）
+ └ exec_graph.run(v2)
+     ├ approach_pick：skill_approach(clear_m=0.03)
+     │   └ RoboAPI.run_skill_to_approach → run_skill_sequence（接近點）→ clear_path（上升／平移／下降）
+     │        → 每段 TrajectoryPlayer → DiffIK；回報 FK 到位誤差（proprio）
+     ├ missed → approach_pick_direct：move_hand(idle) → run_skill_to_approach（v1 直線）
+     ├ vla_pick → vla_act(until=PickStop) → …（之後和 v1 相同：搬運、VLA 放杯、G5 倒水閘、復原）
+     └ 每段的 diag_gt（杯子傾斜／位移、手部 link 位置）只寫進紀錄，沒有任何邊讀它</pre>
+</section>
+
+<section>
+  <div class="head"><span class="eyebrow">登錄</span><h2>registry：新的槽位與影響範圍</h2></div>
+  <ul>
+    <li>新槽位 <code>motion.approach</code>：<code>REQUIRES motion.skills</code>、<code>COUPLED_WITH perception.sam3</code>，以及 <code>policy.vla_n17_150k COUPLED_WITH motion.approach</code>（VLA 的起始狀態來自這個動作）。</li>
+    <li>候選：<code>motion.approach_clear.v1</code>、<code>graph.pour_water.v2</code>（12 節點、16 條邊，<code>check_graph</code> 結構通過）、<code>pipeline.pour_water.v2</code>。</li>
+    <li><code>Registry.impact(motion.approach_clear.v1)</code> 列出要重跑的基準：VLA（0–49）、停止規則（4100–4149），以及 pipeline v2 本身。三組都跑完：50／50、48／50、50／50。</li>
+    <li><b class="good">2026-11-23 02:40 准入</b>：<code>motion.approach_clear.v1</code>、<code>graph.pour_water.v2</code>、<code>pipeline.pour_water.v2</code>。證據 <code>m4b_clear4</code>、<code>m4_fresh_v2</code>、<code>m4_imp_c_v2</code>、<code>m4_imp_b_v2</code> 都釘住 v2 的元件組合；重跑也記在 VLA 與停止規則節點上。<code>validate</code>、v1／v2 的 <code>bom_check</code>、<code>check_graph(v2)</code> 全部乾淨。FluxVLA（PID 1616804）02:36 停止。</li>
+  </ul>
+</section>
+<details class="meta refs"><summary>參考文獻</summary><ul><li><a href="https://arxiv.org/abs/2607.00272">ASPIRE: Agentic /Skills Discovery for Robotics，arXiv，2026。</a></li><li><a href="https://arxiv.org/abs/2607.05369">GaP: A Graph-as-Policy Multi-Agent Self-Learning Harness For Variational Automation Tasks，arXiv，2026。</a></li></ul></details></div>
+</body></html>
