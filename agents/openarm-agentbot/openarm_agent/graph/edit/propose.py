@@ -39,7 +39,7 @@ def _unique(pairs):
     return result
 
 
-def _prompt(digest_records, graph, registry, max_tokens):
+def _prompt(digest_records, graph, registry, max_tokens, cards=None):
     if type(max_tokens) is not int or max_tokens <= 0:
         raise ValueError("max_tokens must be a positive integer")
     bom = bom_of(graph)
@@ -68,7 +68,7 @@ def _prompt(digest_records, graph, registry, max_tokens):
                           # every registered coupling: a new component may only go into a slot that has some
                           "registry_edges": [e for e in registry.edges if e["type"] != "CAN_RECOVER"],
                           "bom_slots": sorted(slots),
-                          "op_schema": SCHEMA}, allow_nan=False))
+                          "op_schema": SCHEMA, **({"skill_cards": cards} if cards is not None else {})}, allow_nan=False))
 
 
 def _propose(prompt, llm, max_tokens):
@@ -100,15 +100,15 @@ def _parse_reply(reply, max_tokens):
     return result
 
 
-def propose(digest_records, graph, registry, llm=None, max_tokens=4096):
+def propose(digest_records, graph, registry, llm=None, max_tokens=4096, *, cards=None):
     """One strict JSON call; injected llm(prompt)->str avoids CLI imports.
 
     max_tokens bounds UTF-8 reply bytes conservatively (4 bytes/token).
     """
-    return _parse_reply(_propose(_prompt(digest_records, graph, registry, max_tokens), llm, max_tokens), max_tokens)
+    return _parse_reply(_propose(_prompt(digest_records, graph, registry, max_tokens, cards=cards), llm, max_tokens), max_tokens)
 
 
-def propose_loop(digest_records, graph, registry, gate_fn, llm=None, max_tokens=4096, max_calls=2):
+def propose_loop(digest_records, graph, registry, gate_fn, llm=None, max_tokens=4096, max_calls=2, *, cards=None):
     """Return the first runnable attempt, retrying a rejection at most once.
 
     Gate summaries retain diagnostics and impact planning but omit the full graph.
@@ -117,7 +117,7 @@ def propose_loop(digest_records, graph, registry, gate_fn, llm=None, max_tokens=
     """
     if type(max_calls) is not int or max_calls < 0:
         raise ValueError("max_calls must be a nonnegative integer")
-    context = _prompt(digest_records, graph, registry, max_tokens)
+    context = _prompt(digest_records, graph, registry, max_tokens, cards=cards)
     result = {"attempts": [], "final": None}
     for index in range(min(max_calls, 2)):
         prompt = context

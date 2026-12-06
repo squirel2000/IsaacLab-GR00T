@@ -29,7 +29,8 @@
      "report": null,
      "pins": [],
      "mug_p95_mm": 0.62,
-     "yaw_p95_deg": 2.4
+     "yaw_p95_deg": 2.4,
+     "split": "dev"
     },
     {
      "run": "r3e_r2_measure",
@@ -44,7 +45,8 @@
       "grasp.mug_r2.v1",
       "place.mat_measure.v1"
      ],
-     "blind_after_place": "13/49"
+     "blind_after_place": "13/49",
+     "split": "dev"
     }
    ],
    "note": "ZED 2i RGB-D + SAM3 'black mug'. Retired: blind after place under hand occlusion (R3-E)."
@@ -83,7 +85,8 @@
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
      ],
-     "blind": "0/50"
+     "blind": "0/50",
+     "split": "dev"
     },
     {
      "run": "r3f_new_v2_r2",
@@ -101,7 +104,8 @@
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
      ],
-     "blind": "0/50"
+     "blind": "0/50",
+     "split": "dev"
     }
    ],
    "note": "v1 + 'black cup' fallback prompt and a second clear view after place (R3-F)."
@@ -132,7 +136,8 @@
      "report": null,
      "pins": [
       "policy.vla_n17_150k.v1"
-     ]
+     ],
+     "split": "dev"
     }
    ],
    "note": "SKILLS constants of the gr00t script snapshot a9d39203 (approach, carry, retract, right-hand pour). Known weakness: the open-loop right-hand pour dropped the bottle once (M1-4 3659); none in M1-5's 150 episodes."
@@ -163,7 +168,8 @@
      "pins": [
       "perception.sam3.v1"
      ],
-     "by_error": "25/20/16"
+     "by_error": "25/20/16",
+     "split": "dev"
     }
    ],
    "note": "Base pick skill alone (R0). Retired by v2 (R3-F/G lift and reach fixes)."
@@ -199,7 +205,8 @@
       "perception.sam3.v1",
       "grasp.mug_base.v1"
      ],
-     "by_error": "27/28/28"
+     "by_error": "27/28/28",
+     "split": "dev"
     }
    ],
    "note": "Base pick + PPO residual (perceived obs, ckpt 99). Holds the mug at a different in-hand pose: median (148.8,-102.4,11.3) mm vs base (157.4,-106.1,3.9), about 12 mm and 5 deg."
@@ -233,7 +240,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "r3f_fresh_base",
@@ -250,7 +258,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "admission"
     },
     {
      "run": "m13_dep_base",
@@ -270,7 +279,8 @@
      ],
      "labeled": {
       "3569": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "Base pick + R3-F/G: FK lift with 10 mm take-up, reach guard (>15 mm FK error), safe backoff."
@@ -308,7 +318,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "r3f_fresh_r2",
@@ -325,7 +336,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "admission"
     },
     {
      "run": "m13_dep_r2",
@@ -345,7 +357,8 @@
      ],
      "labeled": {
       "3569": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "R2 residual grasp + R3-F/G fixes. The M1-4/M1-5 deploy grasp."
@@ -377,7 +390,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "r3e_r2_open",
@@ -395,7 +409,8 @@
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
      ],
-     "note": "R2 in-hand pose shift: median mug-mat 13.6 mm vs 8 mm (base); McNemar vs base p=0.013"
+     "note": "R2 in-hand pose shift: median mug-mat 13.6 mm vs 8 mm (base); McNemar vs base p=0.013",
+     "split": "dev"
     }
    ],
    "note": "Open-loop place skill. Rejected: coupled to the grasp's in-hand pose."
@@ -427,7 +442,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "r3f_new_v2_base",
@@ -444,7 +460,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "r3f_new_v2_r2",
@@ -461,7 +478,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "m13_dep_base",
@@ -481,7 +499,8 @@
      ],
      "labeled": {
       "3569": "kinematic limit"
-     }
+     },
+     "split": "admission"
     },
     {
      "run": "m13_dep_r2",
@@ -501,7 +520,8 @@
      ],
      "labeled": {
       "3569": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "Place, then perceive the mug-mat distance and re-place once if > RETRY_DIST_MM."
@@ -563,7 +583,8 @@
      "passed": true,
      "gate": "separating cutoff .044483 rad, margin .026421",
      "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_A2.md",
-     "pins": []
+     "pins": [],
+     "split": "calibration"
     },
     {
      "run": "m13_dep_base",
@@ -580,7 +601,8 @@
       "perception.sam3.v2",
       "verifier.upright_g3.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "admission"
     },
     {
      "run": "m13_dep_r2",
@@ -597,7 +619,8 @@
       "perception.sam3.v2",
       "verifier.upright_g3.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "admission"
     }
    ],
    "note": "Holding: thumb_cmc_pitch target - position >= THUMB_GAP_RAD, plus the FK lift."
@@ -625,7 +648,8 @@
      "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_A2.md",
      "pins": [
       "perception.sam3.v2"
-     ]
+     ],
+     "split": "calibration"
     },
     {
      "run": "m13_dep_base",
@@ -642,7 +666,8 @@
       "perception.sam3.v2",
       "verifier.holding_g1.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "admission"
     },
     {
      "run": "m13_dep_r2",
@@ -659,7 +684,8 @@
       "perception.sam3.v2",
       "verifier.holding_g1.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "admission"
     }
    ],
    "note": "Upright: inlier fraction of the circle fit on the mug's top rim after clearing the view."
@@ -688,7 +714,8 @@
      "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_A2.md",
      "pins": [
       "perception.sam3.v2"
-     ]
+     ],
+     "split": "calibration"
     },
     {
      "run": "m13_dep_base",
@@ -705,7 +732,8 @@
       "perception.sam3.v2",
       "verifier.holding_g1.v1",
       "verifier.upright_g3.v1"
-     ]
+     ],
+     "split": "admission"
     },
     {
      "run": "m13_dep_r2",
@@ -722,7 +750,8 @@
       "perception.sam3.v2",
       "verifier.holding_g1.v1",
       "verifier.upright_g3.v1"
-     ]
+     ],
+     "split": "admission"
     }
    ],
    "note": "Placed: perceived mug vs reset-frozen mat reference <= PLACED_DIST_MM, upright, hand open; re-place above RETRY_DIST_MM. Known risk: one false accept at 13.498 mm in 100 deploy episodes (M1-5 C 4109)."
@@ -756,7 +785,8 @@
      "pins": [
       "motion.skills.v1",
       "stop.vla_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "m15_gt",
@@ -776,7 +806,8 @@
       "verifier.holding_g1.v1",
       "verifier.upright_g3.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "dev"
     }
    ],
    "note": "FluxVLA GR00T N1.7 150k, served on .185:3333; picks and places in the hybrid."
@@ -811,7 +842,8 @@
       "verifier.holding_g1.v1",
       "verifier.upright_g3.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "dev"
     }
    ],
    "note": "Hybrid VLA stops from simulator truth (handoff_lifted, mug_placed). Reference only."
@@ -861,7 +893,8 @@
       "place.mat_measure.v1",
       "verifier.upright_g3.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "m15_fresh",
@@ -885,7 +918,8 @@
      "labeled": {
       "4111": "VLA released mid-air (safe abort)",
       "4127": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "PickStop: thumb gap >= .0445 x3, then hand +20 mm. ReleaseStop: VLA re-grip x3, then open x3. Thresholds set from M1-5 A logs; calibrated on this policy's grip timing."
@@ -930,7 +964,8 @@
       "recover.mug_on_table.v4",
       "recover.bottle_knocked.v1",
       "recover.mug_tipped.v1"
-     ]
+     ],
+     "split": "dev"
     }
    ],
    "note": "M1-5 A: full pipeline with GT VLA stops. Reference only.",
@@ -990,7 +1025,8 @@
       "recover.mug_on_table.v4",
       "recover.bottle_knocked.v1",
       "recover.mug_tipped.v1"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "m15_fresh",
@@ -1020,7 +1056,8 @@
       "4111": "VLA released mid-air (safe abort)",
       "4127": "kinematic limit",
       "4109": "GT-triggered recovery after the pour (M3 finding): deployable count 47/50"
-     }
+     },
+     "split": "admission"
     },
     {
      "run": "m3_fresh_g5v1",
@@ -1049,7 +1086,8 @@
      "labeled": {
       "4180": "VLA released mid-air (safe abort)",
       "4183": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "M1-5 deploy pipeline: skill approach, VLA pick, skill carry, VLA place, retract, pour; recovery library on failure. Every decision is perception/proprio only.",
@@ -1101,7 +1139,8 @@
      ],
      "labeled": {
       "3569": "kinematic limit"
-     }
+     },
+     "split": "rerun"
     },
     {
      "run": "m3_inj_ontable_g5v2",
@@ -1123,7 +1162,8 @@
      "labeled": {
       "3685": "kinematic limit",
       "3690": "false reject: perceived 12.07 mm, truth placed (13.9 mm)"
-     }
+     },
+     "split": "rerun"
     },
     {
      "run": "m3_fresh_g5v2",
@@ -1155,7 +1195,8 @@
       "4180": "VLA released mid-air (both G5)",
       "4183": "kinematic limit"
      },
-     "extra_refusals": "4166 13.0 mm, 4191 12.6 mm: refused, recovered"
+     "extra_refusals": "4166 13.0 mm, 4191 12.6 mm: refused, recovered",
+     "split": "rerun"
     }
    ],
    "note": "M3 candidate: G5 tightened after the 4109 false accept. Rejected: no false accept to remove in 100 M3 pipeline episodes, and one false reject that failed an episode (3690)."
@@ -1196,7 +1237,8 @@
       "recover.mug_on_table.v4",
       "recover.bottle_knocked.v1",
       "recover.mug_tipped.v1"
-     ]
+     ],
+     "split": "dev"
     }
    ],
    "note": "M1-5 flow as data, including the post-pour recovery started from harness task_done (gt edge). Reference only.",
@@ -1256,7 +1298,8 @@
      "labeled": {
       "4180": "VLA released mid-air (safe abort)",
       "4183": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "Deployable Pour-Water graph: ends after the perceived-gated pour.",
@@ -1302,7 +1345,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "admission"
     },
     {
      "run": "r3f_new_v2_base",
@@ -1320,7 +1364,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "r3f_new_v2_r2",
@@ -1338,7 +1383,8 @@
       "verifier.holding_gt.v0",
       "verifier.upright_gt.v0",
       "verifier.placed_gt.v0"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "m13_dep_base",
@@ -1359,7 +1405,8 @@
      ],
      "labeled": {
       "3569": "kinematic limit"
-     }
+     },
+     "split": "admission"
     },
     {
      "run": "m13_dep_r2",
@@ -1380,7 +1427,8 @@
      ],
      "labeled": {
       "3569": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "Applies when the mug is upright near the mat but not placed and not held; proceed to placement only after the grasp passes shake_check, and pour only after placement succeeds.",
@@ -1492,7 +1540,8 @@
      "passed": false,
      "gate": ">= 90 %",
      "report": null,
-     "pins": []
+     "pins": [],
+     "split": "admission"
     }
    ],
    "note": "Applies when the mug is upright on the table, not held or placed, and the bottle is upright; proceed to placement only after the grasp passes shake_check and pour only after successful placement.",
@@ -1601,7 +1650,8 @@
      "passed": false,
      "gate": ">= 90 %",
      "report": null,
-     "pins": []
+     "pins": [],
+     "split": "admission"
     }
    ],
    "note": "For mug_near_mat, skip unnecessary grasps, verify grip strength, re-estimate before re-picking, and retry within the two-call limits.",
@@ -1707,7 +1757,8 @@
      "passed": true,
      "gate": ">= 2 agreeing give-ups",
      "report": null,
-     "pins": []
+     "pins": [],
+     "split": "other"
     }
    ],
    "note": "agent gave up: unrecoverable",
@@ -1742,7 +1793,8 @@
      "passed": true,
      "gate": ">= 2 agreeing give-ups",
      "report": null,
-     "pins": []
+     "pins": [],
+     "split": "other"
     }
    ],
    "note": "agent gave up: unrecoverable",
@@ -1808,7 +1860,8 @@
      "passed": false,
      "gate": ">= 90 %",
      "report": null,
-     "pins": []
+     "pins": [],
+     "split": "admission"
     }
    ],
    "note": "revised from verification failures of v1 (python reply)",
@@ -1906,7 +1959,8 @@
       "verifier.holding_g1.v1",
       "verifier.upright_g3.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "m14_diag_r2",
@@ -1924,7 +1978,8 @@
       "verifier.holding_g1.v1",
       "verifier.upright_g3.v1",
       "verifier.placed_g5.v1"
-     ]
+     ],
+     "split": "dev"
     },
     {
      "run": "m14_fresh_base",
@@ -1946,7 +2001,8 @@
      "labeled": {
       "3685": "kinematic limit",
       "3678": "base grasp range at yaw 40.6 deg"
-     }
+     },
+     "split": "admission"
     },
     {
      "run": "m14_fresh_r2",
@@ -1967,7 +2023,8 @@
      ],
      "labeled": {
       "3685": "kinematic limit"
-     }
+     },
+     "split": "admission"
     }
    ],
    "note": "",

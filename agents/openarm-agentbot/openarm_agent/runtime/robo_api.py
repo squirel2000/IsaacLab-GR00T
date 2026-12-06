@@ -25,6 +25,8 @@ from utils.trajectory_generators import run_skill_sequence
 from utils.trajectory_player import TrajectoryPlayer
 
 from openarm_agent.runtime.action_coord import adjust_action_coord
+from openarm_agent.runtime.errors import Blocked
+from openarm_agent.runtime.results import api_call, call_result
 from openarm_agent.runtime.run_log import RunLog, to_jsonable
 
 SIDES = ("left", "right")
@@ -149,8 +151,10 @@ class RoboAPI:
         settle_steps: int = 10,
         player_config: dict | None = None,
         vla=None,
+        raise_on_failure=False,
     ):
         self.backend = backend
+        self.raise_on_failure = raise_on_failure
         self.log = log
         self.task = task
         self.settle_steps = settle_steps
@@ -165,6 +169,7 @@ class RoboAPI:
         self._sync_from_obs()
 
     # ------------------------------------------------------------------ episode
+    @api_call("state", "steps")
     def reset(self, seed=None, **info) -> dict:
         """Reset the env (backend handles stabilization), open a new logged episode."""
         self.backend.reset(seed)
@@ -198,6 +203,7 @@ class RoboAPI:
         return {"pos": data[f"{name}_pos"], "quat": data[f"{name}_quat"]}
 
     # ------------------------------------------------------------------ perception
+    @api_call("perception", "free")
     def obj_pose(self, name: str) -> dict:
         """Object pose in world: pos (m), quat (wxyz), yaw_deg. Source: ground truth or pose_source."""
         t0 = time.monotonic()
@@ -211,6 +217,7 @@ class RoboAPI:
         self.log.call("obj_pose", {"name": name}, result, time.monotonic() - t0)
         return result
 
+    @api_call("state", "free")
     def rel_pose(self, obj: str, xyz: Sequence[float], rpy: Sequence[float]) -> dict:
         """Hand target relative to an object: xyz (m) in object frame, rpy = xyz Euler degrees.
 
@@ -221,11 +228,13 @@ class RoboAPI:
         return {"obj": obj, "xyz": np.asarray(xyz, float), "rpy": np.asarray(rpy, float), "pos": pos, "quat": quat}
 
     # ------------------------------------------------------------------ motion
-    def move_hand(self, side: str, target) -> dict:
+    @api_call("motion", "steps")
+    def move_hand(self, side: str, target, *, dry_run: bool = False) -> dict:
         """Move one hand to target (rel_pose(...) result, {"pos","quat"} in world, or "home").
 
         The other hand holds its commanded pose. Returns how close the EEF actually got,
         so an unreachable target (IK limit, collision) is visible to the agent.
+        dry_run uses a CPU Pink approximation without stepping the simulator.
         """
         self._check_side(side)
         t0 = time.monotonic()
@@ -233,13 +242,20 @@ class RoboAPI:
         new_poses = dict(self.poses)
         new_poses[f"{side}_eef_pos"] = pos
         new_poses[f"{side}_eef_quat"] = quat
-        steps = self._play([self._waypoint(self.poses), self._waypoint(new_poses)])
+        waypoints = [self._waypoint(self.poses), self._waypoint(new_poses)]
+        if dry_run:
+            from openarm_agent.runtime.dry_run import preview
+
+            args = {"side": side, "target": self._describe_target(target)}
+            return preview(self, "move_hand", args, [(None, waypoints)], side, new_poses, t0)
+        steps = self._play(waypoints)
         self.poses = new_poses
         result = {**self._reach_error(side), "steps": steps}
         args = {"side": side, "target": self._describe_target(target)}
         self.log.call("move_hand", args, result, time.monotonic() - t0, steps)
-        return result
+        return self._motion_result("move_hand", result)
 
+    @api_call("motion", "steps")
     def set_fingers(self, side: str, pattern) -> dict:
         """Close/open fingers: a FINGER_PATTERNS name, or 5/6 values (index, middle, ring, pinky, thumb_pitch[, thumb_yaw])."""
         self._check_side(side)
@@ -255,6 +271,7 @@ class RoboAPI:
         self.log.call("set_fingers", {"side": side, "pattern": pattern}, result, time.monotonic() - t0, steps)
         return result
 
+    @api_call("motion", "steps")
     def run_skills(self, flow: list, continuation: bool = False, pose_offsets: dict | None = None,
                    object_poses: dict | None = None, pick_monitor=None) -> dict:
         """Replay SKILLS entries exactly as the collector plays one subtask (collector fidelity, repairs).
@@ -275,14 +292,16 @@ class RoboAPI:
                                      "object_poses": object_poses}, result, time.monotonic() - t0, steps)
         return result
 
+    @api_call("motion", "steps")
     def run_skill_to_approach(self, skill: str, continuation: bool = False, pose_offsets: dict | None = None,
-                              object_poses: dict | None = None, clear_m: float | None = None) -> dict:
+                              object_poses: dict | None = None, clear_m: float | None = None, *, dry_run: bool = False) -> dict:
         """Play one SKILLS entry only up to its approach waypoint (Phase 3 hybrid: the VLA takes over there).
 
         The approach point is computed exactly as run_skills would (same obs, poses, offsets); the hand keeps the
         grasp state the skill has at approach (open for a pick, holding for a place).
         clear_m (M4, motion.approach_clear): reach the approach from above (clear_path) instead of in a straight line,
         so the open hand never sweeps across the object at approach height.
+        dry_run uses a CPU Pink approximation without stepping the simulator.
         """
         t0 = time.monotonic()
         obs = with_object_poses(self.backend.obs, object_poses) if object_poses else self.backend.obs
@@ -290,25 +309,40 @@ class RoboAPI:
                                           include_initial_waypoint=False)
         approach = skill_wps[0]
         final = {**self.poses, **_extract_final_poses([approach])}
-        legs = None
+        prev = self._waypoint(self.poses)
         if clear_m is None:
-            steps = self._play([self._waypoint(self.poses), approach], continuation=continuation, settle_steps=0)
-        else:  # one leg at a time, so each leg's arrival (and arm branch) is on record
-            steps, legs, prev = 0, [], self._waypoint(self.poses)
+            path = [(None, [prev, approach])]
+        else:
             pts = [self._waypoint(p) for p in clear_path(self.poses, final, "left", clear_m)]
             names = ["vertical", "over"]
+            path = []
             for name, wp in [*zip(names[-len(pts):], pts), ("descend", approach)]:
-                steps += self._play([prev, wp], continuation=continuation, settle_steps=0)
-                legs.append({"leg": name, "joints": self._left_arm_joints()})
+                path.append((name, [prev, wp]))
                 prev = wp
+        args = {"skill": skill, "continuation": continuation, "pose_offsets": pose_offsets,
+                "object_poses": object_poses, **({"clear_m": clear_m} if clear_m is not None else {})}
+        if dry_run:
+            from openarm_agent.runtime.dry_run import preview
+
+            return preview(self, "run_skill_to_approach", args, path, "left", final, t0,
+                           continuation=continuation, settle_steps=0, objects=object_poses)
+        steps, legs = 0, []
+        for name, waypoints in path:
+            steps += self._play(waypoints, continuation=continuation, settle_steps=0)
+            if name is not None:
+                legs.append({"leg": name, "joints": self._left_arm_joints()})
         self.poses = final
-        result = {**self._reach_error("left"), "steps": steps, **({"legs": legs} if legs is not None else {})}
-        self.log.call("run_skill_to_approach", {"skill": skill, "continuation": continuation,
-                                                "pose_offsets": pose_offsets, "object_poses": object_poses,
-                                                **({"clear_m": clear_m} if clear_m is not None else {})},
-                      result, time.monotonic() - t0, steps)
+        result = {**self._reach_error("left"), "steps": steps, **({"legs": legs} if clear_m is not None else {})}
+        self.log.call("run_skill_to_approach", args, result, time.monotonic() - t0, steps)
+        return self._motion_result("run_skill_to_approach", result)
+
+    def _motion_result(self, call, result):
+        if self.raise_on_failure and result["pos_err_m"] > 0.025:
+            raise Blocked(f"{call}: stopped {result['pos_err_m'] * 1000:.1f} mm from target",
+                          result=call_result(call, result))
         return result
 
+    @api_call("state", "free")
     def set_grasp_state(self, side: str, pattern: str | None) -> None:
         """Record what the hand is doing after a VLA segment (no motion): pattern holds, None = open."""
         self._check_side(side)
@@ -316,6 +350,7 @@ class RoboAPI:
         self.poses[f"{side}_grasp_pattern"] = pattern
         self.poses[f"{side}_release_pattern"] = None if pattern is not None else "open"
 
+    @api_call("policy", "steps")
     def vla_act(self, max_steps: int, until: Callable | None = None) -> dict:
         """Let the VLA policy drive both arms and hands for up to max_steps env steps (Phase 3).
 
@@ -338,10 +373,15 @@ class RoboAPI:
 
     def _eef_data(self):
         """Measured FK fields only; never extract scene/object observations."""
-        return {f'{side}_eef_{part}': self.backend.obs['robot_obs'][f'{side}_eef_{part}'][0].cpu().numpy()
+        return self._read_eef(self.backend)
+
+    @staticmethod
+    def _read_eef(backend):
+        return {f'{side}_eef_{part}': backend.obs['robot_obs'][f'{side}_eef_{part}'][0].cpu().numpy()
                 for side in SIDES for part in ('pos', 'quat')}
 
     # ------------------------------------------------------------------ feedback
+    @api_call("state", "free")
     def hand_pose(self, side: str) -> dict:
         """Commanded and measured EEF pose of one hand (world). Use it to move relative to where the hand is,
         e.g. lifting a grasped object (P0c: agents otherwise re-derived it from the moving object)."""
@@ -358,6 +398,7 @@ class RoboAPI:
         self.log.call("hand_pose", {"side": side}, result, time.monotonic() - t0)
         return result
 
+    @api_call("state", "free")
     def check(self) -> dict:
         """Task signals: env subtask_terms (mug_grasped, mug_placed, ...), lift heights, hand-object distances."""
         t0 = time.monotonic()
@@ -365,6 +406,7 @@ class RoboAPI:
         self.log.call("check", {}, result, time.monotonic() - t0)
         return result
 
+    @api_call("state", "free")
     def check_quiet(self) -> dict:
         """check() without the call log, for per-step stop conditions (vla_act until=...)."""
         data = self._obs_data()
@@ -384,6 +426,7 @@ class RoboAPI:
             }
         return result
 
+    @api_call("perception", "free")
     def show(self, camera: str = "head") -> dict:
         """Save the current camera image (head, head_depth, wrist_L, wrist_R) and return its path."""
         if camera not in CAMERAS:
@@ -446,27 +489,36 @@ class RoboAPI:
             right_release_pattern=poses.get("right_release_pattern"),
         )
 
+    @api_call("motion", "free")
     def plan_actions(self, waypoints: list, continuation: bool = False) -> list[np.ndarray]:
         """Env actions for waypoints: TrajectoryPlayer interpolation, then the OpenArm quaternion fix."""
-        self.player.set_waypoints(waypoints)
-        self.player.prepare_playback_trajectory(is_continuation=continuation)
-        actions = [adjust_action_coord(a) for a in self.player.playback_trajectory_actions]
-        self.player.is_playing_back = False
+        return self._plan_actions(self.player, waypoints, continuation)
+
+    @staticmethod
+    def _plan_actions(player, waypoints, continuation):
+        player.set_waypoints(waypoints)
+        player.prepare_playback_trajectory(is_continuation=continuation)
+        actions = [adjust_action_coord(a) for a in player.playback_trajectory_actions]
+        player.is_playing_back = False
         return actions
+
+    def _with_settle(self, actions, settle_steps):
+        settle = self.settle_steps if settle_steps is None else settle_steps
+        return actions + [actions[-1]] * settle if actions else actions
 
     def _play(self, waypoints: list, continuation: bool = False, settle_steps: int | None = None, pick_monitor=None) -> int:
         actions = self.plan_actions(waypoints, continuation)
         if not actions:
             return 0
-        settle = self.settle_steps if settle_steps is None else settle_steps
         if pick_monitor is not None:
             pick_monitor.prepare(actions)
-        for index, action in enumerate(actions + [actions[-1]] * settle):
+        sequence = self._with_settle(actions, settle_steps)
+        for index, action in enumerate(sequence):
             if pick_monitor is not None:
                 pick_monitor.before_step(index, action)
             self.backend.step(action)
             self.log.frame(self.backend.image(CAMERAS["head"]))
-        return len(actions) + settle
+        return len(sequence)
 
     def _left_arm_joints(self) -> dict:
         """Measured left arm joint positions (proprio), {} when the backend has no articulation (tests)."""
@@ -480,8 +532,12 @@ class RoboAPI:
 
     def _reach_error(self, side: str) -> dict:
         data = self._eef_data() if getattr(self, "deploy_verifiers", False) else self._obs_data()
-        pos_err = float(np.linalg.norm(data[f"{side}_eef_pos"] - self.poses[f"{side}_eef_pos"]))
-        r_cmd = Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(self.poses[f"{side}_eef_quat"], float)))
+        return self._pose_error(side, data, self.poses)
+
+    @staticmethod
+    def _pose_error(side, data, command):
+        pos_err = float(np.linalg.norm(data[f"{side}_eef_pos"] - command[f"{side}_eef_pos"]))
+        r_cmd = Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(command[f"{side}_eef_quat"], float)))
         r_now = Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(data[f"{side}_eef_quat"], float)))
         rot_err = float(np.rad2deg((r_now * r_cmd.inv()).magnitude()))
         return {

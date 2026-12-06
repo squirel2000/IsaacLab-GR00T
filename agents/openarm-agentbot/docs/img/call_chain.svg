@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1276" width="1240" height="1276" font-family="Segoe UI, Helvetica, Arial, sans-serif">
   <title>openarm_agent: call chain of a deployed Pour-Water episode and of skill-based data collection</title>
   <defs>
-    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
     </marker>
-    <marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#c8453b"/>
     </marker>
-    <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#b07400"/>
     </marker>
     <style>
@@ -27,9 +27,9 @@
       .rec { fill: #fdeceb; stroke: #c8453b; stroke-width: 1.4; }
       .endn { fill: #e4e7eb; stroke: #52606d; stroke-width: 1.4; }
       .off { fill: #ffffff; stroke: #9aa5b1; stroke-width: 1.2; stroke-dasharray: 5 4; }
-      .ln { stroke: #4a5568; stroke-width: 1.4; fill: none; }
-      .lnR { stroke: #c8453b; stroke-width: 1.4; fill: none; }
-      .lnA { stroke: #b07400; stroke-width: 1.4; fill: none; }
+      .ln { stroke: #4a5568; stroke-width: 1.3; fill: none; stroke-linejoin: round; }
+      .lnR { stroke: #c8453b; stroke-width: 1.3; fill: none; stroke-linejoin: round; }
+      .lnA { stroke: #b07400; stroke-width: 1.3; fill: none; stroke-linejoin: round; }
       .col { stroke: #0f8b8d; stroke-width: 1.8; fill: none; stroke-dasharray: 6 3; }
       .eC { font-size: 11.5px; fill: #0f8b8d; font-weight: 600; }
       .num { font-size: 12px; font-weight: 700; fill: #ffffff; }
@@ -111,7 +111,7 @@
   <text class="phs" x="446" y="60">node = handler op (returns an outcome label); edge = outcome → next node; teal = how the collect graph differs</text>
 
   <!-- connector A5 → B -->
-  <path class="ln" d="M398,681 L480,681 L480,137 L561,137" marker-end="url(#ar)"/>
+  <path class="ln" d="M398,681 L472,681 Q480,681 480,673 L480,145 Q480,137 488,137 L561,137" marker-end="url(#ar)"/>
 
   <!-- spine: x 565..815, center 690 -->
   <rect class="skill" x="565" y="110" width="250" height="54" rx="8"/>
@@ -169,7 +169,7 @@
   <text class="eA" x="697" y="756">poured</text>
 
   <!-- vla_pick released → open_hand (left bypass) -->
-  <path class="lnA" d="M565,226 L520,226 L520,547 L563,547" marker-end="url(#arA)"/>
+  <path class="lnA" d="M565,226 L528,226 Q520,226 520,234 L520,539 Q520,547 528,547 L563,547" marker-end="url(#arA)"/>
   <text class="eA" x="486" y="390" transform="rotate(-90 512 390)">released (VLA let go)</text>
 
   <!-- side column: recover nodes, x 950..1180 -->
@@ -187,9 +187,9 @@
   <text class="eR" x="845" y="704">refused (G5 / G3)</text>
 
   <!-- recover → end -->
-  <path class="ln" d="M1065,246 L1065,300 L1200,300 L1200,796 L810,796" marker-end="url(#ar)"/>
+  <path class="ln" d="M1065,246 L1065,292 Q1065,300 1073,300 L1192,300 Q1200,300 1200,308 L1200,788 Q1200,796 1192,796 L810,796" marker-end="url(#ar)"/>
   <text class="e" x="1120" y="294">done</text>
-  <path class="ln" d="M1065,738 L1065,780 L810,780" marker-end="url(#ar)"/>
+  <path class="ln" d="M1065,738 L1065,772 Q1065,780 1057,780 L810,780" marker-end="url(#ar)"/>
   <text class="e" x="1072" y="760">done</text>
 
   <!-- dashed link to panel C -->
@@ -198,12 +198,12 @@
   <text class="eR" x="860" y="652">run_recovery() — panel C ▼</text>
 
   <!-- collect graph: each approach + VLA pair is one skill node -->
-  <path class="col" d="M820,110 L830,110 L830,246 L820,246"/>
+  <path class="col" d="M820,110 L825,110 Q830,110 830,115 L830,241 Q830,246 825,246 L820,246"/>
   <text class="eC" x="838" y="128">collect: one node</text>
   <text class="eC" x="838" y="144">skill_pick (R2 residual)</text>
   <text class="eC" x="838" y="160">held → grasp_carry</text>
   <text class="eC" x="838" y="176">not_held → recover_pick</text>
-  <path class="col" d="M820,356 L830,356 L830,492 L820,492"/>
+  <path class="col" d="M820,356 L825,356 Q830,356 830,361 L830,487 Q830,492 825,492 L820,492"/>
   <text class="eC" x="838" y="374">collect: one node</text>
   <text class="eC" x="838" y="390">skill_place (measured)</text>
   <text class="eC" x="838" y="406">done → open_hand</text>
@@ -285,14 +285,14 @@
   <rect class="skill" x="890" y="1150" width="318" height="22" rx="5"/>
   <text class="m" x="900" y="1166">&lt;dataset&gt;</text>
   <text class="s" x="1060" y="1166">poured, no recover node</text>
-  <path class="ln" d="M850,1187 L868,1187 L868,1161 L888,1161" marker-end="url(#ar)"/>
+  <path class="ln" d="M850,1187 L860,1187 Q868,1187 868,1179 L868,1169 Q868,1161 876,1161 L888,1161" marker-end="url(#ar)"/>
   <rect class="rec" x="890" y="1176" width="318" height="22" rx="5"/>
   <text class="m" x="900" y="1192">&lt;dataset&gt;_recovered</text>
   <text class="s" x="1060" y="1192">poured after a recover node</text>
-  <path class="ln" d="M850,1187 L868,1187 L868,1187 L888,1187" marker-end="url(#ar)"/>
+  <path class="ln" d="M850,1187 L888,1187" marker-end="url(#ar)"/>
   <rect class="endn" x="890" y="1202" width="318" height="22" rx="5"/>
   <text class="m" x="900" y="1218">&lt;dataset&gt;_failed</text>
   <text class="s" x="1060" y="1218">not poured</text>
-  <path class="ln" d="M850,1187 L868,1187 L868,1213 L888,1213" marker-end="url(#ar)"/>
+  <path class="ln" d="M850,1187 L860,1187 Q868,1187 868,1195 L868,1205 Q868,1213 876,1213 L888,1213" marker-end="url(#ar)"/>
   <text class="e" x="32" y="1248">Recording runs from the graph start (after A4: reset, DR, look-away, live-perception estimate) to end. Object poses come from live perception (ZED 2i + SAM3), never simulator truth.</text>
 </svg>

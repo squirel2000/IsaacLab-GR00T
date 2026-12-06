@@ -1,6 +1,8 @@
 """R3-F deployable geometry and pre-closure pick monitoring. No object-state reads."""
 import numpy as np
 
+from openarm_agent.runtime.errors import Blocked, NotExecuted
+
 
 def fallback_consistency(estimate, radius, centres, max_distance=.060):
     """Reject an implausible cup body, including a nearby bottle support disc."""
@@ -65,11 +67,13 @@ def closure_indices(actions, left_finger_ids):
     return int(changed[0]), int(changed[-1])
 
 
-class ReachBlocked(RuntimeError):
+class ReachBlocked(NotExecuted):
+    legacy_kind = "openarm_agent.recovery.r3_fixes.ReachBlocked"
     pass
 
 
-class LiftIncomplete(RuntimeError):
+class LiftIncomplete(Blocked):
+    legacy_kind = "openarm_agent.recovery.r3_fixes.LiftIncomplete"
     pass
 
 

@@ -14,5 +14,5 @@ deployment: registry/DEPLOYED.json
 outputs:
   runs: var/runs
 entrypoints:
-  cli: python -m openarm_agent   # agents/openarm-agentbot on PYTHONPATH; commands: run, bench-grasp, train-rrl, bench-rrl, calibrate, build-registry, build-graphs, propose, offline-check
+  cli: python -m openarm_agent   # agents/openarm-agentbot on PYTHONPATH; commands: run, collect, bench-grasp, train-rrl, bench-rrl, calibrate, build-registry, build-graphs, build-cards, leak-check, build-api-doc, skill-lint, seed-ledger, propose, offline-check
   run: tools/chain_local.sh

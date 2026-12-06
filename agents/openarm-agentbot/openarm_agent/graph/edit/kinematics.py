@@ -127,6 +127,9 @@ class KinematicBackend:
         self._hand_upper = self.model.upperPositionLimit[self._hand]
         self._wrists = [self.model.getFrameId(wrist) for wrist in WRISTS]
         self._contact_frames = [self.model.getFrameId(name) for name in HAND_RADII_M]
+        self._mug_bottom_z = TABLE_Z_M
+        self._limit_names = ARM_JOINTS[:7]
+        self._limit_indices = self._left
         self._contact_radii = np.array(list(HAND_RADII_M.values()))
         self.configuration = pink.Configuration(model, model.createData(), pin.neutral(model), copy_data=False)
         self.tasks = [FrameTask(wrist, 8.0, 2.0, lm_damping=10, gain=0.5) for wrist in WRISTS]
@@ -158,6 +161,25 @@ class KinematicBackend:
         self._update_obs()
         return self.obs
 
+    def seed_joints(self, positions):
+        """Initialize joints by name from a measured articulation."""
+        for name, index in self._joint_index.items():
+            if name in positions:
+                self.q[index] = positions[name]
+        self._update_obs()
+
+    def configure_motion_check(self, side, mug_pos=None, mug_height=None):
+        """Track arm limits on both sides and approximate clearance for the moving hand."""
+        self._limit_names = ARM_JOINTS
+        self._limit_indices = np.array([self._joint_index[name] for name in ARM_JOINTS])
+        if mug_pos is not None:
+            prefix = "L" if side == "left" else "R"
+            self._contact_frames = [self.model.getFrameId(prefix + name[1:]) for name in HAND_RADII_M]
+            self._mug_bottom_z = float(mug_pos[2])
+            self.mug_cylinder = (mug_pos[:2], self._mug_bottom_z + mug_height)
+            self._sample_contact()
+        self.phase = "dry_run"
+
     def _fk(self):
         pin.framesForwardKinematics(self.model, self.data, self.q)
 
@@ -181,7 +203,7 @@ class KinematicBackend:
         self._fk()
         centers = np.array([self.data.oMf[frame].translation for frame in self._contact_frames]) + BASE_POS
         xy, top = self.mug_cylinder
-        clearances = sphere_cylinder_clearance(centers, self._contact_radii, xy, TABLE_Z_M, top, MUG_RADIUS_M)
+        clearances = sphere_cylinder_clearance(centers, self._contact_radii, xy, self._mug_bottom_z, top, MUG_RADIUS_M)
         index = int(np.argmin(clearances))
         if clearances[index] < self.min_clearance_m:
             self.min_clearance_m = float(clearances[index])
@@ -217,10 +239,11 @@ class KinematicBackend:
                 self.q[self._arm] = self._realize_target(velocity * PHYSICS_DT, model)
             self.q[self._hand] = hand_target
             if self.phase:
-                left = self.q[self._left]
-                at_limit = (np.minimum(left - self.model.lowerPositionLimit[self._left],
-                                       self.model.upperPositionLimit[self._left] - left) <= LIMIT_TOL_RAD)
-                self.joint_limit_hits.extend((ARM_JOINTS[i], self.physics_steps) for i in np.flatnonzero(at_limit))
+                indices = self._limit_indices
+                q = self.q[indices]
+                at_limit = (np.minimum(q - self.model.lowerPositionLimit[indices],
+                                       self.model.upperPositionLimit[indices] - q) <= LIMIT_TOL_RAD)
+                self.joint_limit_hits.extend((self._limit_names[i], self.physics_steps) for i in np.flatnonzero(at_limit))
             if self.mug_cylinder is not None:
                 self._sample_contact()
         self._update_obs()

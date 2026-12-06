@@ -3,6 +3,7 @@
 Uses the M4 replay context documented in offline_check.inputs, with onset signals
 for M1-5. Writes attempts, per-call usage, and DONE into var/runs/m5_asl/live3/.
 """
+import argparse
 import json
 import sys
 import time
@@ -21,7 +22,7 @@ from openarm_agent.graph.edit.propose import propose_loop  # noqa: E402
 OUT = TOOLS.parent / "var/runs/m5_asl/live3"  # outputs of a live call; inputs are the replay fixtures
 
 
-def main():
+def main(*, cards=False):
     OUT.mkdir(parents=True, exist_ok=True)
     g1, _, m4_reply, reg = inputs()
     records = []
@@ -43,10 +44,17 @@ def main():
         (OUT / f"reply_{index}.txt").write_text(reply.text)
         return reply.text
 
+    references = None
+    if cards:
+        from openarm_agent.graph.exec_graph import bom_of
+        from openarm_agent.registry.cards import bom_slots, proposal_cards
+
+        bom = [g1["pipeline_id"], *bom_of(g1)] if g1.get("pipeline_id") else bom_of(g1)
+        references = proposal_cards(bom_slots(reg, bom))
     t0 = time.time()
     result = propose_loop(records, g1, reg,
                           gate_fn=lambda p: evaluate(g1, p["ops"], reg, stubs=p["new_components"]),
-                          llm=llm, max_tokens=8192)
+                          llm=llm, max_tokens=8192, cards=references)
     final = result["final"]
     # With no runnable attempt, summarize the last rejected attempt.
     chosen = result["attempts"][final if final is not None else -1]
@@ -59,8 +67,11 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cards", action="store_true", help="include BOM skill cards in the proposal prompt")
+    args = parser.parse_args()
     try:
-        line = "DONE " + main()
+        line = "DONE " + main(cards=args.cards)
     except Exception:
         line = "FAILED " + traceback.format_exc(limit=3).replace("\n", " | ")
     (OUT / "DONE").write_text(line + "\n")

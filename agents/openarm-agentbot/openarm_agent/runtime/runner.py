@@ -102,7 +102,11 @@ parser.add_argument("--learn", action="store_true",
 parser.add_argument("--inject", default=None, choices=["mug_near_mat", "mug_on_table"],
                     help="Phase 4: no hybrid; put the mug in a failure state after reset, then recover.")
 parser.add_argument("--verify_skill", default=None, help="Phase 4: run this library skill id (candidate) on every episode.")
-parser.add_argument("--repair_prompt", default=None, help="Repair system prompt file (default prompts/p34_repair.md).")
+parser.add_argument("--repair_prompt", default=None, help="Repair system prompt file (default: composed repair modules).")
+parser.add_argument("--repair_cards", action="store_true", help="Include BOM skill cards in the repair prompt.")
+parser.add_argument("--result_format", choices=("dict", "summary"), default="dict",
+                    help="Format printed API results and errors in repair cells.")
+parser.add_argument("--raise_on_failure", action="store_true", help="Raise on motions more than 25 mm short.")
 parser.add_argument("--reset_check", action="store_true",
                     help="Phase 4: if the bottle is not upright after the reset (DR idle noise put the right hand into it), "
                          "redraw the idle noise (objects unchanged) up to RESET_RETRIES times.")
@@ -655,7 +659,7 @@ def run_recovery(api, log, subtasks, pose_offsets, object_poses, reason, results
     """
     from openarm_agent.recovery import library as RL
     from openarm_agent.llm.agent_runner import CodexCli
-    from openarm_agent.recovery.repair import PROMPT, repair
+    from openarm_agent.recovery.repair import repair, system_prompt
 
     verifier = None
     if getattr(args_cli, "verifier_log", None):
@@ -694,11 +698,30 @@ def run_recovery(api, log, subtasks, pose_offsets, object_poses, reason, results
             outcome["skill_kind"] = skill["kind"]
     if outcome["stop"] in (None, "skill_error") and outcome["stop"] != "skill_abort" and args_cli.repair and forced_skill is None:
         workdir.mkdir(parents=True, exist_ok=True)
-        prompt = Path(args_cli.repair_prompt) if args_cli.repair_prompt else PROMPT
-        llm = CodexCli(args_cli.codex_cli, args_cli.repair_model, args_cli.repair_effort, prompt.read_text(),
+        extra = ()
+        if getattr(args_cli, "repair_cards", False):
+            from openarm_agent.graph.exec_graph import bom_of, load
+            from openarm_agent.registry.cards import REGISTRY, bom_slots, repair_cards
+            from openarm_agent.registry.skill_registry import Registry
+
+            # Cards of the run's BOM: --registry_pipeline, else the graph's pipeline (or the graph's own BOM),
+            # else the deployed pipeline named in registry/DEPLOYED.json.
+            registry = Registry(args_cli.registry or REGISTRY)
+            pipeline = args_cli.registry_pipeline
+            graph = load(args_cli.exec_graph) if args_cli.exec_graph else None
+            if not pipeline and graph is not None:
+                guess = graph.get("pipeline_id") or graph["id"].replace("graph.", "pipeline.", 1)
+                pipeline = guess if guess in registry.nodes else None
+            if not pipeline and graph is None:
+                pipeline = json.loads((REGISTRY.parent / "DEPLOYED.json").read_text())["pour_water"]["pipeline"]
+            bom = [pipeline, *registry.nodes[pipeline]["components"]] if pipeline else bom_of(graph)
+            extra = repair_cards(bom_slots(registry, bom))
+        prompt = system_prompt(args_cli.repair_prompt, extra=extra)
+        llm = CodexCli(args_cli.codex_cli, args_cli.repair_model, args_cli.repair_effort, prompt,
                        workdir=str(workdir), lean=True)
         n_trace = len(tools.trace)
-        llm_out = repair(llm, api, log, tools, reason, results, failure)
+        llm_out = repair(llm, api, log, tools, reason, results, failure,
+                         result_format=getattr(args_cli, "result_format", "dict"))
         outcome["llm"] = {"stop": llm_out["stop"], "used": llm_out["used"]}
         outcome["stop"] = llm_out["stop"]
         status = tools.check()
@@ -856,7 +879,7 @@ def main():
 
         host, port = args_cli.vla.rsplit(":", 1)
         policy = VlaPolicy(env, host=host, port=int(port))
-    api = RoboAPI(backend, log, task=TASK, vla=policy)
+    api = RoboAPI(backend, log, task=TASK, vla=policy, raise_on_failure=args_cli.raise_on_failure)
     api.vla_hold_side = args_cli.vla_hold
     if args_cli.debug_pick_trace:
         from openarm_agent.diag.diagnostics import PickTrace

@@ -24,7 +24,10 @@ the workspace copies, which have drifted).
 | `calibrate` | `diag/m1_3_calib.py` | verifier threshold calibration from recorded runs: `calibrate RUN_ROOT --out RUN_ROOT/analysis` (ground truth read offline only) |
 | `build-registry` | `tools/build_registry.py` | rebuild `registry/registry.json` from the recorded evidence under `var/runs/` |
 | `build-graphs` | `tools/build_graphs.py` | Generate v2, the approach benches and the v4 candidate from deployed v3. |
-| `propose` / `offline-check` | `tools/live_propose.py` / `tools/offline_check.py` | M5: one bounded LLM graph-edit proposal through the gate; CPU acceptance check (reads `var/runs/m5_asl`) |
+| `propose` / `offline-check` | `tools/live_propose.py` / `tools/offline_check.py` | M5: one bounded LLM graph-edit proposal through the gate (`--cards` adds the BOM's skill cards); CPU acceptance check |
+| `build-cards` / `build-api-doc` | `tools/build_cards.py` / `tools/build_api_doc.py` | regenerate the skill cards' generated blocks (`registry/cards/`) and `docs/API.md`; `--check` fails when stale |
+| `leak-check` / `seed-ledger` | `tools/leak_check.py` / `tools/seed_ledger.py` | ground-truth leak check of cards, prompts and deployable graphs; used / reserved seed ranges and the next free admission block |
+| `skill-lint` | `tools/skill_lint.py` | all skill-library checks in one run (`--admit NODE_ID` before an admission); see [`../docs/SKILL_LIBRARY_RUNBOOK.md`](../docs/SKILL_LIBRARY_RUNBOOK.md) |
 
 `tools/chain_local.sh` invokes the CLI once per line of the arms file. A `collect` token after the seed list selects
 collection. Set `PRINT=1` to preview the invocation.
@@ -60,14 +63,14 @@ collection. Set `PRINT=1` to preview the invocation.
 
 | Package | Contents |
 |---|---|
-| `runtime/` | `runner` (entry, episode loop, graph handlers, recovery call), `robo_api` (skills, VLA, checks), `sim_backend` (Isaac Lab env), `action_coord`, `reset_pose`, `run_log` |
+| `runtime/` | `runner` (entry, episode loop, graph handlers, recovery call), `robo_api` (skills, VLA, checks), `results` (`CallResult`, `@api_call` catalog), `errors` (typed failures), `dry_run` (CPU kinematic preview), `recorder` (collect), `sim_backend` (Isaac Lab env), `action_coord`, `reset_pose`, `run_log` |
 | `graph/` | `exec_graph` (M3: load, `check_graph`, `run`); `edit/` (M5): `digest` → `propose` (LLM) → `gate` (`ops` typed edits + `kinematics` offline Pink IK) |
-| `registry/` | `skill_registry` (M2): versions, admission evidence, couplings, `check_run`, `impact`, `bom_check`, `open_library`. Data: `../registry/` |
+| `registry/` | `skill_registry` (M2): versions, admission evidence (with `split`), couplings, `check_run`, `impact`, `bom_check`, `open_library`; `cards` (skill cards), `seeds` (split checks, ledger), `leak_check` (GT leak rules). Data: `../registry/` |
 | `verify/` | `deploy_verifiers` (G1 / G3 / G5, perception + proprio), `grasp_verify` (6-DoF perturbation test), `calibration` (verifier logs) |
 | `vla/` | `client` (FluxVLA GR00T N1.7 over :3333), `stops` (per-step stop rules, signal log) |
 | `perception/` | `pose` (SAM3 client + depth pose), `live` (in-episode estimates), `zed2i` (camera model), `sam3_server` (HTTP :8114, own venv) |
 | `recovery/` | `library` (failure type → recovery skill, 0 tokens), `repair` (`RepairTools` + L3 LLM repair), `r3_fixes` |
-| `llm/` | `agent_runner` (Claude / Codex CLI cell loop), `prompts/p34_repair.md` |
+| `llm/` | `agent_runner` (Claude / Codex CLI cell loop), `prompt_modules` (compose role modules and variants), `prompts/repair/` |
 | `rl_grasp/` | residual RL grasp: env, rewards, PPO, train, benchmark, deploy ([README](rl_grasp/README.md)) |
 | `bench/` | `grasp_bench` |
 | `diag/` | opt-in diagnosis (`diagnostics`, `analyze`, `sam3_sweep`, `report`, `r3f_report`) and calibration (`m1_3_calib`, `m1_3_calib_a2`); never fed back to the controller |

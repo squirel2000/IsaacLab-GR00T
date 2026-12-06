@@ -208,7 +208,8 @@ def test_bom_problems_on_a_small_registry():
 def test_validate_reports_dangling_references():
     reg = SR.Registry(data={"nodes": [
         {"id": "a.v1", "slot": "a", "version": 1, "kind": "x", "status": "maybe",
-         "evidence": [{"run": "r", "passed": True, "pins": ["z.v1"]}]}],
+         "evidence": [{"run": "r", "benchmark": "test", "seeds": [1], "n": 1, "pass": 1,
+                       "passed": True, "gate": "test", "report": None, "pins": ["z.v1"], "split": "dev"}]}],
         "edges": [{"type": "REQUIRES", "src": "a", "dst": "q"}, {"type": "CAN_RECOVER", "src": "a", "dst": "x"}]})
     assert reg.validate() == ["a.v1: status 'maybe'", "a.v1: evidence r pins unknown z.v1",
                               "edge dst slot 'q' has no node", "CAN_RECOVER dst 'x' is not failure:<type>"]

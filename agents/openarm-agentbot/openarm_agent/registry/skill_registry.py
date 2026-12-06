@@ -9,7 +9,7 @@ Registry file (JSON): {"nodes": [...], "edges": [...]}
          "config": {run setting: value}, "artifact": {...}, "evidence": [entry], "note",
          recovery nodes also "trigger", "impl": program|code|abort, "steps", "code", "origin", "legacy_evidence",
          pipeline nodes also "components": [node id]}
-  evidence entry: {"run", "benchmark", "seeds", "n", "pass", "passed": bool, "gate", "report", "pins": [node id]}
+  evidence entry: {"run", "benchmark", "seeds", "n", "pass", "passed": bool, "gate", "report", "pins": [node id], "split"}
   edge: {"type": REQUIRES|COUPLED_WITH|VERIFIED_BY|CAN_RECOVER, "src": slot, "dst": slot | "failure:<type>", "via"}
 
 Edges relate slots (stable across versions); evidence pins concrete node ids. A bill of materials (BOM, one node per
@@ -26,6 +26,8 @@ EDGE_TYPES = ("REQUIRES", "COUPLED_WITH", "VERIFIED_BY", "CAN_RECOVER")
 DEP_EDGES = ("REQUIRES", "COUPLED_WITH", "VERIFIED_BY")
 PAIR_EDGES = ("COUPLED_WITH", "VERIFIED_BY")
 STATUSES = ("candidate", "admitted", "rejected", "retired")
+SPLITS = ("calibration", "dev", "admission", "rerun", "other")
+EVIDENCE_KEYS = frozenset({"run", "benchmark", "seeds", "n", "pass", "passed", "gate", "report", "pins", "split"})
 RECOVER_PREFIX = "recover."
 
 
@@ -57,6 +59,25 @@ class Registry:
         self.path.write_text(json.dumps({"nodes": list(self.nodes.values()), "edges": self.edges}, indent=1,
                                         ensure_ascii=False))
 
+    def _evidence_errors(self, node_id, entry):
+        label = f"{node_id}: evidence {entry.get('run')}"
+        errors = [f"{label} missing {key}" for key in sorted(EVIDENCE_KEYS - entry.keys())]
+        if "split" in entry and entry["split"] not in SPLITS:
+            errors.append(f"{label} invalid split {entry['split']!r}")
+        pins = entry.get("pins", [])
+        if not isinstance(pins, list) or any(not isinstance(pin, str) for pin in pins):
+            errors.append(f"{label} pins must be a list of node ids")
+        else:
+            errors.extend(f"{label} pins unknown {pin}" for pin in pins if pin not in self.nodes)
+        return errors
+
+    def add_evidence(self, node_id, entry):
+        node = self.nodes[node_id]
+        errors = self._evidence_errors(node_id, entry)
+        if errors:
+            raise ValueError("; ".join(errors))
+        node.setdefault("evidence", []).append(dict(entry))
+
     def validate(self) -> list[str]:
         """Schema problems (empty when the registry is consistent)."""
         errors = []
@@ -65,7 +86,7 @@ class Registry:
             if n["status"] not in STATUSES:
                 errors.append(f"{n['id']}: status {n['status']!r}")
             for e in n.get("evidence", []):
-                errors += [f"{n['id']}: evidence {e.get('run')} pins unknown {p}" for p in e["pins"] if p not in self.nodes]
+                errors.extend(self._evidence_errors(n["id"], e))
             errors += [f"{n['id']}: unknown component {c}" for c in n.get("components", []) if c not in self.nodes]
         for e in self.edges:
             if e["type"] not in EDGE_TYPES:
@@ -200,6 +221,9 @@ def run_config(args, verifiers, gr00t_script_root) -> dict:
         "right_idle_shift": args.right_idle_shift,
         "look_away": args.look_away,
         "fixed_head_camera": args.fixed_head_camera,
+        "repair_cards": getattr(args, "repair_cards", False),
+        "result_format": getattr(args, "result_format", "dict"),
+        "raise_on_failure": getattr(args, "raise_on_failure", False),
     }
 
 
@@ -279,7 +303,7 @@ class RegistryLibrary:
         n, k = len(results), sum(bool(r) for r in results)
         passed = bool(n and k / n >= ADMIT_RATE)
         node["legacy_evidence"].update({"verify_n": n, "verify_pass": k, "verify_seeds": list(seeds)})
-        node["evidence"].append({"run": f"verify:{skill_id}:{seeds[0] if seeds else ''}", "benchmark": "injected failure states",
+        self.registry.add_evidence(skill_id, {"split": "admission", "run": f"verify:{skill_id}:{seeds[0] if seeds else ''}", "benchmark": "injected failure states",
                                  "seeds": list(seeds), "n": n, "pass": k, "passed": passed,
                                  "gate": f">= {ADMIT_RATE:.0%} of fresh injected states", "report": None,
                                  "pins": list(self.bom)})

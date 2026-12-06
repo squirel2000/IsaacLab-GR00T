@@ -20,6 +20,11 @@ COMMANDS = {
     "calibrate": ("module", "openarm_agent.diag.m1_3_calib", "offline verifier calibration from recorded runs"),
     "build-registry": ("path", TOOLS / "build_registry.py", "rebuild registry/registry.json"),
     "build-graphs": ("path", TOOLS / "build_graphs.py", "write and check the execution graphs"),
+    "build-cards": ("path", TOOLS / "build_cards.py", "build Markdown registry slot cards"),
+    "leak-check": ("path", TOOLS / "leak_check.py", "check deployable artifacts for ground-truth references"),
+    "build-api-doc": ("path", TOOLS / "build_api_doc.py", "build the API reference"),
+    "skill-lint": ("path", TOOLS / "skill_lint.py", "check registry, cards, API, and prompt consistency"),
+    "seed-ledger": ("path", TOOLS / "seed_ledger.py", "used / reserved seed ranges and the next free admission block"),
     "propose": ("path", TOOLS / "live_propose.py", "M5: LLM proposes a graph edit (gate + kinematics)"),
     "offline-check": ("path", TOOLS / "offline_check.py", "M5 CPU acceptance check (no simulator)"),
 }

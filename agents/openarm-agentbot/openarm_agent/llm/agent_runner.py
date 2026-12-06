@@ -224,18 +224,41 @@ def guard_cell(code: str, allowed=AGENT_API):
     return None
 
 
-def run_cell(code: str, namespace: dict) -> str:
+def run_cell(code: str, namespace: dict, *, result_format="dict") -> str:
     """exec one cell; return printed output plus the value of a trailing expression or the traceback."""
     buf = io.StringIO()
     try:
         with contextlib.redirect_stdout(buf):
             exec(compile(code, "<cell>", "exec"), namespace)  # noqa: S102 - the agent's cell, by design
-    except Exception:  # noqa: BLE001 - errors are fed back to the agent
-        buf.write(traceback.format_exc(limit=3))
+    except Exception as exc:  # noqa: BLE001 - errors are fed back to the agent
+        buf.write(_cell_exception(exc, result_format))
     out = buf.getvalue()
     if len(out) > MAX_OUTPUT_CHARS:
         out = out[:MAX_OUTPUT_CHARS // 2] + "\n...[truncated]...\n" + out[-MAX_OUTPUT_CHARS // 2:]
     return out or "(no output)"
+
+def _cell_exception(exc, result_format):
+    from openarm_agent.runtime.errors import SkillError
+
+    if result_format == "summary":
+        kind = exc.kind if isinstance(exc, SkillError) else type(exc).__name__
+        alternative = getattr(exc, "alternative", None)
+        suffix = f"\nalternative: {alternative}" if alternative is not None else ""
+        return f"{kind}: {exc}{suffix}\n"
+    if isinstance(exc, SkillError):
+        formatted = traceback.TracebackException.from_exception(exc, limit=3)
+        current = formatted
+        while current is not None:
+            legacy = {"RuntimeError": RuntimeError, "ValueError": ValueError}.get(
+                getattr(current.exc_type, "legacy_kind", None))
+            if legacy is not None:
+                current.exc_type = legacy
+                if hasattr(current, "_exc_type_str"):
+                    current._exc_type_str = legacy.__name__
+            current = current.__cause__ or current.__context__
+        return "".join(formatted.format())
+    return traceback.format_exc(limit=3)
+
 
 
 def run_episode(llm, api, log, task_message: str, success_fn, namespace_extra=None) -> dict:

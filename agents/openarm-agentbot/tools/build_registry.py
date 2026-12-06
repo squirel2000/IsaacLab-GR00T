@@ -37,11 +37,29 @@ GT_V = [HOLD_GT, UP_GT, PLACED_GT]
 DEP_V = [G1, G3, G5]
 
 
+RUN_SPLITS = {
+    run: split
+    for split, runs in {
+        "dev": """p21 r3e_r2_measure r3f_new_v2_base r3f_new_v2_r2 p32 r0_bench r2_bench
+                  r3e_base_open r3e_r2_open m15_gt m15_dep m3_eq_v0 m4b_clear4 m5b_llm001
+                  m14_diag_base m14_diag_r2""",
+        "admission": """r3f_fresh_base r3f_fresh_r2 m13_dep_base m13_dep_r2 m15_fresh m3_fresh_g5v1
+                        m4_fresh_v2 m5_fresh_llm p4b_verify m14_fresh_base m14_fresh_r2""",
+        "rerun": """m4_imp_b_v2 m5_imp_b_llm m4_imp_c_v2 m5_imp_c_llm m3_inj_nearmat_g5v2
+                    m3_inj_ontable_g5v2 m3_fresh_g5v2""",
+        "calibration": "m13_a2_calib",
+        "other": "give_ups",
+    }.items()
+    for run in runs.split()
+}
+
+
 def ev(run, benchmark, seeds, n, k, passed, gate, report, pins, **extra):
+    split = "admission" if run.startswith("verify:") else RUN_SPLITS[run]
     if report and report.startswith("runs/"):
         report = f"agents/openarm-agentbot/var/{report}"
     return {"run": run, "benchmark": benchmark, "seeds": seeds, "n": n, "pass": k, "passed": passed, "gate": gate,
-            "report": report, "pins": pins, **extra}
+            "report": report, "pins": pins, **extra, "split": split}
 
 
 SLOTS = {"grasp.mug_": "grasp.mug", "place.mat_": "place.mat", "verifier.holding_": "verifier.holding",

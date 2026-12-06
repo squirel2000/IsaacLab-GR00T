@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 
 from openarm_agent.llm.agent_runner import extract_code, guard_cell, run_cell
-
-PROMPT = Path(__file__).resolve().parents[1] / "llm" / "prompts" / "p34_repair.md"
+from openarm_agent.runtime.errors import BudgetExceeded, NotExecuted, PerceptionFailed
+from openarm_agent.runtime.results import api_call
 REPAIR_API = ("check", "show", "estimate", "release", "to_pick_approach", "vla_pick", "to_place_approach",
               "vla_place", "skill_pick", "skill_place", "shake_check", "pour")
 # Smoke seed 18 (2026-11-13): the agent re-ran vla_pick four times on a mug the policy had pushed onto the mat
@@ -53,7 +53,7 @@ class RepairTools:
         if deploy_verifiers:
             api.deploy_verifiers = True
             if perceive is None or not object_poses or any(object_poses.get(k) is None for k in ("mug", "mat")):
-                raise ValueError("deploy_verifiers requires perceived reset mug and mat poses")
+                raise _MissingResetPose("deploy_verifiers requires perceived reset mug and mat poses")
         self._verifier_log = verifier_log
         self._calib_pick_offset = calib_pick_offset
         self.place_mode = place_mode
@@ -133,7 +133,7 @@ class RepairTools:
 
     def _count(self, name):
         if self.used.count(name) >= MAX_TOOL_CALLS:
-            raise RuntimeError(f"{name} already used {MAX_TOOL_CALLS} times in this repair: try another tool or GIVE_UP")
+            raise BudgetExceeded(f"{name} already used {MAX_TOOL_CALLS} times in this repair: try another tool or GIVE_UP")
 
     def _done(self, name, extra=None):
         self.used.append(name)
@@ -155,6 +155,7 @@ class RepairTools:
                 debug.active = False
 
     # ------------------------------------------------------------------ tools
+    @api_call("state", "free")
     def check(self) -> dict:
         """Task state: env success terms, mug/bottle height change (cm) and tilt (deg), whether the hand holds."""
         if self.deploy_verifiers:
@@ -167,6 +168,7 @@ class RepairTools:
                 "bottle_dz_cm": round(100 * c["bottle_dz_m"], 1), "bottle_tilt_deg": round(c["bottle_tilt_deg"], 1),
                 "holding_mug": self._holding}
 
+    @api_call("perception", "free")
     def show(self, camera: str = "head") -> str:
         """Image path of 'head' or 'wrist_L' (attached to your next message)."""
         if camera not in ("head", "wrist_L"):
@@ -174,6 +176,7 @@ class RepairTools:
         self.used.append("show")
         return self._api.show(camera)["path"]
 
+    @api_call("perception", "free")
     def estimate(self) -> dict:
         """Re-estimate the mug and mat from the cameras (after the mug moved). Returns the estimated xy (m)."""
         if self._perceive is not None:
@@ -197,6 +200,7 @@ class RepairTools:
         self._est["mug"] = found["mug"]
         return True
 
+    @api_call("motion", "steps")
     def release(self, lift_m: float = RELEASE_LIFT_M, back_m: float = 0.0) -> dict:
         """Open the left hand, raise it by lift_m (<= 0.10 m) and move it back toward the robot's left by back_m
         (<= 0.10 m). A hand that is already open and empty stays where it is (P4b: stacked releases lifted the
@@ -214,6 +218,7 @@ class RepairTools:
         self._released = True
         return self._done("release")
 
+    @api_call("motion", "steps")
     def to_pick_approach(self, dx: float = 0.0, dy: float = 0.0, dz: float = 0.0) -> dict:
         """Skill moves the open hand to the pick approach above the estimated mug, nudged by (dx, dy, dz) m (|d| <= 0.03)."""
         poses = self._shifted("mug", [dx, dy, dz])
@@ -221,6 +226,7 @@ class RepairTools:
                                             object_poses=poses)
         return self._done("to_pick_approach", {"reach_err_mm": round(1000 * r.get("pos_err_m", 0.0), 1)})
 
+    @api_call("policy", "steps")
     def vla_pick(self, steps: int | None = None) -> dict:
         """VLA grasps and lifts the mug (stops when lifted 2 cm upright, or placed). steps <= 600."""
         self._count("vla_pick")
@@ -234,15 +240,17 @@ class RepairTools:
             self._holding = True
         return self._done("vla_pick", {"vla_steps": r["steps"], "stopped": r["stopped"]})
 
+    @api_call("motion", "steps")
     def to_place_approach(self, dx: float = 0.0, dy: float = 0.0, dz: float = 0.0) -> dict:
         """Skill carries the held mug to the place approach above the estimated mat, nudged by (dx, dy, dz) m."""
         if not self._holding:
-            raise RuntimeError("not holding the mug: vla_pick first")
+            raise NotExecuted("not holding the mug: vla_pick first")
         poses = self._shifted("mat", [dx, dy, dz])
         r = self._api.run_skill_to_approach(self._place, continuation=True, pose_offsets=self._handoff_offsets,
                                             object_poses=poses)
         return self._done("to_place_approach", {"reach_err_mm": round(1000 * r.get("pos_err_m", 0.0), 1)})
 
+    @api_call("policy", "steps")
     def vla_place(self, steps: int | None = None) -> dict:
         """VLA lowers and releases the mug on the mat (stops when mug_placed). steps <= 600."""
         self._count("vla_place")
@@ -254,6 +262,7 @@ class RepairTools:
         r = api.vla_act(int(min(steps or self._steps, 600)), until=lambda b: bool(b.subtask_terms()["mug_placed"]))
         return {"vla_steps": r["steps"], "stopped": r["stopped"]}
 
+    @api_call("motion", "steps")
     def skill_pick(self, dx: float = 0.0, dy: float = 0.0, dz: float = 0.0) -> dict:
         """Scripted skill grasps and lifts the mug at its estimated pose, nudged by (dx, dy, dz) m. No VLA."""
         self._count("skill_pick")
@@ -337,11 +346,12 @@ class RepairTools:
         if not self._holding:
             self._api.set_grasp_state("left", None)
 
+    @api_call("motion", "steps")
     def skill_place(self, dx: float = 0.0, dy: float = 0.0, dz: float = 0.0) -> dict:
         """Place at the estimated mat plus (dx, dy, dz) m, using the configured placement mode."""
         self._verifier("G1", "before_skill_place")
         if not self._holding:
-            raise RuntimeError("not holding the mug: vla_pick or skill_pick first")
+            raise NotExecuted("not holding the mug: vla_pick or skill_pick first")
         self._count("skill_place")
         shift = np.asarray([dx, dy, dz], float)
         if self.place_mode == "vla":
@@ -482,14 +492,16 @@ class RepairTools:
                        else self._api._obs_data()["left_eef_quat"], float)
         return Rotation.from_quat(q[[1, 2, 3, 0]]).apply(np.asarray(offset, float))
 
+    @api_call("state", "free")
     def shake_check(self) -> dict:
         """Kept so P4 library skills still run; does not move the hand. P4b: grasp robustness is verified once, on
         the grasp skill (grasp_verify.perturb_test), not at recovery time (two P4.1 grasps fell while shaking)."""
         self._verifier("G1", "before_shake_check")
         if not self._holding:
-            raise RuntimeError("not holding the mug")
+            raise NotExecuted("not holding the mug")
         return self._done("shake_check", {"passed": True, "skipped": "grasp verified at the skill stage"})
 
+    @api_call("motion", "steps")
     def pour(self, *, retracted=False) -> dict:
         """Open and retract the left hand, then the right hand runs the whole pour skill. Needs mug_placed."""
         api = self._api
@@ -499,9 +511,9 @@ class RepairTools:
             self._perceive_mug()
         self._verifier("G5", "final_perceived") if self.deploy_verifiers else None
         if self.deploy_verifiers and not self._deploy_state()[0]['mug_placed_est']:
-            raise RuntimeError("pour: mug is not placed yet (perceived)")
+            raise NotExecuted("pour: mug is not placed yet (perceived)")
         if not self.deploy_verifiers and not api.check_quiet()["subtask"]["mug_placed"]:
-            raise RuntimeError("mug is not placed yet")
+            raise NotExecuted("mug is not placed yet")
         if not retracted:
             self.finish_place()
         kwargs = {"object_poses": self._pour_poses} if self._pour_poses is not None else {}
@@ -518,6 +530,12 @@ class RepairTools:
         if self._retract:
             api.run_skills(self._retract, continuation=True, pose_offsets=self._pose_offsets)
         self._holding = False
+
+
+class _MissingResetPose(PerceptionFailed, ValueError):
+    """Preserve the constructor's ValueError contract for unavailable reset estimates."""
+
+    legacy_kind = "ValueError"
 
 
 class ToolView:
@@ -547,9 +565,23 @@ def failure_message(reason: str, results: dict, status: dict, failure: str | Non
     return "\n".join(lines)
 
 
-def repair(llm, api, log, tools: RepairTools, reason: str, results: dict, failure: str | None = None) -> dict:
+def system_prompt(path=None, *, extra=()):
+    """Read a custom prompt or compose the default repair modules."""
+    from openarm_agent.llm.prompt_modules import compose, with_references
+
+    if path is not None:
+        return with_references(Path(path).read_text(), extra)
+    return compose("repair", extra=extra)
+
+
+def repair(llm, api, log, tools: RepairTools, reason: str, results: dict, failure: str | None = None,
+           *, result_format="dict") -> dict:
     """Cell loop until the agent says DONE (or GIVE_UP), a cap is hit; returns the outcome and what was used."""
     namespace = {"api": ToolView(tools), "np": np}
+    if result_format == "summary":
+        from openarm_agent.runtime.results import print_summary
+
+        namespace["print"] = print_summary
     message, stop = failure_message(reason, results, tools.check(), failure), "max_cells"
     for cell in range(1, log.caps.max_cells + 1):
         reply = llm(message)
@@ -567,7 +599,7 @@ def repair(llm, api, log, tools: RepairTools, reason: str, results: dict, failur
                 break
             message = "No ```python block found. Reply with exactly one python block, or DONE / GIVE_UP."
             continue
-        output = guard_cell(code, REPAIR_API) or run_cell(code, namespace)
+        output = guard_cell(code, REPAIR_API) or run_cell(code, namespace, result_format=result_format)
         log.cell(cell, code, output)
         message = f"Output of cell {cell}:\n{output}"
         if "GIVE_UP" in words or "DONE" in words:

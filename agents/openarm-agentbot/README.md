@@ -1,10 +1,11 @@
-# openarm-agentbot — runbook
+# openarm-agentbot: how to run it
 
 OpenArm + LinkerHand O6 Pour-Water skill system in Isaac Lab: an execution graph of skills and VLA segments, a versioned
 skill registry, deployable verifiers (perception + proprioception only) and recovery skills. The Python package is
 `openarm_agent`; its code map and the call-chain diagram of a deployed episode are in
-[`openarm_agent/README.md`](openarm_agent/README.md#call-chain-of-a-deployed-episode). The full guide in Traditional
-Chinese is [`docs/README.md`](docs/README.md).
+[`openarm_agent/README.md`](openarm_agent/README.md#call-chain-of-a-deployed-episode). Overview, current status,
+results and roadmap: [`docs/README.md`](docs/README.md). How to build and change the skill library (architecture,
+procedures, checks): [`docs/SKILL_LIBRARY_RUNBOOK.md`](docs/SKILL_LIBRARY_RUNBOOK.md). This file covers running it.
 
 ## Prerequisites
 
@@ -89,8 +90,22 @@ export OPENARM_GR00T_SCRIPT_ROOT=~/Gits/openarm_agent_snapshot/gr00t_script_a9d3
 export OPENARM_EVALBOT_HARNESS=~/Gits/openarm_agent_snapshot/evalbot_harness
 ~/miniforge3/envs/env_isaaclab/bin/python -m pytest -q -p no:cacheprovider openarm_agent/tests   # ~10 s
 ~/miniforge3/envs/env_isaaclab/bin/python -m openarm_agent offline-check                        # M5 acceptance, CPU
+PYTHONPATH=. ~/miniforge3/envs/env_isaaclab/bin/python -m openarm_agent skill-lint             # registry, cards, leaks, seeds, API doc
 ```
 
-Both are self-contained: the recorded runs they replay are under `openarm_agent/tests/fixtures/replay/`. After
+All three are self-contained: the recorded runs they replay are under `openarm_agent/tests/fixtures/replay/`. After
 rebuilding the SAM3 venv, run `tools/servers.sh sam3` and `tools/sam3_parity.py` before any simulation; the parity
 check needs recorded perception calls (`var/runs/**/debug_perception`) from a machine that ran live perception.
+
+## Traps when running
+
+- A Python exception would hang in `simulation_app.close()`; the runner prints the traceback and calls `os._exit(1)`.
+- Started with `setsid -f`, the PID `pgrep` sees at first is a short-lived wrapper: wait on the `chain_local.sh` PID.
+- `sam3_up` changes the working directory, so arms files must use absolute paths (or `$AGENT` / `$R`).
+- Tests and runs need the snapshot variables `OPENARM_GR00T_SCRIPT_ROOT` and `OPENARM_EVALBOT_HARNESS` (and the
+  snapshot's `pydeps` on `PYTHONPATH` for the simulator); see `config.yaml`. Without `OPENARM_EVALBOT_HARNESS`,
+  4 tests in `test_vla.py` fail.
+- Decide whether the GPU is free with `nvidia-smi --query-compute-apps`, never by process names: `pgrep -f` matched an
+  old shell whose command line contained the same words, and `pkill -f` can kill the calling shell itself.
+- Before any disk cleanup, list the artifact paths in `registry/registry.json` and `DEPLOYED.json` and keep them
+  (the deployed VLA checkpoint was lost on 2026-12-04 this way).
