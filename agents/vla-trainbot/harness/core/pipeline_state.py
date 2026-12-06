@@ -22,6 +22,9 @@ from enum import Enum
 from pathlib import Path
 
 from pipeline_paths import STATE_PATH as DEFAULT_STATE_PATH
+from pipeline_logging import get_logger
+
+log = get_logger("pipeline_state")
 
 
 class Stage(str, Enum):
@@ -30,16 +33,17 @@ class Stage(str, Enum):
     TRAINING = "TRAINING"
     EVAL = "EVAL"
     DOWNLOADING = "DOWNLOADING"
-    DEPLOYING = "DEPLOYING"
+    LOCAL_EVAL = "LOCAL_EVAL"
     REPORTING = "REPORTING"
     DONE = "DONE"
 
 
-# Linear order the pipeline walks. EVAL runs closed-loop eval on the H100 right after
-# training (no-op when config eval.enabled is false).
+# Linear order the pipeline walks. EVAL runs closed-loop smoke-eval on the H100 right
+# after training (low episode count; no-op when config eval.enabled is false).
+# LOCAL_EVAL runs the full-episode-count eval on asus-4090 after the checkpoint is downloaded.
 ORDER: list[Stage] = [
     Stage.IDLE, Stage.GPU_WAIT, Stage.TRAINING, Stage.EVAL, Stage.DOWNLOADING,
-    Stage.DEPLOYING, Stage.REPORTING, Stage.DONE,
+    Stage.LOCAL_EVAL, Stage.REPORTING, Stage.DONE,
 ]
 
 
@@ -55,11 +59,11 @@ def next_stage(stage: Stage) -> Stage:
 
 class PipelineState:
     def __init__(self, path: Path, current: Stage = Stage.IDLE,
-                 profile: str | None = None, stages: dict | None = None,
+                 model: str | None = None, stages: dict | None = None,
                  data: dict | None = None, history: list | None = None):
         self.path = Path(path)
         self.current = Stage(current)
-        self.profile = profile
+        self.model = model
         self.stages: dict[str, dict] = stages or {}
         self.data: dict = data or {}
         self.history: list[dict] = history or []
@@ -72,15 +76,28 @@ class PipelineState:
         if not path.exists():
             return cls(path)
         d = json.loads(path.read_text(encoding="utf-8"))
-        return cls(path, current=d.get("current", Stage.IDLE.value),
-                   profile=d.get("profile"), stages=d.get("stages", {}),
+        raw_current = d.get("current", Stage.IDLE.value)
+        try:
+            current = Stage(raw_current)
+        except ValueError:
+            # A stage from a prior schema (e.g. the removed DEPLOYING stage) can still be
+            # sitting in an old pipeline_state.json on disk. There's no stage to resume
+            # into any more, so fall back to IDLE instead of crashing every invocation
+            # (including --reset, which is specifically meant to recover from bad state).
+            log.warning("Unknown stage %r in %s; falling back to IDLE.", raw_current, path)
+            current = Stage.IDLE
+        # ``profile`` is the established on-disk field name. Internally this is a
+        # model; accept ``model`` too so either spelling can be resumed.
+        return cls(path, current=current,
+                   model=d.get("profile", d.get("model")), stages=d.get("stages", {}),
                    data=d.get("data", {}), history=d.get("history", []))
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps({
             "current": self.current.value,
-            "profile": self.profile,
+            # Preserve the documented pipeline_state.json schema for existing tools.
+            "profile": self.model,
             "updated_at": _now(),
             "stages": self.stages,
             "data": self.data,
@@ -150,8 +167,8 @@ class PipelineState:
     def get(self, key: str, default=None):
         return self.data.get(key, default)
 
-    def set_profile(self, name: str) -> None:
-        self.profile = name
+    def set_model(self, name: str) -> None:
+        self.model = name
         self.save()
 
     # ----- reset ------------------------------------------------------------

@@ -1,0 +1,598 @@
+<meta charset="utf-8">
+<title>殘差 RL 抓杯導讀</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<script>
+window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, svg: { fontCache: "global" } };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js" defer></script>
+<style>
+:root {
+  --bg: #f6f7f4; --panel: #ffffff; --fg: #1b2430; --muted: #5b6573; --line: #d9ddd6; --code-bg: #eef1ec;
+  --skill: #2f8f5b; --skill-t: #e3f2e9; --vla: #2a63b8; --vla-t: #e4ecf8; --gate: #b06a12; --gate-t: #f8ecdb;
+  --base: #4a5563; --base-t: #eceef1; --crit: #8a3fa0; --crit-t: #f2e6f5; --warn: #b23b3b;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14181d; --panel: #1c2128; --fg: #e5e9ee; --muted: #9aa4b1; --line: #2e353f; --code-bg: #232a33;
+  --skill: #5cc08a; --skill-t: #1d3328; --vla: #6d9de6; --vla-t: #1d2a40; --gate: #e0a050; --gate-t: #3a2c18;
+  --base: #aab3bf; --base-t: #262c34; --crit: #c584d6; --crit-t: #33243a; --warn: #e07272; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14181d; --panel: #1c2128; --fg: #e5e9ee; --muted: #9aa4b1; --line: #2e353f; --code-bg: #232a33;
+  --skill: #5cc08a; --skill-t: #1d3328; --vla: #6d9de6; --vla-t: #1d2a40; --gate: #e0a050; --gate-t: #3a2c18;
+  --base: #aab3bf; --base-t: #262c34; --crit: #c584d6; --crit-t: #33243a; --warn: #e07272; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 16px/1.75 "Noto Sans TC", system-ui, sans-serif; margin: 0 }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+h1 { font-size: 2rem; line-height: 1.3; margin: 0 0 6px; text-wrap: balance }
+h2 { font-size: 1.4rem; margin: 56px 0 12px; padding-top: 8px; border-top: 2px solid var(--line); text-wrap: balance }
+h2 .n { color: var(--vla); margin-right: 8px; font-family: "JetBrains Mono", monospace }
+h3 { font-size: 1.1rem; margin: 28px 0 8px }
+p, li { max-width: 72ch }
+.lede { color: var(--muted); margin: 0 0 18px }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 }
+.chip { font-size: .82rem; padding: 2px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel) }
+nav.toc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 24px 0 }
+nav.toc ol { margin: 0; padding-left: 1.4em; columns: 2; column-gap: 32px }
+nav.toc a { color: var(--fg); text-decoration: none } nav.toc a:hover { color: var(--vla) }
+@media (max-width: 640px) { nav.toc ol { columns: 1 } }
+code { font-family: "JetBrains Mono", monospace; font-size: .86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px }
+pre { font: 13.5px/1.55 "JetBrains Mono", monospace; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px 14px; overflow-x: auto; margin: 10px 0 }
+pre code { background: none; padding: 0; font-size: inherit }
+pre .c { color: var(--muted) } pre .k { color: var(--vla); font-weight: 600 } pre .h { background: var(--gate-t) }
+.src { font-size: .82rem; color: var(--muted); margin: -4px 0 4px; font-family: "JetBrains Mono", monospace }
+.tw { overflow-x: auto; margin: 12px 0 } table { border-collapse: collapse; width: 100%; font-size: .93rem; background: var(--panel) }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top }
+th { background: var(--base-t); font-weight: 700 } td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+tr.hi td { background: var(--vla-t) }
+.box { border-radius: 10px; padding: 14px 18px; margin: 16px 0; border: 1px solid var(--line); background: var(--panel) }
+.box.ans { border-left: 5px solid var(--skill) } .box.warn { border-left: 5px solid var(--gate) } .box.crit { border-left: 5px solid var(--crit) }
+.box h4 { margin: 0 0 6px; font-size: 1rem }
+.fig { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 16px 0; overflow-x: auto }
+.fig svg { display: block; width: 100%; min-width: 640px; height: auto }
+.fig .cap { font-size: .86rem; color: var(--muted); margin-top: 6px }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px } .grid2 > * { min-width: 0 }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px } .grid3 > * { min-width: 0 }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr } }
+video { width: 100%; border-radius: 8px; background: #000; display: block }
+.vcap { font-size: .86rem; color: var(--muted); margin-top: 4px }
+.eq { overflow-x: auto; padding: 2px 0 }
+.refs li { margin-bottom: 8px } .refs .why { color: var(--muted); font-size: .9rem; display: block }
+a { color: var(--vla) }
+.svgt { fill: var(--fg); font: 500 13px "Noto Sans TC", sans-serif } .svgs { fill: var(--muted); font: 12px "Noto Sans TC", sans-serif }
+.svgm { fill: var(--fg); font: 12px "JetBrains Mono", monospace }
+.bar { height: 10px; border-radius: 5px; background: var(--vla); display: inline-block; vertical-align: middle; margin-right: 6px }
+.bar.r0 { background: var(--base) }
+footer { margin-top: 64px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 12px }
+</style>
+
+<div class="wrap">
+<header>
+  <h1>殘差 RL 抓杯：原理、程式與實驗導讀</h1>
+  <p class="lede">OpenArm＋O6 左手抓杯（R0–R2，2026-11-15～16）。說明這個方法為什麼可行、程式怎麼寫、實驗怎麼跑，以及要把人手示範換成基礎動作時，哪些部分可以沿用。</p>
+  <div class="chips">
+    <span class="chip">目前階段：M5 完成、部署 v3（R2 權重用於復原抓取）</span>
+    <span class="chip">程式：<code>agents/openarm-agentbot/openarm_agent/rl_grasp/</code></span>
+    <span class="chip">權重：<code>var/runs/rrl/r2_perceived/model_99.pt</code></span>
+  </div>
+</header>
+
+<nav class="toc"><ol>
+  <li><a href="#code">程式在哪、怎麼跑</a></li>
+  <li><a href="#idea">一句話原理與控制迴路</a></li>
+  <li><a href="#il">跟模仿學習的關係</a></li>
+  <li><a href="#mdp">把抓杯寫成 RL 問題</a></li>
+  <li><a href="#reward">獎勵怎麼設計</a></li>
+  <li><a href="#ppo">PPO 怎麼更新權重</a></li>
+  <li><a href="#tricks">讓訓練穩定的五個設計</a></li>
+  <li><a href="#walk">程式導讀（逐段）</a></li>
+  <li><a href="#result">結果與影片</a></li>
+  <li><a href="#human">換成人手示範時怎麼用</a></li>
+  <li><a href="#lab">自己動手的練習</a></li>
+  <li><a href="#refs">參考資料與閱讀順序</a></li>
+</ol></nav>
+
+<!-- 1 -->
+<h2 id="code"><span class="n">1</span>程式在哪、怎麼跑</h2>
+<p>全部程式約 1,000 行，在 <code>agents/openarm-agentbot/openarm_agent/rl_grasp/</code>。訓練框架是 <a href="https://github.com/leggedrobotics/rsl_rl">rsl_rl</a> 3.1.2 的 PPO，模擬是 Isaac Lab 的倒水場景（只用杯、杯墊、瓶子）。</p>
+<div class="tw"><table>
+<thead><tr><th>檔案</th><th>行數</th><th>負責什麼</th><th>先看這裡</th></tr></thead>
+<tbody>
+<tr><td><code>residual.py</code></td><td class="num">65</td><td>把 8 維輸出變成修正量，和基礎動作合成</td><td><code>apply_residual()</code> :39</td></tr>
+<tr><td><code>base_plan.py</code></td><td class="num">123</td><td>基礎動作：直接呼叫既有技能 <code>left_mug_pick</code> 產生路徑，再接 6 軸搖晃測試</td><td><code>build_pick()</code> :64、<code>build_perturbation()</code> :83</td></tr>
+<tr><td><code>grasp_env.py</code></td><td class="num">372</td><td>RL 環境：重置與隨機化、觀測、每步模擬、在固定時間點取樣判定</td><td><code>reset()</code> :178、<code>get_observations()</code> :250、<code>step()</code> :270、<code>_sim_step()</code> :287</td></tr>
+<tr><td><code>rewards.py</code></td><td class="num">111</td><td>成功判定與各項獎勵（純 numpy，不載入 Isaac，可單獨測試）</td><td><code>evaluate()</code> :65</td></tr>
+<tr><td><code>ppo.py</code></td><td class="num">25</td><td>rsl_rl 設定：網路大小、PPO 超參數；最後一層歸零</td><td><code>runner_cfg()</code> :4</td></tr>
+<tr><td><code>train.py</code></td><td class="num">114</td><td>啟動訓練；每個 iteration 記錄成功率、更新 α 與搖晃幅度</td><td><code>GraspRunner.log()</code> :83</td></tr>
+<tr><td><code>bench_residual.py</code></td><td class="num">105</td><td>固定 seed 7000–7029 × 誤差 0／3／10 mm 的評測</td><td><code>main()</code> :21</td></tr>
+<tr><td><code>deploy.py</code></td><td class="num">116</td><td>部署：載入權重，在 RoboAPI 裡替換一般的抓取技能</td><td><code>ResidualGrasp.run()</code> :62</td></tr>
+<tr><td><code>../tests/test_rl_grasp_*.py</code></td><td class="num">5 檔</td><td>CPU 單元測試（45 個），不用開模擬</td><td>—</td></tr>
+</tbody></table></div>
+
+<h3>指令（新位置）</h3>
+<p>單元測試在任何目錄都能跑（2026-11-27 在新位置實跑：45 passed，5.4 秒）：</p>
+<pre><code>cd ~/Gits/IsaacLab-GR00T/agents/openarm-agentbot
+PYTHONDONTWRITEBYTECODE=1 ~/miniforge3/envs/env_isaaclab/bin/python -m pytest -p no:cacheprovider openarm_agent/tests -q -k rl_grasp</code></pre>
+<p>訓練和評測要開 Isaac Sim（GUI），工作目錄必須是 IsaacLab（環境設定用相對路徑載入機器人模型）。下面是 R2 的實際參數（<code>var/runs/rrl/r2_perceived/config.json</code>）；搬遷後這兩支還沒在新位置重跑過，環境變數照部署腳本 <code>tools/chain_local.sh</code> 設定。</p>
+<pre><code>A=~/Gits/IsaacLab-GR00T/agents/openarm-agentbot
+cd ~/Gits/IsaacLab-GR00T/engines/sim/IsaacLab
+export OPENARM_GR00T_SCRIPT_ROOT=$HOME/Gits/openarm_agent_snapshot/gr00t_script_a9d39203 DISPLAY=:0
+PY=~/miniforge3/envs/env_isaaclab/bin/python
+
+<span class="c"># 訓練 R2：144 個平行環境 × 100 iteration，約 7.6 小時（單張 4090）</span>
+PYTHONPATH=$A $PY -m openarm_agent train-rrl --num_envs 144 --max_iterations 100 \
+  --obs_mode perceived --physics_dr --yaw_err_deg 5 --tilt_weight 1 --curriculum \
+  --decision_every 8 --record_every 10 --run_dir $A/var/runs/rrl/r2_new
+
+<span class="c"># 評測：30 個 seed × 3 種誤差，約 3.5 小時；不給 --checkpoint 就是 R0（只跑基礎動作）</span>
+PYTHONPATH=$A $PY -m openarm_agent bench-rrl --run_dir $A/var/runs/rrl/r2_new_bench \
+  --seeds 7000-7029 --errors_mm 0,3,10 --checkpoint $A/var/runs/rrl/r2_new/model_99.pt</code></pre>
+
+<!-- 2 -->
+<h2 id="idea"><span class="n">2</span>一句話原理與控制迴路</h2>
+<div class="box ans"><h4>一句話</h4>
+既有的抓杯技能照舊規劃整條路徑；另外訓練一個小網路，每 8 個模擬步看一次「手現在的狀態＋估計的杯位」，輸出一個<b>有上限的小修正</b>疊加上去。網路只需要學「在哪裡偏一點」，不需要從零學會抓杯。</div>
+<div class="eq">\[ a_t \;=\; a^{\text{base}}_t \;\oplus\; \Delta_k,\qquad \Delta_k = \alpha\, B \odot \operatorname{clip}\!\big(\pi_\theta(o_{8k}),\,-1,\,1\big),\qquad k = \lfloor t/8 \rfloor \]</div>
+<p>\(a^{\text{base}}_t\)：技能腳本第 \(t\) 步的動作（雙手末端位姿＋12 個手指關節）。\(\pi_\theta\)：策略網路，輸出 8 維 \(u\in[-1,1]^8\)。\(B\)：每一維的上限。\(\alpha\in[0,1]\)：訓練初期從 0 慢慢升到 1 的放大倍數。\(\oplus\)：位置相加、轉動左乘（見第 4 節）。</p>
+
+<div class="fig">
+<svg viewBox="0 0 760 330" role="img" aria-label="殘差 RL 控制迴路">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+    <marker id="ahv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--vla)"/></marker>
+    <marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--crit)"/></marker>
+  </defs>
+  <!-- boxes -->
+  <rect x="16" y="28" width="168" height="66" rx="10" fill="var(--base-t)" stroke="var(--base)"/>
+  <text x="100" y="55" text-anchor="middle" class="svgt">感知杯位 p̂</text>
+  <text x="100" y="76" text-anchor="middle" class="svgs">SAM3＋深度，誤差 0–10 mm</text>
+  <rect x="236" y="28" width="190" height="66" rx="10" fill="var(--skill-t)" stroke="var(--skill)"/>
+  <text x="331" y="55" text-anchor="middle" class="svgt">技能腳本 left_mug_pick</text>
+  <text x="331" y="76" text-anchor="middle" class="svgs">路徑點 → 每步 a_base(t)</text>
+  <circle cx="478" cy="61" r="17" fill="var(--panel)" stroke="var(--fg)" stroke-width="1.5"/>
+  <text x="478" y="67" text-anchor="middle" class="svgt" style="font-size:18px">⊕</text>
+  <rect x="534" y="28" width="206" height="66" rx="10" fill="var(--gate-t)" stroke="var(--gate)"/>
+  <text x="637" y="55" text-anchor="middle" class="svgt">Pink IK → 模擬一步</text>
+  <text x="637" y="76" text-anchor="middle" class="svgs">60 Hz，每集 1200 步</text>
+  <rect x="534" y="176" width="206" height="66" rx="10" fill="var(--base-t)" stroke="var(--base)"/>
+  <text x="637" y="203" text-anchor="middle" class="svgt">機器人狀態</text>
+  <text x="637" y="224" text-anchor="middle" class="svgs">左末端位姿、左手 6 關節</text>
+  <rect x="236" y="176" width="190" height="66" rx="10" fill="var(--vla-t)" stroke="var(--vla)"/>
+  <text x="331" y="203" text-anchor="middle" class="svgt">策略 π_θ（行動者）</text>
+  <text x="331" y="224" text-anchor="middle" class="svgs">MLP 256-128-64，每 8 步一次</text>
+  <rect x="236" y="268" width="190" height="52" rx="10" fill="var(--crit-t)" stroke="var(--crit)" stroke-dasharray="5 4"/>
+  <text x="331" y="290" text-anchor="middle" class="svgt">評論者 V_φ（只在訓練）</text>
+  <text x="331" y="309" text-anchor="middle" class="svgs">多看真實杯位、速度、注入誤差</text>
+  <!-- edges -->
+  <path d="M184,61 H230" stroke="var(--muted)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+  <path d="M426,61 H455" stroke="var(--skill)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+  <path d="M495,61 H528" stroke="var(--muted)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+  <path d="M637,94 V170" stroke="var(--muted)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+  <path d="M534,209 H432" stroke="var(--muted)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+  <text x="483" y="201" text-anchor="middle" class="svgs">o：29 維</text>
+  <path d="M100,94 V209 H230" stroke="var(--muted)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+  <text x="108" y="150" class="svgs">杯相對手（估計）</text>
+  <path d="M380,176 V128 H478 V84" stroke="var(--vla)" stroke-width="2" fill="none" marker-end="url(#ahv)"/>
+  <text x="430" y="121" text-anchor="middle" class="svgs" style="fill:var(--vla)">Δ = α·B⊙clip(u)</text>
+  <path d="M300,268 V248" stroke="var(--crit)" stroke-width="1.6" fill="none" stroke-dasharray="4 3" marker-end="url(#ahc)"/>
+  <text x="250" y="262" class="svgs" style="fill:var(--crit)">優勢 Â</text>
+</svg>
+<div class="cap">綠：既有技能（不學）。藍：要學的部分（只有 8 個輸出）。紫虛線：只在訓練時存在、部署時丟掉的評論者。</div>
+</div>
+
+<!-- 3 -->
+<h2 id="il"><span class="n">3</span>跟模仿學習的關係</h2>
+<div class="box ans"><h4>簡答：很接近，但「學習訊號」不同</h4>
+兩者都從一個「已經會大致做對」的動作出發。模仿學習（行為複製，BC）的訊號是<b>「像不像示範」</b>；殘差 RL 的訊號是<b>「這一集有沒有成功」</b>。所以殘差 RL 不需要每一步的正確答案，只需要一個成功與否的判定器，能學到示範裡沒有的修正（例如估計誤差 10 mm 時手要往哪裡偏）。代價是要在模擬裡試很多次（R2：14,400 集）。</div>
+<div class="eq">\[ \text{BC:}\quad \min_\theta\; \mathbb{E}_{(o,a^{*})\sim\mathcal{D}_{\text{demo}}}\;\big\|\pi_\theta(o)-a^{*}\big\|^{2} \]</div>
+<div class="eq">\[ \text{Residual RL:}\quad \max_\theta\; \mathbb{E}_{\pi_\theta}\Big[\sum_{k}\gamma^{k} r_k\Big],\qquad a_t = a^{\text{base}}_t \oplus \Delta_\theta(o_t) \]</div>
+<div class="tw"><table>
+<thead><tr><th>做法</th><th>學什麼</th><th>需要</th><th>主要限制</th><th>代表</th></tr></thead>
+<tbody>
+<tr><td>行為複製（BC）</td><td>整個策略，模仿示範動作</td><td>大量示範</td><td>最多到示範的水準；偏離示範的狀態沒教過（複合誤差）</td><td>GR00T、FluxVLA 微調</td></tr>
+<tr><td>DAgger</td><td>同上，但讓專家標註策略自己走到的狀態</td><td>示範＋可隨時詢問的專家</td><td>要有專家能即時標註</td><td>Ross 2011</td></tr>
+<tr><td>從零 RL</td><td>整個策略</td><td>獎勵＋大量模擬</td><td>高維手部探索很難，常學出怪動作</td><td>—</td></tr>
+<tr class="hi"><td><b>殘差 RL（本案 R2）</b></td><td>基礎動作上的小修正</td><td>基礎動作＋獎勵＋模擬</td><td>修正有上限；基礎動作方向錯就救不回</td><td>Silver 2018、Johannink 2019、ResiP</td></tr>
+<tr><td>示範＋RL（DAPG 類）</td><td>整個策略，先 BC 再用 RL 微調，損失裡保留 BC 項</td><td>示範＋獎勵</td><td>RL 階段可能把示範的好處洗掉</td><td>Rajeswaran 2018</td></tr>
+<tr><td>BC 策略＋殘差</td><td>基礎動作來自 BC 策略（不是腳本）</td><td>示範＋獎勵</td><td>與本案相同，只是 base 換成學來的</td><td>ResiP 2024、ResFiT 2025</td></tr>
+</tbody></table></div>
+<p>本案 R2 的基礎動作是<b>人工寫的技能腳本</b>，沒有用到人手示範；但架構和「BC 策略＋殘差」完全相同。第 10 節說明換成人手示範時要改哪裡。</p>
+
+<!-- 4 -->
+<h2 id="mdp"><span class="n">4</span>把抓杯寫成 RL 問題</h2>
+<p>RL 要先定義五件事：觀測、動作、獎勵、一集多長、折扣。下表是 R2 的設定。</p>
+<div class="tw"><table>
+<thead><tr><th>項目</th><th>R2 的定義</th><th>程式</th></tr></thead>
+<tbody>
+<tr><td>一個決策步</td><td>8 個模擬步（同一個修正持續 8 步，獎勵加總）</td><td><code>grasp_env.py:270</code></td></tr>
+<tr><td>一集長度</td><td>1200 模擬步 = 150 個決策；所有平行環境同步</td><td><code>base_plan.py:14</code></td></tr>
+<tr><td>行動者觀測 \(o\)（29 維）</td><td>左末端位置 3＋四元數 4、左手 6 關節、估計杯位相對末端（位置 3＋四元數 4）、上一次修正 8、進度 \(t/T\) 1</td><td><code>actor_obs()</code> :83</td></tr>
+<tr><td>評論者觀測 \(s\)（52 維）</td><td>上面 29 維＋真實杯位姿 7、杯速度 6、真實杯相對末端 7、注入的誤差（x、y、握把角）3</td><td><code>get_observations()</code> :250</td></tr>
+<tr><td>動作 \(u\)（8 維）</td><td>末端平移 3、末端轉動 3（旋轉向量）、四指 MCP 一起 1、拇指 CMC pitch 1</td><td><code>apply_residual()</code> :39</td></tr>
+<tr><td>上限 \(B\)</td><td>平移 ±2 cm、轉動每軸 ±10°、手指 ±0.2 rad</td><td><code>RESIDUAL_BOUNDS</code> :14</td></tr>
+<tr><td>折扣 \(\gamma\)、GAE \(\lambda\)</td><td>0.999、0.99（以決策步計；150 步後 \(0.999^{150}\approx0.86\)，結尾的成功獎勵幾乎不打折）</td><td><code>ppo.py</code></td></tr>
+</tbody></table></div>
+
+<h3>修正怎麼加上去</h3>
+<div class="eq">\[ p_t = p^{\text{base}}_t + \Delta_{1:3},\qquad R_t = \operatorname{Exp}(\Delta_{4:6})\,R^{\text{base}}_t \]</div>
+<div class="eq">\[ q^{\text{MCP}\times4}_t = q^{\text{base}}_t + \Delta_7,\qquad q^{\text{thumb}}_t = q^{\text{base}}_t + \Delta_8 \]</div>
+<ul>
+  <li><b>轉動左乘</b>：\(\operatorname{Exp}(\Delta_{4:6})\) 乘在左邊，轉軸是世界座標；「繞 z 轉 5°」不會因為手的姿態不同而變成別的方向，網路比較好學。</li>
+  <li><b>只動左手</b>：右手、右手指、左拇指橫擺維持腳本值，減少要探索的維度。</li>
+  <li><b>為什麼要估計誤差</b>：訓練時故意在杯位加 0–10 mm（方向隨機）與握把角 ±5° 的誤差，基礎動作就瞄準這個錯的位置；策略必須從手指碰到杯時的關節變化與末端位姿推斷要往哪裡偏。</li>
+</ul>
+
+<h3>一集裡發生什麼</h3>
+<div class="fig">
+<svg viewBox="0 0 760 206" role="img" aria-label="一集的時間軸">
+  <rect x="20" y="58" width="70" height="34" fill="var(--base-t)" stroke="var(--base)"/>
+  <text x="55" y="80" text-anchor="middle" class="svgs">重置</text>
+  <rect x="90" y="58" width="150" height="34" fill="var(--skill-t)" stroke="var(--skill)"/>
+  <text x="165" y="80" text-anchor="middle" class="svgs">接近杯（腳本＋修正）</text>
+  <rect x="240" y="58" width="70" height="34" fill="var(--vla-t)" stroke="var(--vla)"/>
+  <text x="275" y="80" text-anchor="middle" class="svgs">閉手</text>
+  <rect x="310" y="58" width="70" height="34" fill="var(--vla-t)" stroke="var(--vla)"/>
+  <text x="345" y="80" text-anchor="middle" class="svgs">提起</text>
+  <rect x="380" y="58" width="60" height="34" fill="var(--gate-t)" stroke="var(--gate)"/>
+  <text x="410" y="80" text-anchor="middle" class="svgs">抬 +</text>
+  <rect x="440" y="58" width="230" height="34" fill="var(--gate-t)" stroke="var(--gate)"/>
+  <text x="555" y="80" text-anchor="middle" class="svgs">搖晃 y → x → roll → pitch → yaw</text>
+  <rect x="670" y="58" width="70" height="34" fill="var(--base-t)" stroke="var(--base)" stroke-dasharray="4 3"/>
+  <text x="705" y="80" text-anchor="middle" class="svgs">補到 1200</text>
+  <g stroke="var(--crit)" stroke-width="2">
+    <line x1="240" y1="50" x2="240" y2="100"/><line x1="310" y1="50" x2="310" y2="100"/><line x1="380" y1="50" x2="380" y2="100"/>
+    <line x1="440" y1="50" x2="440" y2="100"/><line x1="486" y1="96" x2="486" y2="104"/><line x1="532" y1="96" x2="532" y2="104"/>
+    <line x1="578" y1="96" x2="578" y2="104"/><line x1="624" y1="96" x2="624" y2="104"/><line x1="670" y1="50" x2="670" y2="100"/>
+  </g>
+  <text x="240" y="40" text-anchor="middle" class="svgs" style="fill:var(--crit)">close_start</text>
+  <text x="310" y="40" text-anchor="middle" class="svgs" style="fill:var(--crit)">close_end</text>
+  <text x="380" y="28" text-anchor="middle" class="svgs" style="fill:var(--crit)">pick_end</text>
+  <text x="440" y="40" text-anchor="middle" class="svgs" style="fill:var(--crit)">lift_end</text>
+  <text x="670" y="40" text-anchor="middle" class="svgs" style="fill:var(--crit)">yaw 結束</text>
+  <text x="165" y="124" text-anchor="middle" class="svgs">記錄杯被推多遠（push）</text>
+  <text x="310" y="124" text-anchor="middle" class="svgs">杯在手中？</text>
+  <text x="380" y="142" text-anchor="middle" class="svgs">升高、傾斜、手中相對姿態</text>
+  <text x="555" y="124" text-anchor="middle" class="svgs">每軸結束：杯相對手漂移、是否還在手中</text>
+  <text x="705" y="124" text-anchor="middle" class="svgs">結算總獎勵</text>
+  <text x="20" y="174" class="svgs">示意，非等比例。重置：依 seed 抽待機雜訊、抓取偏移、杯摩擦 0.5–1.2、質量 ×0.7–1.3，再走 30 步待機。</text>
+  <text x="20" y="194" class="svgs">搖晃段在 pick_end 依實際量到的末端位姿建立；紫線是取樣判定的時間點。</text>
+</svg>
+</div>
+
+<!-- 5 -->
+<h2 id="reward"><span class="n">5</span>獎勵怎麼設計</h2>
+<p>主訊號只有一個：<b>成功 +10</b>。成功 = 抓進手（升高 ≥ 3 mm、傾斜 ≤ 30°）＋提起 ≥ 3 cm＋5 軸搖晃後每軸漂移 ≤ 12 mm／10°且仍在手中。其餘都是小幅輔助，讓訓練初期也有梯度。</p>
+<div class="eq">\[ r_{\text{end}} = 10\,\mathbf{1}_{\text{succ}} + 0.5\cdot\tfrac{\mathbf{1}_{\text{close}}+\mathbf{1}_{\text{hand}}}{2} + 0.1\,\hat h - w_{\text{tilt}}\,\hat\theta_{\text{tilt}} - 0.1\,\hat d_{\text{push}} - 0.02\,\hat d_{\text{shake}} \]</div>
+<div class="eq">\[ r_{\text{step}} = -\frac{0.001}{1200}\,\overline{\Delta^{2}} \;-\; \frac{0.05}{n_{\text{lift}}}\,\big(\hat d_{\text{lift}} + \hat\phi_{\text{lift}}\big) \]</div>
+<p>第二式的第二項只在閉手完成到 pick_end 之間計算，\(n_{\text{lift}}\) 是這段的步數。</p>
+<p>帽號表示正規化後的量，並截在 2 以內：\(\hat h = \min(\text{升高}/3\,\text{cm},1)\)、\(\hat\theta_{\text{tilt}} = \min(\text{傾斜}/10°,2)\)、\(\hat d_{\text{push}} = \min(\text{推移}/1\,\text{cm},2)\)。</p>
+<div class="tw"><table>
+<thead><tr><th>項目</th><th>權重</th><th>何時算</th><th>為什麼</th></tr></thead>
+<tbody>
+<tr><td>success</td><td class="num">+10</td><td>集末</td><td>真正的目標；其他項加起來最多約 ±1，不會蓋過它</td></tr>
+<tr><td>in_hand</td><td class="num">+0.5</td><td>close_end、pick_end</td><td>還沒學會完整成功前，先獎勵「有抓進手」</td></tr>
+<tr><td>height</td><td class="num">+0.1</td><td>pick_end</td><td>升得越接近 3 cm 越好</td></tr>
+<tr><td>tilt</td><td class="num">−1.0（R2 才有）</td><td>pick_end，只在抓進手時</td><td>R1 抓得很歪（傾斜中位數 3.6° → 10.7°），會影響後面倒水</td></tr>
+<tr><td>push</td><td class="num">−0.1</td><td>閉手前</td><td>不要先把杯推走</td></tr>
+<tr><td>stability</td><td class="num">−0.02</td><td>集末（5 軸平均漂移）</td><td>握得穩</td></tr>
+<tr><td>lift_stability</td><td class="num">−0.05</td><td>提起過程每步</td><td>提起時杯不要在手中滑動</td></tr>
+<tr><td>residual L2</td><td class="num">−0.001／1200</td><td>每步</td><td>沒必要就不要修正；除以長度，避免壓過成功獎勵</td></tr>
+<tr><td>in_hand_pose</td><td class="num">R2b −1、R2c −5</td><td>pick_end</td><td>杯在手中的姿態接近原技能，放杯才放得準（R3 發現）</td></tr>
+</tbody></table></div>
+<div class="box warn"><h4>沒有接觸懲罰</h4>場景裡沒有指尖或杯的接觸感測器，所以沒用「接觸力」當獎勵。用距離代替接觸會誤導策略，程式裡明確不做（<code>rewards.py</code> 開頭註解）。</div>
+
+<!-- 6 -->
+<h2 id="ppo"><span class="n">6</span>PPO 怎麼更新權重</h2>
+<p>每個 iteration：144 個環境各跑一整集（150 個決策），共 21,600 筆 \((o, s, u, r)\)；然後用這批資料更新 5 輪 × 4 個小批次 = 20 次梯度。100 個 iteration = 14,400 集。</p>
+<div class="fig">
+<svg viewBox="0 0 760 140" role="img" aria-label="PPO iteration">
+  <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <rect x="16" y="30" width="160" height="70" rx="10" fill="var(--skill-t)" stroke="var(--skill)"/>
+  <text x="96" y="58" text-anchor="middle" class="svgt">1. 收集</text><text x="96" y="80" text-anchor="middle" class="svgs">144 env × 150 決策</text>
+  <rect x="206" y="30" width="160" height="70" rx="10" fill="var(--crit-t)" stroke="var(--crit)"/>
+  <text x="286" y="58" text-anchor="middle" class="svgt">2. 估優勢</text><text x="286" y="80" text-anchor="middle" class="svgs">V_φ(s) → GAE Â</text>
+  <rect x="396" y="30" width="160" height="70" rx="10" fill="var(--vla-t)" stroke="var(--vla)"/>
+  <text x="476" y="58" text-anchor="middle" class="svgt">3. 更新</text><text x="476" y="80" text-anchor="middle" class="svgs">5 輪 × 4 批，剪裁目標</text>
+  <rect x="586" y="30" width="160" height="70" rx="10" fill="var(--gate-t)" stroke="var(--gate)"/>
+  <text x="666" y="58" text-anchor="middle" class="svgt">4. 課程</text><text x="666" y="80" text-anchor="middle" class="svgs">α↑、搖晃幅度升級</text>
+  <path d="M176,65 H200" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ah2)"/>
+  <path d="M366,65 H390" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ah2)"/>
+  <path d="M556,65 H580" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ah2)"/>
+  <path d="M666,100 V124 H96 V106" stroke="var(--muted)" stroke-width="1.6" fill="none" marker-end="url(#ah2)"/>
+  <text x="380" y="120" text-anchor="middle" class="svgs">下一個 iteration（約 4.5 分鐘）</text>
+</svg>
+</div>
+
+<h3>(1) 優勢：這個動作比平均好多少</h3>
+<div class="eq">\[ \delta_k = r_k + \gamma\,V_\phi(s_{k+1}) - V_\phi(s_k),\qquad \hat A_k = \sum_{l\ge 0} (\gamma\lambda)^{l}\,\delta_{k+l} \]</div>
+<p>GAE（Schulman 2016）在「只看一步」（\(\lambda=0\)，變異小但有偏差）和「看到集末」（\(\lambda=1\)，無偏但變異大）之間取折衷。本案 \(\lambda=0.99\)，因為主要獎勵在集末，要讓它幾乎完整地傳回前面的決策。</p>
+
+<h3>(2) 策略更新：剪裁的目標函數</h3>
+<div class="eq">\[ L^{\text{clip}}(\theta)=\mathbb{E}_k\Big[\min\big(\rho_k\hat A_k,\ \operatorname{clip}(\rho_k,1-\epsilon,1+\epsilon)\,\hat A_k\big)\Big],\qquad \rho_k=\frac{\pi_\theta(u_k\mid o_k)}{\pi_{\theta_{\text{old}}}(u_k\mid o_k)},\ \ \epsilon=0.2 \]</div>
+<p>\(\rho_k\) 是新舊策略選這個動作的機率比。好動作（\(\hat A>0\)）的機率最多只能提高 20%，壞動作最多只能降低 20%；同一批資料可以重複用 5 輪而不會一次走太遠。策略是高斯分布：\(u\sim\mathcal N(\mu_\theta(o),\sigma^2)\)，\(\sigma\) 是可學的參數，初值 0.15。</p>
+
+<h3>(3) 總損失</h3>
+<div class="eq">\[ \mathcal L = -L^{\text{clip}}(\theta) + c_v\,\max\!\big((V_\phi-\hat R)^2,\ (V^{\text{clip}}_\phi-\hat R)^2\big) - c_e\,\mathcal H[\pi_\theta],\qquad c_v=1.0,\ c_e=0.001 \]</div>
+<p>第二項讓評論者預測回報 \(\hat R=\hat A+V_{\text{old}}\)（也做剪裁）；第三項是熵，鼓勵保留一點探索。梯度範數截在 1.0。</p>
+
+<h3>(4) 學習率自動調整</h3>
+<p><code>schedule: adaptive</code>：每次更新後量新舊策略的 KL 散度，目標 0.01。KL 超過目標兩倍就把學習率除以 1.5，不到一半就乘 1.5（rsl_rl 的做法，上下限 1e-5～1e-2）。初值 3e-4。</p>
+
+<div class="tw"><table>
+<thead><tr><th>超參數</th><th>值</th><th>超參數</th><th>值</th></tr></thead>
+<tbody>
+<tr><td>行動者／評論者網路</td><td>MLP 256-128-64，ELU</td><td>每批決策數</td><td>150／環境</td></tr>
+<tr><td>觀測正規化</td><td>兩者都開（移動平均）</td><td>更新輪數 × 小批次</td><td>5 × 4</td></tr>
+<tr><td>初始探索 \(\sigma\)</td><td>0.15（log 參數化）</td><td>學習率</td><td>3e-4，adaptive，目標 KL 0.01</td></tr>
+<tr><td>\(\gamma\)／\(\lambda\)</td><td>0.999／0.99</td><td>剪裁 \(\epsilon\)</td><td>0.2（值函數也剪裁）</td></tr>
+</tbody></table></div>
+
+<!-- 7 -->
+<h2 id="tricks"><span class="n">7</span>讓訓練穩定的五個設計</h2>
+<div class="grid2">
+<div class="box"><h4>① 最後一層歸零＋α 從 0 升到 1</h4>
+<p>網路輸出的平均值一開始是 0（<code>zero_actor_output</code>），而且前 10 個 iteration 的 \(\alpha = \text{it}/10\)。第 0 個 iteration 執行的就是原技能（當時的訓練成功率 78%），之後才逐步把修正放大。避免一開始的亂數修正把會成功的抓取弄壞。</p></div>
+<div class="box"><h4>② 每 8 步才決策一次</h4>
+<p>R1 冒煙測試時每步都決策，\(\alpha=1\) 下 0／8 成功：每步獨立的探索雜訊讓手抖動，杯被推倒。持續 8 步的修正像是一段平滑的偏移；決策數也從 1200 降到 150，成功獎勵比較容易歸因到正確的決策。</p></div>
+<div class="box crit"><h4>③ 非對稱 actor-critic</h4>
+<p>評論者多看 23 維真值（真實杯位、杯速度、注入的誤差），所以能準確估每個狀態的好壞，優勢 \(\hat A\) 的雜訊小；行動者只用部署時拿得到的資訊，訓好就能直接上線。部署只載入行動者（Pinto 2018）。</p></div>
+<div class="box"><h4>④ 搖晃幅度課程</h4>
+<p>先用 ±1 cm／±3° 的小搖晃；最近 10 個 iteration 平均成功率 &gt; 80% 時升到 ±3 cm／±10°。R2 沒達到 80%，在第 50 個 iteration 依上限強制升級（<code>promote_perturbation</code>）。</p></div>
+<div class="box"><h4>⑤ 隨機化（DR）</h4>
+<p>每次重置重抽：杯位估計誤差 0–10 mm（方向隨機）、握把角 ±5°、杯摩擦 0.5–1.2、質量 ×0.7–1.3、待機姿態雜訊與抓取偏移。評測時則固定物理參數、不加握把角誤差，才能和 R0／R1 直接比較。</p></div>
+<div class="box"><h4>附：記憶體</h4>
+<p>Isaac Lab 的 Pink IK 每個環境會建一份完整的機器人模型（1.9 GB／env）；改成只建運動學模型（<code>KinematicsOnlyRobotWrapper</code>）後接近 0，144 個環境才放得進一張 4090。</p></div>
+</div>
+
+<!-- 8 -->
+<h2 id="walk"><span class="n">8</span>程式導讀（逐段）</h2>
+<p>建議閱讀順序：<code>residual.py</code> → <code>rewards.py</code> → <code>grasp_env.py</code> 的 <code>reset / step / _sim_step</code> → <code>train.py</code> → <code>deploy.py</code>。以下節錄關鍵段落（省略處以 … 表示）。</p>
+
+<h3>8.1 合成修正：<code>residual.py</code></h3>
+<div class="src">openarm_agent/rl_grasp/residual.py:14, 39–65</div>
+<pre><code>RESIDUAL_BOUNDS = np.array([0.02] * 3 + [np.deg2rad(10.0)] * 3 + [0.2, 0.2])   <span class="c"># B</span>
+
+<span class="k">def</span> apply_residual(base_unadjusted, residual, alpha, hand_joint_names=...):
+    ...
+    indices = [14 + list(hand_joint_names).index(name) for name in LEFT_CLOSURE_JOINTS + (LEFT_THUMB_JOINT,)]
+<span class="h">    delta = alpha * RESIDUAL_BOUNDS * np.clip(residual, -1, 1)          <span class="c"># Δ = α·B⊙clip(u)</span></span>
+    out = base.copy()
+    out[:, :3] += delta[:, :3]                                           <span class="c"># 位置相加</span>
+    active = np.any(delta[:, 3:6] != 0, axis=1)
+    if active.any():
+<span class="h">        rot = Rotation.from_rotvec(delta[active, 3:6]) * Rotation.from_quat(base[active, 3:7][:, [1, 2, 3, 0]])</span>
+        out[active, 3:7] = rot.as_quat()[:, [3, 0, 1, 2]]                <span class="c"># 左乘：世界座標的轉軸</span>
+    out[:, indices[:4]] += delta[:, 6:7]                                 <span class="c"># 四指 MCP 共用一個值</span>
+    out[:, indices[4]] += delta[:, 7]                                    <span class="c"># 拇指 CMC pitch</span>
+    return out</code></pre>
+<p>注意 <code>active</code>：修正為 0 時完全不碰四元數，確保 R0（\(\alpha=0\)）和原技能逐位元相同，這是 R0 能和舊評測對上的前提。</p>
+
+<h3>8.2 一個決策＝8 個模擬步：<code>grasp_env.step()</code></h3>
+<div class="src">openarm_agent/rl_grasp/grasp_env.py:270–285</div>
+<pre><code><span class="k">def</span> step(self, actions):
+    residual = actions.detach().cpu().numpy().clip(-1, 1)
+    total = np.zeros(self.num_envs)
+<span class="h">    for _ in range(self.decision_every):                 <span class="c"># 8 步沿用同一個修正</span></span>
+        reward, done, extras = self._sim_step(residual.copy())
+        total += reward                                    <span class="c"># 獎勵加總成一個決策的獎勵</span>
+        if done:
+            break
+    ...
+    return obs, torch.as_tensor(total, ...), torch.full((self.num_envs,), done, ...), extras</code></pre>
+
+<h3>8.3 每個模擬步：<code>_sim_step()</code></h3>
+<div class="src">openarm_agent/rl_grasp/grasp_env.py:287–330（節錄）</div>
+<pre><code>base = np.asarray([plan.actions[min(self.t, len(plan.actions) - 1)] for plan in self.plans])
+for i, record in enumerate(self.records):
+    if not record["active"]:                <span class="c"># 已經掉杯：停止修正、保持最後指令</span>
+        base[i] = record["hold"]; residual[i] = 0
+<span class="h">applied = apply_residual(base, residual, self.residual_scale, self.hand_names)</span>
+self._step_base(applied)                    <span class="c"># Pink IK → 模擬一步</span>
+self.t += 1
+self.last_residual = residual * self.residual_scale
+reward = R.residual_penalty(self.last_residual, self.horizon)
+for i, record in enumerate(self.records):
+    ...
+    if self.t == plan.close_end:            <span class="c"># 時間點 1：閉手完成，杯在手中嗎？</span>
+        record["close_in_hand"] = rise >= R.IN_HAND_M and tilt <= R.UPRIGHT_MAX_TILT_DEG
+    if self.t == plan.pick_end:             <span class="c"># 時間點 2：抓取結束</span>
+        record.update(pick_rise=rise, pick_tilt=tilt, reference=self._rel(data))
+        if <span class="k">抓進手</span>:                           <span class="c"># 依「實際量到的」末端位姿接上搖晃測試</span>
+            plan = build_perturbation(plan, self.players[i], data["left_eef_pos"], data["left_eef_quat"], ...)
+...
+if done:                                    <span class="c"># 集末：一次算完成功與各項獎勵</span>
+    ok, row, terms = R.evaluate(record["pick_rise"], record["pick_tilt"], record["lift"], record["axes"], ...)
+    reward[i] += sum(terms.values())</code></pre>
+
+<h3>8.4 兩種觀測：<code>get_observations()</code></h3>
+<div class="src">openarm_agent/rl_grasp/grasp_env.py:250–268</div>
+<pre><code>if self.obs_mode == "perceived":            <span class="c"># R2：行動者只看到有誤差的杯位</span>
+    perceived = data["mug_pos"] + self.error_vectors[i]
+    perceived_quat = self._perceived_quat(i, data["mug_quat"])
+<span class="h">a = actor_obs(data, joints[i], perceived, perceived_quat, self.last_residual[i], self.t, self.horizon)   <span class="c"># 29</span></span>
+gt_pos, gt_quat = self._rel(data)
+<span class="h">critic.append(np.concatenate([a, data["mug_pos"], data["mug_quat"], mug_vel[i],
+                              gt_pos, gt_quat, [*self.error_vectors[i][:2], self.yaw_errors[i]]]))   <span class="c"># 52</span></span>
+return TensorDict({"actor": ..., "critic": ...})</code></pre>
+<p><code>ppo.py</code> 的 <code>obs_groups: {"policy": ["actor"], "critic": ["critic"]}</code> 告訴 rsl_rl 哪一組給誰，非對稱就是這一行設定出來的。</p>
+
+<h3>8.5 獎勵：<code>rewards.evaluate()</code></h3>
+<div class="src">openarm_agent/rl_grasp/rewards.py:65–99（節錄）</div>
+<pre><code>in_hand = bool(pick_rise >= IN_HAND_M and pick_tilt <= UPRIGHT_MAX_TILT_DEG)      <span class="c"># 3 mm、30°</span>
+failed = next((axis for axis in AXES if ... drift_m > 0.012 or drift_deg > 10 or rise_m < 0.01), None)
+passed = in_hand and len(per_axis) == len(AXES) and failed is None
+<span class="h">success = bool(passed and lifted)</span>
+terms = {"success": 10.0 * success,
+         "in_hand": 0.5 * (float(close_in_hand) + float(in_hand)) / 2,
+         "height": 0.1 * np.clip(pick_rise / LIFTED_M, 0, 1),
+         "stability": -0.02 * drift,
+         "push": -0.1 * min(pushed_m / 0.01, 2.0),
+         "tilt": -tilt_weight * min(pick_tilt / 10.0, 2.0) if in_hand else 0.0, ...}</code></pre>
+
+<h3>8.6 訓練迴圈：<code>train.py</code></h3>
+<div class="src">openarm_agent/rl_grasp/train.py:79–104</div>
+<pre><code>ramp_iters = max(1, int(args.max_iterations * 0.1))       <span class="c"># 100 → 10</span>
+
+<span class="k">class</span> GraspRunner(OnPolicyRunner):
+    <span class="k">def</span> log(self, locs, *pos, **kwargs):                 <span class="c"># rsl_rl 每個 iteration 結束時呼叫</span>
+        super().log(locs, *pos, **kwargs)
+        rate = float(locs["ep_infos"][-1]["success_rate"].float().mean())
+        ...                                                 <span class="c"># 寫 iterations.jsonl</span>
+<span class="h">        if not promoted and promote_perturbation(False, history, locs["it"] + 1, ..., args.max_iterations // 2):</span>
+            self.env.amp_m, self.env.amp_deg = full_amp     <span class="c"># 搖晃升到 ±3 cm／±10°</span>
+<span class="h">        self.env.residual_scale = alpha_schedule(locs["it"] + 1, ramp_iters)</span>
+
+runner = GraspRunner(env, cfg, log_dir=str(root), device=args.device)
+<span class="h">zero_actor_output(runner.alg.policy)                       <span class="c"># 平均修正從 0 開始</span></span>
+runner.learn(args.max_iterations, init_at_random_ep_len=False)</code></pre>
+<p>PPO 本身（收集、GAE、更新）全部在 rsl_rl 裡，本案只寫環境、獎勵和這個 hook。想看 PPO 的實作，讀 rsl_rl 的 <code>rsl_rl/algorithms/ppo.py</code>（<code>compute_returns</code>、<code>update</code>）與 <code>rsl_rl/storage/rollout_storage.py</code>。</p>
+
+<h3>8.7 部署：<code>deploy.ResidualGrasp.run()</code></h3>
+<div class="src">openarm_agent/rl_grasp/deploy.py:62–116（節錄）</div>
+<pre><code>waypoints, final = run_skill_sequence(obs, [skill], dict(api.poses), api.task, pose_offsets)
+base = [...api.player.playback_trajectory_actions]          <span class="c"># 和訓練相同的基礎動作</span>
+<span class="k">for</span> t, action <span class="k">in</span> enumerate(base):
+    if t % self.decision_every == 0:                         <span class="c"># 每 8 步問一次策略</span>
+<span class="h">        o = actor_obs(data, joints, mug_pos, mug_quat, last, min(t, self.horizon), self.horizon)</span>
+        residual = self.policy({"actor": torch.as_tensor(o[None], ...)})[0].clip(-1, 1)
+    effective = pick_monitor.gate_residual(t, residual) if pick_monitor else residual   <span class="c"># 手到杯前手指修正歸零</span>
+<span class="h">    applied = apply_residual(action[None], effective[None], self.alpha, hand_names)[0]</span>
+    api.backend.step(adjust_action_coord(applied))
+api.poses["left_eef_pos"], api.poses["left_eef_quat"] = applied[:3], applied[3:7]   <span class="c"># 下一個技能從實際位置接續</span></code></pre>
+<p>訓練與部署共用 <code>actor_obs()</code> 和 <code>apply_residual()</code>，觀測和動作的定義不會不一致。部署 v3 只在<b>復原技能</b>的抓杯用它（<code>runtime/runner.py --grasp_residual</code>），正常路徑的抓取由 VLA 負責。</p>
+
+<!-- 9 -->
+<h2 id="result"><span class="n">9</span>結果與影片</h2>
+<div class="fig">
+<svg id="curve" viewBox="0 0 760 290" role="img" aria-label="R2 訓練曲線"></svg>
+<div class="cap">R2 每個 iteration 的訓練成功率（含探索雜訊，不是評測成功率）。資料：<code>var/runs/rrl/r2_perceived/iterations.jsonl</code>。前 10 個 iteration α 由 0 升到 1，成功率先掉到約 45% 再回升；第 50 個 iteration 搖晃幅度升級；最後 10 個平均約 90%。</div>
+</div>
+
+<h3>固定評測（seed 7000–7029，每格滿分 30）</h3>
+<div class="tw"><table>
+<thead><tr><th>版本</th><th>估計誤差 0 mm</th><th>3 mm</th><th>10 mm</th><th>傾斜中位數</th><th>手中偏移</th><th>復原（倒水，/40）</th></tr></thead>
+<tbody>
+<tr><td>R0（原技能，α = 0）</td><td class="num"><span class="bar r0" style="width:50px"></span>25</td><td class="num"><span class="bar r0" style="width:40px"></span>20</td><td class="num"><span class="bar r0" style="width:32px"></span>16</td><td class="num">3.6°</td><td class="num">—</td><td class="num">32</td></tr>
+<tr><td>R1（行動者看真值，上限）</td><td class="num"><span class="bar" style="width:60px"></span>30</td><td class="num"><span class="bar" style="width:60px"></span>30</td><td class="num"><span class="bar" style="width:56px"></span>28</td><td class="num">10.7°</td><td class="num">—</td><td class="num">—</td></tr>
+<tr class="hi"><td><b>R2（感知觀測，部署中）</b></td><td class="num"><span class="bar" style="width:54px"></span>27</td><td class="num"><span class="bar" style="width:56px"></span>28</td><td class="num"><span class="bar" style="width:56px"></span>28</td><td class="num">8.4°</td><td class="num">12.4 mm</td><td class="num">29</td></tr>
+<tr><td>R2b（in_hand_pose 權重 1）</td><td class="num"><span class="bar" style="width:56px"></span>28</td><td class="num"><span class="bar" style="width:56px"></span>28</td><td class="num"><span class="bar" style="width:56px"></span>28</td><td class="num">6.8°</td><td class="num">10.4 mm</td><td class="num">30</td></tr>
+<tr><td>R2c（權重 5）</td><td class="num"><span class="bar" style="width:52px"></span>26</td><td class="num"><span class="bar" style="width:54px"></span>27</td><td class="num"><span class="bar" style="width:52px"></span>26</td><td class="num">5.9°</td><td class="num">6.7 mm</td><td class="num">30</td></tr>
+</tbody></table></div>
+<ul>
+  <li><b>誤差越大，幫助越大</b>：10 mm 時 16 → 28（+12 個 seed），0 mm 時只多 2 個。修正主要用在補估計誤差。</li>
+  <li><b>代價是杯在手中偏了</b>：R2 抓起的杯比原技能偏約 12 mm，開迴路放杯會放偏。部署時改成「先量手中杯姿再放」（<code>--place_mode measure</code>）；R2b／R2c 用獎勵把偏移壓小（12.4 → 10.4 → 6.7 mm），但抓取率持平（R2b）或下降（R2c），復原倒水也只多 1 次，所以部署仍用已准入的 R2。</li>
+  <li><b>剩下的失敗</b>：seed 7022、7028 三種誤差都失敗（手掌壓在杯上方、手指沒包住杯身），和誤差方向無關，比較可能是該 seed 的起始姿態與抓取偏移，修正上限不夠救回。</li>
+</ul>
+
+<div class="grid3">
+  <div><video src="{{VID:p4c_r0_fail_7001}}" controls muted loop playsinline preload="metadata"></video><div class="vcap">R0 原技能，seed 7001：手指漏掉握把</div></div>
+  <div><video src="{{VID:p4c_r2_pass_7001}}" controls muted loop playsinline preload="metadata"></video><div class="vcap">R2 同一個 seed：修正後包住握把，通過搖晃</div></div>
+  <div><video src="{{VID:p4c_r2_fail_7022}}" controls muted loop playsinline preload="metadata"></video><div class="vcap">R2 剩下的失敗 7022：手掌壓在杯上</div></div>
+</div>
+
+<!-- 10 -->
+<h2 id="human"><span class="n">10</span>換成人手示範時怎麼用</h2>
+<p>目標：用 ZED 2i＋Manus＋PICO 錄一次人手倒水，讓 O6 學到類似的動作，並在 DR 開啟時達到 90–95% 成功率。殘差 RL 在這個流程裡的位置：</p>
+<div class="fig">
+<svg viewBox="0 0 760 200" role="img" aria-label="人手示範加殘差 RL">
+  <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <rect x="12" y="40" width="150" height="66" rx="10" fill="var(--gate-t)" stroke="var(--gate)"/>
+  <text x="87" y="67" text-anchor="middle" class="svgt">人手示範</text><text x="87" y="88" text-anchor="middle" class="svgs">ZED 2i＋Manus＋PICO</text>
+  <rect x="196" y="40" width="150" height="66" rx="10" fill="var(--gate-t)" stroke="var(--gate)"/>
+  <text x="271" y="67" text-anchor="middle" class="svgt">重定向到 O6</text><text x="271" y="88" text-anchor="middle" class="svgs">尺寸、自由度不同</text>
+  <rect x="380" y="40" width="150" height="66" rx="10" fill="var(--skill-t)" stroke="var(--skill)"/>
+  <text x="455" y="67" text-anchor="middle" class="svgt">基礎動作 a_base</text><text x="455" y="88" text-anchor="middle" class="svgs">物件座標的路徑點</text>
+  <circle cx="574" cy="73" r="17" fill="var(--panel)" stroke="var(--fg)" stroke-width="1.5"/>
+  <text x="574" y="79" text-anchor="middle" class="svgt" style="font-size:18px">⊕</text>
+  <rect x="620" y="40" width="128" height="66" rx="10" fill="var(--base-t)" stroke="var(--base)"/>
+  <text x="684" y="67" text-anchor="middle" class="svgt">O6 執行</text><text x="684" y="88" text-anchor="middle" class="svgs">DR 開</text>
+  <rect x="490" y="140" width="168" height="50" rx="10" fill="var(--vla-t)" stroke="var(--vla)"/>
+  <text x="574" y="162" text-anchor="middle" class="svgt">殘差 RL（模擬）</text><text x="574" y="181" text-anchor="middle" class="svgs">補接觸細節與估計誤差</text>
+  <path d="M162,73 H190" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ah3)"/>
+  <path d="M346,73 H374" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ah3)"/>
+  <path d="M530,73 H551" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ah3)"/>
+  <path d="M591,73 H614" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ah3)"/>
+  <path d="M574,140 V96" stroke="var(--vla)" stroke-width="2" marker-end="url(#ah3)"/>
+  <text x="196" y="24" class="svgs">模仿學習負責：去哪裡、什麼時候、手怎麼合（大方向）</text>
+  <text x="196" y="140" class="svgs">殘差 RL 負責：示範沒教、O6 才有的部分</text>
+</svg>
+</div>
+<div class="tw"><table>
+<thead><tr><th>R2 的元件</th><th>換成人手示範時</th></tr></thead>
+<tbody>
+<tr><td><code>base_plan.build_pick()</code>（腳本產生路徑）</td><td><b>要換</b>：改成從重定向後的示範產生物件座標路徑點（或一個 BC 策略的輸出）</td></tr>
+<tr><td><code>residual.py</code>（8 維、上限、左乘）</td><td>沿用；若示範的手指動作更複雜，可增加手指維度</td></tr>
+<tr><td><code>rewards.py</code>（成功判定＋輔助項）</td><td>沿用框架；成功判定換成該任務的驗證器（倒水已有 G1–G6）</td></tr>
+<tr><td>非對稱 actor-critic、α 漸增、每 8 步決策、DR</td><td>直接沿用，和 base 從哪來無關</td></tr>
+<tr><td>部署 <code>ResidualGrasp</code></td><td>沿用；base 換成示範技能即可</td></tr>
+</tbody></table></div>
+<div class="box warn"><h4>要注意的限制</h4>
+<ul>
+  <li><b>修正有上限</b>：示範重定向後如果接近方向就錯（例如從另一側抓握把），±2 cm／±10° 救不回來；要先確定 base 在無誤差時能成功，或放大 B、讓 RL 也修改接近點。</li>
+  <li><b>評分標準不同</b>：殘差 RL 不保證「像示範」，只保證「成功」。若要保留示範的風格，可在獎勵裡加一項和示範的距離（類似本案 R2b 的 in_hand_pose），或用 DAPG 那樣在損失裡保留 BC 項。</li>
+  <li><b>模擬與實機差距</b>：接觸、摩擦、指尖幾何。實機可用 ResFiT 這類「少量實機資料微調殘差」的方法。</li>
+</ul></div>
+
+<!-- 11 -->
+<h2 id="lab"><span class="n">11</span>自己動手的練習</h2>
+<ol>
+  <li><b>讀懂合成</b>：在 Python 裡呼叫 <code>apply_residual(base, u, alpha)</code>，給 <code>u=[0,0,0, 0,0,1, 0,0]</code> 與不同的 base 四元數，確認末端都是「繞世界 z 轉 10°」。對照 <code>tests/test_rl_grasp_residual.py</code>。</li>
+  <li><b>讀懂獎勵</b>：用 <code>rewards.evaluate()</code> 算一個「抓進手但 yaw 軸漂移 15 mm」的例子，看 success、failed_axis 和各項 terms。</li>
+  <li><b>看訓練紀錄</b>：<code>jq -c '{iteration, success_rate, alpha, amp_m}' var/runs/rrl/r2_perceived/iterations.jsonl | head -15</code>，找出 α 升到 1 與搖晃升級的位置，和上面的曲線對照。</li>
+  <li><b>看 TensorBoard</b>：<code>tensorboard --logdir var/runs/rrl/r2_perceived</code>，觀察 value loss、KL、學習率怎麼隨 adaptive 規則變化，以及 <code>reward/*</code> 各項的大小。</li>
+  <li><b>小實驗（需要 GPU）</b>：把 <code>--decision_every</code> 改成 1、<code>--num_envs 8 --max_iterations 5</code> 跑一次，重現「每步決策時成功率掉光」的現象。跑之前先看 <code>nvidia-smi</code>，模擬只在 .185 上跑。</li>
+</ol>
+
+<!-- 12 -->
+<h2 id="refs"><span class="n">12</span>參考資料與閱讀順序</h2>
+<h3>建議順序</h3>
+<ol>
+  <li>OpenAI Spinning Up 的 RL 入門與 PPO 章節（概念）→ PPO 原論文 → GAE 論文（公式來源）</li>
+  <li>Residual Policy Learning、Residual RL for Robot Control（本案的直接來源）</li>
+  <li>Asymmetric Actor Critic（第 7 節 ③）</li>
+  <li>DAPG、ResiP、ResFiT（示範＋RL，M6 的方向）</li>
+  <li>rsl_rl 原始碼與 Learning to Walk in Minutes（大量平行環境的 PPO 實務）</li>
+</ol>
+<ul class="refs">
+  <li><a href="https://spinningup.openai.com/en/latest/spinningup/rl_intro.html">OpenAI Spinning Up — Introduction to RL</a><span class="why">最好的入門：MDP、策略梯度、優勢函數的直覺，PPO 章節有偽程式碼。</span></li>
+  <li>Schulman et al. 2017. <a href="https://arxiv.org/abs/1707.06347">Proximal Policy Optimization Algorithms</a><span class="why">剪裁目標函數 \(L^{\text{clip}}\) 的來源（第 6 節）。</span></li>
+  <li>Schulman et al. 2016. <a href="https://arxiv.org/abs/1506.02438">High-Dimensional Continuous Control Using Generalized Advantage Estimation</a><span class="why">GAE 與 \(\lambda\) 的偏差／變異取捨。</span></li>
+  <li>Silver, Allen, Tenenbaum, Kaelbling 2018. <a href="https://arxiv.org/abs/1812.06298">Residual Policy Learning</a><span class="why">在不完美的控制器上學殘差；本案架構的原型。</span></li>
+  <li>Johannink et al. 2019. <a href="https://arxiv.org/abs/1812.03201">Residual Reinforcement Learning for Robot Control</a><span class="why">實機接觸任務的殘差 RL；說明為什麼 base 能大幅降低探索難度。</span></li>
+  <li>Pinto et al. 2018. <a href="https://arxiv.org/abs/1710.06542">Asymmetric Actor Critic for Image Based Robot Learning</a><span class="why">評論者看真值、行動者只看部署觀測。</span></li>
+  <li>Rajeswaran et al. 2018. <a href="https://arxiv.org/abs/1709.10087">Learning Complex Dexterous Manipulation with Deep RL and Demonstrations</a>（DAPG）<span class="why">示範＋RL 的經典做法，靈巧手任務。</span></li>
+  <li>Ankile et al. 2024. <a href="https://arxiv.org/abs/2407.16677">From Imitation to Refinement — Residual RL for Precise Assembly</a>（ResiP）<span class="why">BC 策略＋殘差 RL，最接近「人手示範＋殘差」的設定。</span></li>
+  <li>Ankile et al. 2025. <a href="https://arxiv.org/abs/2509.19301">Residual Off-Policy RL for Finetuning Behavior Cloning Policies</a>（ResFiT）<span class="why">離策略、樣本效率高，可用於實機微調。</span></li>
+  <li>Ceola et al. 2024. <a href="https://arxiv.org/abs/2401.14858">RESPRECT: Speeding-up Multi-fingered Grasping with Residual RL</a><span class="why">多指手抓取的殘差 RL，和 O6 情境接近。</span></li>
+  <li>Ross, Gordon, Bagnell 2011. <a href="https://proceedings.mlr.press/v15/ross11a.html">A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning</a>（DAgger）<span class="why">BC 的複合誤差問題與解法。</span></li>
+  <li>Rudin et al. 2022. <a href="https://arxiv.org/abs/2109.11978">Learning to Walk in Minutes Using Massively Parallel Deep RL</a><span class="why">rsl_rl 與 Isaac 大量平行環境 PPO 的設計依據。</span></li>
+  <li><a href="https://github.com/leggedrobotics/rsl_rl">leggedrobotics/rsl_rl</a><span class="why">本案用的 PPO 實作（3.1.2）：<code>algorithms/ppo.py</code>、<code>modules/actor_critic.py</code>、<code>storage/rollout_storage.py</code>。</span></li>
+  <li>Sutton &amp; Barto. <a href="http://incompleteideas.net/book/the-book-2nd.html">Reinforcement Learning: An Introduction</a>（2nd ed.）<span class="why">理論基礎：第 3 章 MDP、第 13 章策略梯度。</span></li>
+</ul>
+<p>專案內文件：<code>agents/openarm-agentbot/docs/RESIDUAL_RL_PLAN.md</code>（R0–R2 的規劃、數字與決策紀錄）、<code>openarm_agent/rl_grasp/README.md</code>（實作備註）。</p>
+
+<footer>2026-11-27 · 原始檔 <code>agents/openarm-agentbot/reports/report_rrl/</code>（<code>template.html</code> → <code>build.py</code> 內嵌影片 → <code>index.html</code>）· 數字來源：RESIDUAL_RL_PLAN.md §5、var/runs/rrl/。</footer>
+</div>
+
+<script>
+(function () {
+  const Y = {{CURVE}};
+  const svg = document.getElementById("curve"), NS = "http://www.w3.org/2000/svg";
+  const L = 56, R = 740, T = 20, B = 240, W = R - L, H = B - T;
+  const x = i => L + W * i / (Y.length - 1), y = v => B - H * v;
+  const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t) e.textContent = t; svg.appendChild(e); return e; };
+  el("rect", { x: x(50), y: T, width: x(99) - x(50), height: H, fill: "var(--gate-t)" });
+  el("text", { x: x(75), y: T + 16, "text-anchor": "middle", class: "svgs" }, "搖晃 ±3 cm／±10°");
+  el("text", { x: x(25), y: T + 16, "text-anchor": "middle", class: "svgs" }, "搖晃 ±1 cm／±3°");
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { el("line", { x1: L, x2: R, y1: y(v), y2: y(v), stroke: "var(--line)" });
+    el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", class: "svgs" }, Math.round(v * 100) + "%"); });
+  [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99].forEach(i => el("text", { x: x(i), y: B + 18, "text-anchor": "middle", class: "svgs" }, i));
+  el("text", { x: (L + R) / 2, y: B + 40, "text-anchor": "middle", class: "svgs" }, "iteration");
+  el("polyline", { points: Y.map((v, i) => x(i) + "," + y(Math.min(i / 10, 1))).join(" "), fill: "none", stroke: "var(--gate)", "stroke-width": 2, "stroke-dasharray": "6 4" });
+  el("polyline", { points: Y.map((v, i) => x(i) + "," + y(v)).join(" "), fill: "none", stroke: "var(--vla)", "stroke-width": 2.2 });
+  el("text", { x: x(12), y: y(1) - 6, class: "svgs", style: "fill:var(--gate)" }, "α（修正放大倍數）");
+  el("text", { x: x(88), y: y(0.7), "text-anchor": "middle", class: "svgs", style: "fill:var(--vla)" }, "訓練成功率");
+})();
+</script>

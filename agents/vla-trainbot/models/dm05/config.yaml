@@ -1,0 +1,31 @@
+# agents/vla-trainbot/models/dm05/config.yaml
+# Reference copy (see harness/config/config.example.yaml's `models.dm05` block for the
+# fully-commented template; real secrets live in the gitignored config.yaml).
+opendm_repo: /data/VLA/tingying/opendm
+dataset_name: openarm_o6_pourwater
+jsonl_dir: /data/VLA/tingying/datasets/pourwater/jsonl/
+image_dir: /data/VLA/tingying/datasets/pourwater/
+opendm_data_path: /data/VLA/tingying/dm05_dataset_configs
+h100_datasets_dir: /data/VLA/datasets
+# NOTE: unverified against a real Pegasus h100_datasets_dir/<dataset_key> directory as of
+# Task 10 -- Task 11's own DM0.5 validation run is where this gets exercised for real; if
+# it's wrong, that run raises SystemExit clearly rather than failing silently.
+dataset_key: openarm_o6_pourwater
+env_activate: 'true'   # launch_lora.sh sources its own venv; no separate conda activation needed
+import_check: 'bash -c "source /data/VLA/tingying/opendm/.venv/bin/activate && python -c \"import opendm\""'
+# JUDGMENT CALL (Task 10 fix round): build_train_command's own comment says
+# "models/dm05/launch_lora.sh" is relative to "the Pegasus-side repo root" -- i.e. wherever
+# agents/vla-trainbot itself (not opendm_repo, which launch_lora.sh cd's into internally) is
+# mirrored on Pegasus. No such deploy has happened yet (dm05 has never run for real through
+# this harness), so this mirrors the one Pegasus-side superproject root already established
+# and in active use elsewhere in this pipeline (the real config.yaml's eval.h100_repo_root:
+# /data/VLA/tingying/IsaacLab-GR00T) with agents/vla-trainbot appended, matching this repo's
+# own local relative layout. Unverified -- Task 11's validation run is where a wrong value
+# surfaces (a clean SystemExit at the wrapper's `cd`, not a silent failure).
+train_cwd: /data/VLA/tingying/IsaacLab-GR00T/agents/vla-trainbot
+output_dir: /data/VLA/tingying/dm05_runs/<run_name>
+num_steps: 30000
+max_steps: 30000   # same value as num_steps -- build_finetune_cfg reads max_steps (ETA/progress total); build_train_command still reads num_steps (positional arg to launch_lora.sh)
+save_steps: 5000
+nproc_per_node: 1
+use_lora: 1

@@ -1,0 +1,496 @@
+<title>OpenArm 倒水技能系統 v3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (max 1080px) of numbered sections; diagrams and wide tables scroll inside their own frame.
+   Colours follow the deck: skill green, VLA blue, LLM orange, gate teal, failure red, planned gold. */
+:root {
+  --bg: #F6F8F7; --panel: #FFFFFF; --fg: #1B2430; --fg2: #4A5562; --muted: #7A8592; --rule: #D9E0DC;
+  --skill: #23784A; --skill-bg: #E4F1E8; --vla: #2A63B8; --vla-bg: #E7EEF8; --llm: #B4531F; --llm-bg: #F8ECE3;
+  --gate: #0E7C86; --gate-bg: #E0F1F2; --fail: #A3332B; --fail-bg: #F7E6E4; --plan: #8A6A00; --plan-bg: #F5EEDB;
+  --end: #1B2430; --end-fg: #FFFFFF; --code-bg: #EEF2F0;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111619; --panel: #1A2126; --fg: #E6ECEF; --fg2: #B5C0C8; --muted: #8995A0; --rule: #2E3940;
+  --skill: #5CC48A; --skill-bg: #17301F; --vla: #7FA9EC; --vla-bg: #172338; --llm: #E59466; --llm-bg: #3A2316;
+  --gate: #4FC1C9; --gate-bg: #12302F; --fail: #E57B72; --fail-bg: #3A1D1A; --plan: #D9B54A; --plan-bg: #332A10;
+  --end: #E6ECEF; --end-fg: #111619; --code-bg: #222B31; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111619; --panel: #1A2126; --fg: #E6ECEF; --fg2: #B5C0C8; --muted: #8995A0; --rule: #2E3940;
+  --skill: #5CC48A; --skill-bg: #17301F; --vla: #7FA9EC; --vla-bg: #172338; --llm: #E59466; --llm-bg: #3A2316;
+  --gate: #4FC1C9; --gate-bg: #12302F; --fail: #E57B72; --fail-bg: #3A1D1A; --plan: #D9B54A; --plan-bg: #332A10;
+  --end: #E6ECEF; --end-fg: #111619; --code-bg: #222B31; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.7; margin: 0 }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.25; margin: 0 0 8px; text-wrap: balance }
+h2 { font-size: 24px; margin: 0 0 6px; text-wrap: balance; display: flex; gap: 12px; align-items: baseline }
+h2 .no { font-family: var(--f-mono); font-size: 15px; color: var(--gate); font-weight: 500 }
+h3 { font-size: 18px; margin: 22px 0 8px }
+p { margin: 0 0 12px; max-width: 72ch }
+.lede { color: var(--fg2); font-size: 17px; max-width: 75ch }
+.stage { display: inline-block; font-size: 14px; font-weight: 700; color: var(--gate); background: var(--gate-bg);
+  border: 1px solid var(--gate); border-radius: 999px; padding: 2px 14px; margin-bottom: 14px }
+section { margin-top: 56px }
+.sub { color: var(--fg2); margin-bottom: 18px; max-width: 75ch }
+.muted { color: var(--muted) }
+.small { font-size: 13px }
+code, pre { font-family: var(--f-mono); font-size: 13px }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere }
+pre { background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 0 0 14px }
+pre code { background: none; padding: 0 }
+a { color: var(--vla) }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--gate); outline-offset: 2px }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 24px }
+.stat { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; min-width: 0 }
+.stat b { display: block; font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums }
+.stat .l { font-weight: 700; font-size: 15px }
+.stat .c { color: var(--muted); font-size: 13px }
+.c-skill { color: var(--skill) } .c-vla { color: var(--vla) } .c-gate { color: var(--gate) } .c-llm { color: var(--llm) } .c-fail { color: var(--fail) }
+.frame { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; overflow-x: auto; margin-bottom: 14px }
+.frame svg { display: block; width: 100%; min-width: 760px; height: auto }
+.cap { font-size: 13px; color: var(--muted); margin-top: 6px }
+.tbl { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; margin-bottom: 14px }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: top }
+thead th { font-size: 13px; color: var(--fg2); background: var(--code-bg); white-space: nowrap }
+tr.grp th { background: var(--bg); font-size: 14px; padding-top: 12px }
+tbody tr:last-child td { border-bottom: 0 }
+td.num { font-size: 13px }
+.tbl td code { white-space: nowrap; overflow-wrap: normal }
+.chips code { display: inline-block; margin: 1px 2px }
+.cards.four { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) }
+table.reg { min-width: 820px } table.gt { min-width: 900px }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 0 9px; margin: 1px 2px 1px 0;
+  border: 1px solid currentColor; white-space: nowrap; line-height: 1.7 }
+.st-admitted { color: var(--skill) } .st-rejected { color: var(--fail) } .st-retired { color: var(--muted) } .st-candidate { color: var(--plan) }
+.dep { color: var(--gate) }
+.k-skill { color: var(--skill) } .k-vla { color: var(--vla) } .k-gate { color: var(--gate) } .k-fail { color: var(--fail) } .k-end { color: var(--fg2) }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 18px; min-width: 0 }
+.card h4 { margin: 0 0 6px; font-size: 16px }
+.card ul, .list { margin: 0; padding-left: 20px }
+.card li, .list li { margin-bottom: 4px }
+.card.skill { border-color: var(--skill) } .card.skill h4 { color: var(--skill) }
+.card.vla { border-color: var(--vla) } .card.vla h4 { color: var(--vla) }
+.card.llm { border-color: var(--llm) } .card.llm h4 { color: var(--llm) }
+.card.gate { border-color: var(--gate) } .card.gate h4 { color: var(--gate) }
+.card.plan { border-color: var(--plan); border-style: dashed } .card.plan h4 { color: var(--plan) }
+.tl { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--rule) }
+.tl > li { position: relative; padding: 0 0 18px 22px }
+.tl > li::before { content: ""; position: absolute; left: -7px; top: 8px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--panel); border: 2px solid var(--gate) }
+.tl > li.done::before { background: var(--gate) }
+.tl .when { font-family: var(--f-mono); font-size: 12px; color: var(--muted) }
+.tl b { font-size: 16px }
+.ladder td:first-child { font-family: var(--f-mono); font-weight: 700; font-size: 15px }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 22px; font-size: 14px }
+.toc a { text-decoration: none; color: var(--fg2); border-bottom: 1px dotted var(--muted) }
+.callout { border-left: 3px solid var(--gate); background: var(--gate-bg); padding: 10px 16px; border-radius: 0 8px 8px 0; margin: 0 0 14px; max-width: 80ch }
+footer { margin-top: 64px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 14px }
+/* SVG diagram styles */
+svg text { font-family: var(--f-body); fill: var(--fg) }
+svg .t { font-size: 14px; font-weight: 700 }
+svg .s { font-size: 12px; fill: var(--fg2) }
+svg .lb { font-size: 12px; font-weight: 700 }
+svg .ln { font-size: 13px; font-weight: 700; fill: var(--fg2) }
+svg .n-skill { fill: var(--skill-bg); stroke: var(--skill) } svg .n-vla { fill: var(--vla-bg); stroke: var(--vla) }
+svg .n-gate { fill: var(--gate-bg); stroke: var(--gate) } svg .n-fail { fill: var(--fail-bg); stroke: var(--fail) }
+svg .n-llm { fill: var(--llm-bg); stroke: var(--llm) } svg .n-plan { fill: var(--plan-bg); stroke: var(--plan) }
+svg .n-end { fill: var(--end); stroke: var(--end) } svg .n-base { fill: var(--panel); stroke: var(--muted) }
+svg .n-skill, svg .n-vla, svg .n-gate, svg .n-fail, svg .n-llm, svg .n-plan, svg .n-end, svg .n-base { stroke-width: 1.5 }
+svg .dash { stroke-dasharray: 6 4 }
+svg .end-t { fill: var(--end-fg) }
+svg .e { fill: none; stroke-width: 1.6 }
+svg .e-skill { stroke: var(--skill) } svg .e-vla { stroke: var(--vla) } svg .e-gate { stroke: var(--gate) }
+svg .e-fail { stroke: var(--fail) } svg .e-llm { stroke: var(--llm) } svg .e-base { stroke: var(--muted) } svg .e-plan { stroke: var(--plan) }
+svg .m-skill { fill: var(--skill) } svg .m-vla { fill: var(--vla) } svg .m-gate { fill: var(--gate) }
+svg .m-fail { fill: var(--fail) } svg .m-llm { fill: var(--llm) } svg .m-base { fill: var(--muted) } svg .m-plan { fill: var(--plan) }
+svg .lane { fill: var(--bg); stroke: none } svg .halo { fill: var(--panel) }
+svg .c-skill { fill: var(--skill) } svg .c-vla { fill: var(--vla) } svg .c-gate { fill: var(--gate) } svg .c-fail { fill: var(--fail) }
+svg .c-llm { fill: var(--llm) } svg .c-plan { fill: var(--plan) }
+@media (max-width: 520px) { body { font-size: 15px } .stat b { font-size: 26px } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="a-skill" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-skill" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-vla" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-vla" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-gate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-gate" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-fail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-fail" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-llm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-llm" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-base" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-base" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-plan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-plan" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+<header>
+  <span class="stage">目前階段：M5 完成 · 部署 graph.pour_water.v3 · 下一步 M6（未開工）</span>
+  <h1>OpenArm＋LinkerHand O6 倒水技能系統：部署版 v3 的運作與技能庫</h1>
+  <p class="lede">這份報告給要接手、或想把同一套做法搬到其他任務的人。前半總結 P2 到 M5 做過的所有修改與最後結果；後半說明部署版怎麼跑：一集的執行流程、每一步呼叫哪些程式、技能庫裡有什麼，以及一個新技能或新流程要怎樣才能被准入。操作指令與檔案位置另見 <code>agents/openarm-agentbot/docs/README.md</code>。</p>
+  <div class="stats">
+    <div class="stat"><b class="c-skill">50/50</b><div class="l">部署版 v3 在新 seed 完成倒水</div><div class="c">seed 4250–4299，DR 開，GUI 錄影</div></div>
+    <div class="stat"><b class="c-vla">49/50 · 50/50</b><div class="l">impact 重跑兩組舊基準</div><div class="c">4100–4149 唯一失敗 4127＝運動學極限</div></div>
+    <div class="stat"><b class="c-gate">0 token</b><div class="l">正常路徑不呼叫 LLM</div><div class="c">只讀感知與本體感覺，真值只計分</div></div>
+    <div class="stat"><b class="c-llm">{{N_ADMITTED}} / {{N_NODES}}</b><div class="l">技能庫已准入元件</div><div class="c">{{N_REJECTED}} 退回、{{N_RETIRED}} 退役、{{N_CANDIDATE}} 候選；{{N_EDGES}} 條耦合邊</div></div>
+  </div>
+  <nav class="toc" aria-label="目錄">
+    <a href="#history">1 修改歷程</a><a href="#overview">2 三層分工</a><a href="#graph">3 執行圖 v3</a><a href="#chain">4 呼叫鏈</a>
+    <a href="#ladder">5 失敗升級</a><a href="#library">6 技能庫</a><a href="#sop">7 技能怎麼產生</a><a href="#m5">8 LLM 改圖</a>
+    <a href="#run">9 怎麼執行</a><a href="#reuse">10 搬到其他任務</a><a href="#next">11 未完成</a>
+  </nav>
+</header>
+
+<section id="history">
+  <h2><span class="no">01</span>修改歷程與最終結果</h2>
+  <p class="sub">每一步都是「先找到失敗原因 → 只改那一步 → 在沒用過的 seed 上重驗」。成功率一律在 DR 開、GUI 錄影下量；運動學極限（關節到硬限位、任何路徑都到不了）的 seed 只標記，不追，但留在分母。</p>
+  <ol class="tl">
+    <li class="done"><span class="when">P2–P4 · 2026-11 上旬</span><br><b>分工要混合的證據</b>
+      <ul class="list">
+        <li>ZED 2i＋SAM3 外參修正後，杯位 p95 誤差從 12–14 mm 降到 0.62 mm；完整流程用估計姿態 48/50，真值 49/50。</li>
+        <li>10 mm 感知誤差下，全技能放好杯 39 → 21/50；混合式（VLA 補最後幾公分）49 → 48/50。全 VLA 無額外誤差 41/50。</li>
+        <li>P4.1 完整倒水基準 46/48，其中 44 次 0 token；LLM 只在失敗時出現，平均每次成功 3.3 千 tokens。</li>
+      </ul></li>
+    <li class="done"><span class="when">P4c R0–R2 · 11-15～16</span><br><b>殘差 RL 讓開迴路抓杯耐感知誤差</b>
+      <ul class="list">
+        <li>R0 重現原基準 25/20/16（0/3/10 mm，/30）；R1 用真值觀測當上限 30/30/28；R2 只看感知 27/28/28。</li>
+        <li>代價：R2 抓得較歪，手中杯姿偏約 12 mm，下游開迴路放置從 44 掉到 34/50（R3-A）。</li>
+      </ul></li>
+    <li class="done"><span class="when">R3-B～G · 11-17～20</span><br><b>放置改成量測式、修掉看不到杯與退回撞杯</b>
+      <ul class="list">
+        <li>量測式放置：R2 34 → 43/50；SAM3 提示詞備援（black mug → black cup）讓「看不到杯」37 → 0。</li>
+        <li>FK 抬升補償、只在到位誤差 > 15 mm 時阻擋、先抬 ≥ 10 cm 再平移：新 seed 3500–3549 base 49、R2 49/50。</li>
+      </ul></li>
+    <li class="done"><span class="when">M1 · 11-21～22</span><br><b>閉迴路品質：所有判斷改成部署時拿得到的訊號</b>
+      <ul class="list">
+        <li>M1-3 檢查器（G1 持杯、G3 直立、G5 放好）取代真值：部署 49+49 = 真值 49+49。</li>
+        <li>M1-4 杯在桌上的復原 v4：新 seed 47/50、48/50。M1-5 VLA 停止規則改讀本體感覺：新 seed 47/50（4109 原本靠真值觸發的復原救回，M3 更正後不算）。</li>
+      </ul></li>
+    <li class="done"><span class="when">M2 · 11-22</span><br><b>技能登錄檔：每個版本、證據、耦合都記下來</b>
+      <ul class="list">
+        <li><code>registry.json</code> 用 M1 新 seed 報告與 P4c、R3 基準當證據；<code>bom_check</code> 要求每對耦合都有同時 pin 住兩邊版本的證據。</li>
+        <li>能事先擋下 R3-A 那種「換抓法、放置沒改卻掉分」：檢查立刻回報 uncovered COUPLED_WITH。</li>
+      </ul></li>
+    <li class="done"><span class="when">M3 · 11-22</span><br><b>可部署執行圖：流程變成資料，真值只計分</b>
+      <ul class="list">
+        <li>v0（M1-5 寫成圖）seed 0–49 50/50；v1 去掉真值邊，新 seed 4150–4199 48/50。</li>
+        <li>G5 收緊到 12 mm：46/50 且會誤拒（3690），不採用，維持 13.5 mm。</li>
+      </ul></li>
+    <li class="done"><span class="when">M4 · 11-23 02:40</span><br><b>「VLA 半空掉杯」其實是接近時撞杯</b>
+      <ul class="list">
+        <li>拇指在杯 yaw 39–45° 時掃到杯緣，VLA 拿到的是已被推歪的杯。改成回 idle → 上方 3 cm → 垂直下降，沒到位退回直線。</li>
+        <li>graph v2：新 seed 4200–4249 50/50；impact 重跑 48/50、50/50 → 准入。</li>
+      </ul></li>
+    <li class="done"><span class="when">M5 · 11-23 17:25</span><br><b>LLM 從失敗證據提案改圖，gate 決定，模擬准入</b>
+      <ul class="list">
+        <li>gate 三道檢查：結構＋登錄、handler 參數契約、CPU 版 Pink IK 離線運動學（與模擬到位一致 94–100%）。</li>
+        <li>LLM 依回饋把上方高度 0.10 → 0.03 → 0.01 m 逐步調低，模擬結果與 gate 預測 33/36、36/36、36/36 一致。</li>
+        <li>graph v3：新 seed 4250–4299 50/50；impact 重跑 49/50、50/50 → 准入。</li>
+      </ul></li>
+    <li class="done"><span class="when">部署 · 11-23 18:28（使用者選定）</span><br><b><code>DEPLOYED.json</code> → graph／pipeline v3；v2 保留為已准入備選</b>
+      <ul class="list"><li>兩版各 150 集 VLA 累計 148/150（v2）、149/150（v3），差別只在 4115 一集的 VLA 變異。</li></ul></li>
+    <li class="done"><span class="when">文件 · 11-18～24</span><br><b>報告與簡報整理</b>
+      <ul class="list">
+        <li>每個里程碑一份報告（M1–M5）＋進度總覽＋流程播放器；交接文件 <code>docs/milestones/m5_asl/HANDOFF.md</code>。</li>
+        <li>簡報 v3（18 頁）：流程圖全改成可編輯的原生圖形、數學式用 LaTeX、截圖換影片、加 icon，兩頁驗證移到所支持的內容之後；11-25 新增「三層分工」泳道圖頁與「執行圖 JSON」頁。</li>
+        <li>本次新增：<code>agents/openarm-agentbot/docs/README.md</code> 與這份報告。</li>
+      </ul></li>
+  </ol>
+</section>
+
+<section id="overview">
+  <h2><span class="no">02</span>三層分工：一集倒水裡誰負責哪一段</h2>
+  <p class="sub">技能管移動，VLA 管接觸，檢查器決定下一步，復原庫只在失敗時出現，LLM 不在部署的執行路徑上。VLA 還沒訓練好之前（資料收集期），接觸段也由技能代打，成功的集數順便錄成 VLA 的訓練資料（P1.3）。</p>
+  <div class="frame">
+    <svg viewBox="0 0 1040 372" role="img" aria-label="一集倒水的分工泳道圖">
+      <rect class="lane" x="0" y="40" width="1040" height="58" rx="6"/><rect class="lane" x="0" y="164" width="1040" height="58" rx="6"/><rect class="lane" x="0" y="288" width="1040" height="58" rx="6"/>
+      <text class="ln" x="10" y="74">技能</text><text class="ln" x="10" y="136">VLA</text><text class="ln" x="10" y="198">檢查器</text>
+      <text class="ln" x="10" y="260">復原庫</text><text class="ln" x="10" y="322">LLM</text>
+      <g class="s" text-anchor="middle">
+        <text x="168" y="26">接近</text><text x="298" y="26">抓</text><text x="428" y="26">搬運</text><text x="558" y="26">放</text>
+        <text x="688" y="26">收手</text><text x="818" y="26">倒水判定</text><text x="948" y="26">倒水</text></g>
+      <!-- skill lane -->
+      <rect class="n-skill" x="108" y="46" width="120" height="46" rx="8"/><text class="t" x="168" y="66" text-anchor="middle">上方 1 cm 接近</text><text class="s" x="168" y="84" text-anchor="middle">clear_m 0.01</text>
+      <rect class="n-skill" x="368" y="46" width="120" height="46" rx="8"/><text class="t" x="428" y="66" text-anchor="middle">握持搬運</text><text class="s" x="428" y="84" text-anchor="middle">到杯墊上方</text>
+      <rect class="n-skill" x="628" y="46" width="120" height="46" rx="8"/><text class="t" x="688" y="66" text-anchor="middle">張手、收手</text><text class="s" x="688" y="84" text-anchor="middle">回休息姿</text>
+      <rect class="n-skill" x="888" y="46" width="120" height="46" rx="8"/><text class="t" x="948" y="66" text-anchor="middle">右手倒水</text><text class="s" x="948" y="84" text-anchor="middle">pour 技能</text>
+      <!-- VLA lane -->
+      <rect class="n-vla" x="238" y="108" width="120" height="46" rx="8"/><text class="t" x="298" y="128" text-anchor="middle">最後幾公分抓</text><text class="s" x="298" y="146" text-anchor="middle">GR00T N1.7</text>
+      <rect class="n-vla" x="498" y="108" width="120" height="46" rx="8"/><text class="t" x="558" y="128" text-anchor="middle">最後幾公分放</text><text class="s" x="558" y="146" text-anchor="middle">GR00T N1.7</text>
+      <!-- verifier lane -->
+      <rect class="n-gate" x="238" y="170" width="120" height="46" rx="8"/><text class="t" x="298" y="190" text-anchor="middle">停止規則</text><text class="s" x="298" y="208" text-anchor="middle">拇指受阻＋手升</text>
+      <rect class="n-gate" x="498" y="170" width="120" height="46" rx="8"/><text class="t" x="558" y="190" text-anchor="middle">放下規則</text><text class="s" x="558" y="208" text-anchor="middle">重握×3 後張開×3</text>
+      <rect class="n-gate" x="758" y="170" width="120" height="46" rx="8"/><text class="t" x="818" y="190" text-anchor="middle">G3 直立＋G5</text><text class="s" x="818" y="208" text-anchor="middle">杯墊距 ≤ 13.5 mm</text>
+      <!-- recovery lane -->
+      <rect class="n-fail dash" x="238" y="232" width="250" height="46" rx="8"/><text class="t" x="363" y="252" text-anchor="middle">沒抓到 → 分類 → 復原技能</text><text class="s" x="363" y="270" text-anchor="middle">殘差 RL 重抓、量測式放置</text>
+      <rect class="n-fail dash" x="758" y="232" width="250" height="46" rx="8"/><text class="t" x="883" y="252" text-anchor="middle">G5 拒絕 → 杯在墊旁／桌上</text><text class="s" x="883" y="270" text-anchor="middle">重抓重放；杯或瓶倒 → 安全放棄</text>
+      <!-- LLM lane -->
+      <rect class="n-llm dash" x="108" y="294" width="900" height="46" rx="8"/><text class="t" x="558" y="314" text-anchor="middle">部署路徑上不出現</text>
+      <text class="s" x="558" y="332" text-anchor="middle">離線：提案修改執行圖（M5，需過 gate＋模擬准入）· 復原庫沒有對應技能時的修補（L3，研究用）</text>
+      <!-- main flow -->
+      <path class="e e-base" d="M228,69 H262 V102" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M358,131 H392 Q398,131 398,125 V98" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M488,69 H522 V102" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M618,131 H652 Q658,131 658,125 V98" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M748,69 H818 V164" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M878,193 H918 Q924,193 924,187 V98" marker-end="url(#a-base)"/>
+      <path class="e e-fail dash" d="M298,216 V226" marker-end="url(#a-fail)"/>
+      <path class="e e-fail dash" d="M818,216 V226" marker-end="url(#a-fail)"/>
+      <text class="lb c-gate" x="932" y="140">poured</text>
+    </svg>
+    <div class="cap">實線框＝每集都會走；虛線框＝只在失敗或離線時出現。灰色箭頭是正常路徑的先後順序。</div>
+  </div>
+  <div class="cards four">
+    <div class="card skill"><h4>技能（0 token）</h4><ul><li>示範常數＋Pink IK；遇 10 mm 誤差開迴路會失手（39 → 21/50）</li><li>所以只負責「到交接點」與大範圍移動</li></ul></div>
+    <div class="card vla"><h4>VLA（GR00T N1.7 150k）</h4><ul><li>只跑最後幾公分的抓與放，由停止規則交棒</li><li>交接點要固定在技能的接近位姿：加 DR 偏移只剩 30/50</li></ul></div>
+    <div class="card gate"><h4>檢查器</h4><ul><li>只讀感知（SAM3 杯中心、杯口圓）與本體感覺（拇指受阻、FK 手高）</li><li>決定執行圖要走哪條邊</li></ul></div>
+    <div class="card llm"><h4>LLM agent（Codex）</h4><ul><li>離線提案、修補；提案要經 gate 和模擬准入</li><li>P4.1：48 次成功中 44 次 0 token</li></ul></div>
+  </div>
+</section>
+
+<section id="graph">
+  <h2><span class="no">03</span>部署的執行圖 graph.pour_water.v3</h2>
+  <p class="sub">流程是一份 JSON：節點是一個 op（綁到機器人 API 的函式）加上它用到的登錄元件，邊是「這個 op 回傳某個結果時走到哪」。部署圖不能有讀模擬真值的邊（<code>check_graph</code> 會擋）。檔案 <code>agents/openarm-agentbot/registry/graph_pour_water_v3.json</code>，md5 <code>{{GRAPH_MD5}}</code>。</p>
+  <div class="frame">
+    <svg viewBox="0 0 1000 440" role="img" aria-label="執行圖 v3 的節點與邊">
+      <!-- row 0 -->
+      <rect class="n-fail" x="215" y="16" width="160" height="52" rx="9"/><text class="t" x="295" y="38" text-anchor="middle">recover_pick</text><text class="s" x="295" y="56" text-anchor="middle">分類 → 查登錄復原</text>
+      <!-- row 1 -->
+      <rect class="n-skill" x="20" y="110" width="160" height="56" rx="9"/><text class="t" x="100" y="133" text-anchor="middle">approach_pick</text><text class="s" x="100" y="152" text-anchor="middle">上方 1 cm 接近</text>
+      <rect class="n-vla" x="215" y="110" width="160" height="56" rx="9"/><text class="t" x="295" y="133" text-anchor="middle">vla_pick</text><text class="s" x="295" y="152" text-anchor="middle">VLA 抓</text>
+      <rect class="n-skill" x="410" y="110" width="160" height="56" rx="9"/><text class="t" x="490" y="133" text-anchor="middle">grasp_carry</text><text class="s" x="490" y="152" text-anchor="middle">技能握持</text>
+      <rect class="n-skill" x="605" y="110" width="160" height="56" rx="9"/><text class="t" x="685" y="133" text-anchor="middle">approach_place</text><text class="s" x="685" y="152" text-anchor="middle">搬到杯墊前</text>
+      <rect class="n-vla" x="800" y="110" width="160" height="56" rx="9"/><text class="t" x="880" y="133" text-anchor="middle">vla_place</text><text class="s" x="880" y="152" text-anchor="middle">VLA 放</text>
+      <!-- row 2 -->
+      <rect class="n-skill" x="20" y="240" width="160" height="56" rx="9"/><text class="t" x="100" y="263" text-anchor="middle">open_hand</text><text class="s" x="100" y="282" text-anchor="middle">張手</text>
+      <rect class="n-skill" x="215" y="240" width="160" height="56" rx="9"/><text class="t" x="295" y="263" text-anchor="middle">retract</text><text class="s" x="295" y="282" text-anchor="middle">收手</text>
+      <rect class="n-gate" x="410" y="240" width="160" height="56" rx="9"/><text class="t" x="490" y="263" text-anchor="middle">pour_gate</text><text class="s" x="490" y="282" text-anchor="middle">G3＋G5 → 倒水</text>
+      <rect class="n-end" x="800" y="240" width="160" height="56" rx="9"/><text class="t end-t" x="880" y="263" text-anchor="middle">end</text><text class="s end-t" x="880" y="282" text-anchor="middle">模擬器只計分</text>
+      <!-- row 3 -->
+      <rect class="n-fail" x="410" y="372" width="160" height="52" rx="9"/><text class="t" x="490" y="394" text-anchor="middle">recover_place</text><text class="s" x="490" y="412" text-anchor="middle">分類 → 查登錄復原</text>
+      <!-- edges -->
+      <path class="e e-base" d="M180,138 H213" marker-end="url(#a-base)"/>
+      <path class="e e-vla" d="M375,138 H408" marker-end="url(#a-vla)"/>
+      <path class="e e-base" d="M570,138 H603" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M765,138 H798" marker-end="url(#a-base)"/>
+      <path class="e e-fail" d="M295,110 V70" marker-end="url(#a-fail)"/>
+      <path class="e e-fail" d="M375,42 H975 Q985,42 985,52 V258 Q985,268 975,268 H962" marker-end="url(#a-fail)"/>
+      <path class="e e-vla" d="M880,166 V196 Q880,204 872,204 H108 Q100,204 100,212 V238" marker-end="url(#a-vla)"/>
+      <path class="e e-vla" d="M275,166 V204"/>
+      <path class="e e-base" d="M180,268 H213" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M375,268 H408" marker-end="url(#a-base)"/>
+      <path class="e e-gate" d="M570,268 H798" marker-end="url(#a-gate)"/>
+      <path class="e e-fail" d="M490,296 V370" marker-end="url(#a-fail)"/>
+      <path class="e e-fail" d="M570,398 H870 Q880,398 880,388 V298" marker-end="url(#a-fail)"/>
+      <!-- labels -->
+      <rect class="halo" x="206" y="80" width="82" height="18" rx="3"/><text class="lb c-fail" x="247" y="93" text-anchor="middle">none 沒抓到</text>
+      <text class="lb c-vla" x="392" y="104" text-anchor="middle">lifted</text>
+      <rect class="halo" x="535" y="196" width="240" height="18" rx="3"/><text class="lb c-vla" x="655" y="209" text-anchor="middle">released／none（抓或放後張手）</text>
+      <rect class="halo" x="620" y="258" width="130" height="18" rx="3"/><text class="lb c-gate" x="685" y="272" text-anchor="middle">poured（G5 放行）</text>
+      <rect class="halo" x="498" y="324" width="104" height="18" rx="3"/><text class="lb c-fail" x="550" y="337" text-anchor="middle">refused（拒絕）</text>
+    </svg>
+    <div class="cap">顏色：綠＝技能、藍＝VLA 與它的停止規則、青＝檢查器、紅＝失敗分支（復原庫）。v2 多一個 <code>missed → approach_pick_direct</code> 退回邊；v3 由 LLM 把上方高度降到 1 cm，不需要這條邊。</div>
+  </div>
+  <div class="tbl"><table class="gt">
+    <colgroup><col style="width:14%"><col style="width:12%"><col style="width:34%"><col style="width:18%"><col style="width:22%"></colgroup>
+    <thead><tr><th>節點</th><th>op</th><th>用到的登錄元件</th><th>參數</th><th>結果 → 下一節點</th></tr></thead>
+    <tbody>
+{{GRAPH_ROWS}}
+    </tbody></table></div>
+</section>
+
+<section id="chain">
+  <h2><span class="no">04</span>一集的呼叫鏈：每個 op 落到哪些程式</h2>
+  <p class="sub">程式碼都在 <code>agents/openarm-agentbot/openarm_agent/</code>。入口是 <code>python -m openarm_agent run --exec_graph</code>（由 <code>tools/chain_local.sh</code> 啟動）：先用 <code>Registry.check_run</code> 比對參數與權重 md5（<code>--registry_strict</code>），再由 <code>exec_graph.run(graph, graph_handlers, ctx)</code> 一個節點一個節點執行。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>op（handler）</th><th>呼叫的函式與程式庫</th><th>回傳的結果</th></tr></thead>
+    <tbody>
+      <tr><td><code>skill_approach</code></td><td><code>live_perception.estimate</code>（ZED 2i 雙目＋深度雜訊模型＋SAM3 HTTP :8114）→ <code>robo_api.run_skill_to_approach(clear_m)</code> → <code>robo_api.clear_path</code> → <code>TrajectoryPlayer</code> → Isaac Lab Pink IK action term</td><td><code>done</code>；v2 另有 <code>missed</code>（FK 與指令位姿差 > 10 mm／5°）</td></tr>
+      <tr><td><code>vla_segment</code></td><td><code>robo_api.vla_act</code> → <code>vla/client.py</code>（FluxVLA HTTP :3333，關節空間動作）；每步 <code>vla_stops.PickStop</code>／<code>ReleaseStop</code> 讀 <code>vla_stops.proprio</code>（拇指受阻、FK 手高）</td><td><code>lifted</code>／<code>released</code>／<code>none</code></td></tr>
+      <tr><td><code>set_grasp</code>、<code>open_hand</code>、<code>run_skills</code></td><td><code>robo_api.set_grasp_state</code>、<code>set_fingers</code>、<code>run_skills</code> → <code>UnifiedPickPlaceSkill</code>（示範常數）→ <code>TrajectoryPlayer</code> → Pink IK</td><td><code>done</code></td></tr>
+      <tr><td><code>pour_gate</code></td><td><code>RepairTools.pour</code>：<code>deploy_verifiers.status</code>（G3 杯口圓 ≥ 0.60、G5 杯墊距 ≤ 13.5 mm）通過才跑右手倒水技能</td><td><code>poured</code>／<code>refused</code></td></tr>
+      <tr><td><code>recover</code></td><td><code>recovery_lib.classify</code>（高度、傾角、持杯、杯墊距）→ <code>RegistryLibrary.lookup</code>（只取已准入且在 BOM 內的版本）→ <code>recovery_lib.execute</code> → <code>RepairTools</code>：<code>rl_grasp.deploy.ResidualGrasp</code>（R2 殘差抓）、量測式放置、<code>r3_fixes.safe_backoff</code>／<code>PickMonitor</code>；找不到對應技能時才會到 <code>recovery/repair.py</code> 的 LLM（部署設定不開）</td><td><code>done</code>（成敗由計分決定）</td></tr>
+      <tr><td><code>end</code></td><td>模擬器的 <code>task_done</code> 只在這裡讀，用來計分，不影響任何決策</td><td>—</td></tr>
+    </tbody></table></div>
+  <div class="cards">
+    <div class="card"><h4>Stage 1：找技能與常數（花 token／算力）</h4><ul><li>P1.1、P1.2、P1.4、P2.3</li><li>問題：agent 找可用常數會不會比人快、便宜？知識條目能不能再降成本？</li></ul></div>
+    <div class="card"><h4>Stage 2：凍結後執行（正常 0 token）</h4><ul><li>P0b、P1.3、P2.2，以及 M1–M5 的新 seed 准入</li><li>問題：凍結的常數在沒見過的擺位還撐得住嗎？修補失敗要花多少 token？</li></ul></div>
+    <div class="card"><h4>感知測試（Phase 2）</h4><ul><li>ZED 2i RGB-D 估計取代模擬真值，含雙目深度雜訊模型</li><li>問題：Stage 1 的常數換成估計姿態還能用嗎？→ 48/50 vs 真值 49/50</li></ul></div>
+  </div>
+</section>
+
+<section id="ladder">
+  <h2><span class="no">05</span>失敗升級：先用最便宜的方式解決</h2>
+  <p class="sub">L0–L5 是執行時遇到失敗的處理層級；M1–M9 是建出這些層級的開發里程碑，兩者不同。部署設定只開到 L2，L3 以上屬於研究與開發流程。</p>
+  <div class="tbl ladder"><table>
+    <thead><tr><th>層級</th><th>成本</th><th>做什麼</th><th>證據</th><th>建於</th></tr></thead>
+    <tbody>
+      <tr><td class="c-skill">L0</td><td>0</td><td>混合式執行圖：技能＋VLA＋檢查器</td><td>P4.1：48 次成功中 44 次在此完成</td><td>M3–M5</td></tr>
+      <tr><td class="c-skill">L1</td><td>0</td><td>已准入的程序式復原（杯倒、瓶倒 → 安全放棄）</td><td>abort×2</td><td>M1、M2</td></tr>
+      <tr><td class="c-skill">L2</td><td>0</td><td>程式碼復原技能（PyRUA 式）：杯在墊旁／桌上 → 重抓重放</td><td>near_mat.v1、on_table.v4：新 seed 47–50/50</td><td>M1、M2</td></tr>
+      <tr><td class="c-llm">L3</td><td>千–萬 tokens</td><td>LLM 修補（Codex），成功的修補可提煉成新的復原技能</td><td>P4.1 救回 2/2；沒有復原庫時 0/7</td><td>P4.1</td></tr>
+      <tr><td class="c-vla">L4</td><td>GPU 時數</td><td>離線搜尋：調參、殘差 RL、改執行圖</td><td>R2 抓取 27/28/28；v3 圖 50/50</td><td>A1、M5、M8</td></tr>
+      <tr><td class="c-plan">L5</td><td>人力</td><td>人類修正 → 歸納成技能（Recova＋DAgger）</td><td>規劃中</td><td>M7</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="library">
+  <h2><span class="no">06</span>產生的技能庫（registry.json）</h2>
+  <p class="sub">每個元件有版本、狀態、准入證據（哪個 run、哪些 seed、n／pass、門檻、pin 住哪些版本）與參數或權重的 md5。元件之間有 {{N_EDGES}} 條邊，型別為 REQUIRES（20）、COUPLED_WITH（11）、VERIFIED_BY（8）、CAN_RECOVER（4）。換掉任何元件前，<code>Registry.impact()</code> 會列出必須重跑的 benchmark 與集數。標「部署 BOM」的是 v3 實際用到的元件。</p>
+  <div class="callout">讀表方式：證據欄列出最後兩筆有集數的證據（pass/n 與 seed 範圍）。退回的版本留在登錄檔裡，記錄它為什麼不能用，避免之後重蹈覆轍。</div>
+  <div class="tbl"><table class="reg">
+    <colgroup><col style="width:28%"><col style="width:9%"><col style="width:41%"><col style="width:22%"></colgroup>
+    <thead><tr><th>元件 id</th><th>狀態</th><th>是什麼</th><th>證據（pass/n · seed · run）</th></tr></thead>
+    <tbody>
+{{REGISTRY_ROWS}}
+    </tbody></table></div>
+  <h3>一筆證據長什麼樣子</h3>
+<pre><code>{"run": "m5_fresh_llm", "benchmark": "M5 LLM graph (v3) deployable, fresh seeds",
+ "seeds": "4250-4299", "n": 50, "pass": 50, "passed": true, "gate": "&gt;= 90 % fresh seeds, DR on",
+ "report": "agents/openarm-agentbot/var/runs/m5_asl/REPORT.md",
+ "pins": ["motion.approach_clear.v2", "motion.skills.v1", "perception.sam3.v2", ...]}</code></pre>
+</section>
+
+<section id="sop">
+  <h2><span class="no">07</span>一個技能怎麼產生、怎麼被准入</h2>
+  <p class="sub">以抓杯為例走完 8 步。每一步都有可量化的門檻；任一技能登記新版本時，impact 會列出要重跑的整合測試（⑥）與新 seed 准入（⑦）。</p>
+  <div class="frame">
+    <svg viewBox="0 0 1040 190" role="img" aria-label="技能生產 SOP 八步">
+      <g>
+        <rect class="n-plan" x="10" y="20" width="112" height="70" rx="9"/><text class="t" x="66" y="48" text-anchor="middle">① 來源</text><text class="s" x="66" y="68" text-anchor="middle">人工常數／示範</text>
+        <rect class="n-llm" x="140" y="20" width="112" height="70" rx="9"/><text class="t" x="196" y="48" text-anchor="middle">② agent 調參</text><text class="s" x="196" y="68" text-anchor="middle">DR 開、dev 20</text>
+        <rect class="n-gate" x="270" y="20" width="112" height="70" rx="9"/><text class="t" x="326" y="48" text-anchor="middle">③ 檢查器</text><text class="s" x="326" y="68" text-anchor="middle">先抓到假成功</text>
+        <rect class="n-gate" x="400" y="20" width="112" height="70" rx="9"/><text class="t" x="456" y="48" text-anchor="middle">④ 基準</text><text class="s" x="456" y="68" text-anchor="middle">30 seed×0/3/10 mm</text>
+        <rect class="n-vla" x="530" y="20" width="112" height="70" rx="9"/><text class="t" x="586" y="48" text-anchor="middle">⑤ RL 補強</text><text class="s" x="586" y="68" text-anchor="middle">R0 → R1 → R2</text>
+        <rect class="n-skill" x="660" y="20" width="112" height="70" rx="9"/><text class="t" x="716" y="48" text-anchor="middle">⑥ 整合測試</text><text class="s" x="716" y="68" text-anchor="middle">接上下游再測</text>
+        <rect class="n-skill" x="790" y="20" width="112" height="70" rx="9"/><text class="t" x="846" y="48" text-anchor="middle">⑦ 新 seed</text><text class="s" x="846" y="68" text-anchor="middle">≥ 90% 才准入</text>
+        <rect class="n-gate" x="920" y="20" width="112" height="70" rx="9"/><text class="t" x="976" y="48" text-anchor="middle">⑧ 登記</text><text class="s" x="976" y="68" text-anchor="middle">版本・證據・耦合</text>
+      </g>
+      <g>
+        <path class="e e-base" d="M122,55 H138" marker-end="url(#a-base)"/><path class="e e-base" d="M252,55 H268" marker-end="url(#a-base)"/>
+        <path class="e e-base" d="M382,55 H398" marker-end="url(#a-base)"/><path class="e e-base" d="M512,55 H528" marker-end="url(#a-base)"/>
+        <path class="e e-base" d="M642,55 H658" marker-end="url(#a-base)"/><path class="e e-base" d="M772,55 H788" marker-end="url(#a-base)"/>
+        <path class="e e-base" d="M902,55 H918" marker-end="url(#a-base)"/>
+      </g>
+      <path class="e e-gate" d="M976,90 V132 Q976,140 968,140 H724 Q716,140 716,132 V92" marker-end="url(#a-gate)"/>
+      <rect class="halo" x="736" y="131" width="220" height="18" rx="3"/><text class="lb c-gate" x="846" y="145" text-anchor="middle">登記新版本 → impact 列出要重跑的 ⑥⑦</text>
+      <text class="s" x="10" y="178">例：R2 抓杯讓手中杯姿偏 12 mm → ⑥ 發現下游放置 44 → 34/50 → 改量測式放置 → ⑦ 新 seed 49/49 → ⑧ 登記</text>
+    </svg>
+  </div>
+  <div class="cards">
+    <div class="card gate"><h4>准入規則</h4><ul><li>在沒用過的 seed 上 ≥ 90%，DR 開、GUI 錄影</li><li>跑完 <code>impact()</code> 列出的所有重跑</li><li>運動學極限的 seed 標記後留在分母，不追</li></ul></div>
+    <div class="card gate"><h4>宣稱改善之前</h4><ul><li>掉分時先診斷再修</li><li>每個修正單獨 A/B 歸因</li><li>在新 seed 上確認</li></ul></div>
+    <div class="card gate"><h4>上模擬器之前</h4><ul><li>先寫離線檢查（幾何、運動學、力上限）</li><li>先重現上一次的失敗，再證明新設計能過</li><li>M4 走了 4 輪模擬才找到路徑；M5 的離線運動學能直接擋下其中 3 輪</li></ul></div>
+  </div>
+</section>
+
+<section id="m5">
+  <h2><span class="no">08</span>M5：LLM 提案改執行圖，gate 決定，模擬准入</h2>
+  <p class="sub">LLM 只能用 7 種型別化修改（<code>set_arg</code>、<code>add_component</code>、<code>add_outcome</code>、<code>insert_node</code>、<code>add_edge</code>、<code>redirect</code>、<code>set_id</code>），不能寫程式。被 gate 拒絕時，理由原文回饋給 LLM，最多 3 次呼叫。要不要花模擬時間、要不要部署，都由人決定。</p>
+  <div class="frame">
+    <svg viewBox="0 0 1040 300" role="img" aria-label="M5 改圖與准入迴路">
+      <rect class="n-fail" x="10" y="30" width="150" height="66" rx="9"/><text class="t" x="85" y="56" text-anchor="middle">失敗摘要</text><text class="s" x="85" y="76" text-anchor="middle">digest：每集 &lt; 1 kB</text>
+      <rect class="n-llm" x="200" y="30" width="160" height="66" rx="9"/><text class="t" x="280" y="56" text-anchor="middle">LLM 提案</text><text class="s" x="280" y="76" text-anchor="middle">propose：7 種型別化修改</text>
+      <rect class="n-base" x="400" y="14" width="400" height="98" rx="11"/><text class="lb c-gate" x="414" y="32">gate.evaluate（CPU，約 19 秒）</text>
+      <rect class="n-gate" x="412" y="42" width="120" height="58" rx="8"/><text class="t" x="472" y="66" text-anchor="middle">① 結構＋登錄</text><text class="s" x="472" y="86" text-anchor="middle">check_graph</text>
+      <rect class="n-gate" x="542" y="42" width="120" height="58" rx="8"/><text class="t" x="602" y="66" text-anchor="middle">② handler 契約</text><text class="s" x="602" y="86" text-anchor="middle">AST 參數白名單</text>
+      <rect class="n-gate" x="672" y="42" width="120" height="58" rx="8"/><text class="t" x="732" y="66" text-anchor="middle">③ 離線運動學</text><text class="s" x="732" y="86" text-anchor="middle">Pink IK，36 seed</text>
+      <rect class="n-vla" x="850" y="30" width="180" height="66" rx="9"/><text class="t" x="940" y="56" text-anchor="middle">模擬 bench</text><text class="s" x="940" y="76" text-anchor="middle">同 36 seed、不接 VLA</text>
+      <rect class="n-skill" x="850" y="190" width="180" height="66" rx="9"/><text class="t" x="940" y="216" text-anchor="middle">新 seed 50 集</text><text class="s" x="940" y="236" text-anchor="middle">完整流程 ≥ 90%</text>
+      <rect class="n-skill" x="610" y="190" width="190" height="66" rx="9"/><text class="t" x="705" y="216" text-anchor="middle">impact 重跑</text><text class="s" x="705" y="236" text-anchor="middle">Registry.impact 列出的 2×50</text>
+      <rect class="n-gate" x="380" y="190" width="180" height="66" rx="9"/><text class="t" x="470" y="216" text-anchor="middle">登錄 admitted</text><text class="s" x="470" y="236" text-anchor="middle">寫入證據與 pin</text>
+      <rect class="n-end" x="120" y="190" width="210" height="66" rx="9"/><text class="t end-t" x="225" y="216" text-anchor="middle">人選定部署</text><text class="s end-t" x="225" y="236" text-anchor="middle">DEPLOYED.json</text>
+      <path class="e e-base" d="M160,63 H198" marker-end="url(#a-base)"/>
+      <path class="e e-llm" d="M360,63 H398" marker-end="url(#a-llm)"/>
+      <path class="e e-gate" d="M800,63 H848" marker-end="url(#a-gate)"/>
+      <path class="e e-base" d="M940,96 V188" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M850,223 H802" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M610,223 H562" marker-end="url(#a-base)"/>
+      <path class="e e-base" d="M380,223 H332" marker-end="url(#a-base)"/>
+      <path class="e e-fail" d="M600,112 V142 Q600,150 592,150 H288 Q280,150 280,142 V98" marker-end="url(#a-fail)"/>
+      <rect class="halo" x="330" y="141" width="230" height="18" rx="3"/><text class="lb c-fail" x="445" y="155" text-anchor="middle">被拒：理由原文回饋（最多 3 次呼叫）</text>
+      <text class="lb c-gate" x="826" y="56" text-anchor="middle">通過</text>
+      <text class="s" x="10" y="288">實際走過：clear_m 0.10（預測 12 個沒到位，拒）→ 0.03（拒）→ 0.01（可跑）；模擬與預測一致 33/36、36/36、36/36</text>
+    </svg>
+  </div>
+  <div class="cards">
+    <div class="card"><h4>gate 看得到的</h4><ul><li>結構、真值邊、BOM 覆蓋、候選不能自帶證據</li><li>op 參數是否在 handler 實際讀取的白名單內；擋下沒有行為改變的修改</li><li>手臂到不到得了：與模擬到位一致 94–100%，0 個漏判</li></ul></div>
+    <div class="card plan"><h4>gate 還看不到的</h4><ul><li>接觸幾何：手指與杯的碰撞半徑是用同一批資料校準的，目前只當警告</li><li>VLA 的行為變異（例如 4115 抓不穩）</li><li>因此通過 gate 之後仍要模擬准入</li></ul></div>
+  </div>
+</section>
+
+<section id="run">
+  <h2><span class="no">09</span>怎麼執行</h2>
+  <p class="sub">完整步驟、機器分工與陷阱見 <code>agents/openarm-agentbot/docs/README.md</code>。最短路徑如下。</p>
+  <h3>不需模擬器：測試與一致性檢查（約 10 秒）</h3>
+<pre><code>cd ~/Gits/IsaacLab-GR00T/engines/sim/IsaacLab
+~/miniforge3/envs/env_isaaclab/bin/python -m pytest -q -p no:cacheprovider /home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/openarm_agent/tests   # 420 passed
+
+cd scripts && python3 -c "
+import json; from openarm_agent.graph.exec_graph import check_graph; from openarm_agent.registry.skill_registry import Registry
+R='/home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/registry'; reg=Registry(R+'/registry.json')
+print(check_graph(json.load(open(R+'/graph_pour_water_v3.json')), reg) or 'OK')"</code></pre>
+  <h3>模擬器（本機 .185 的 4090：Isaac Sim GUI、FluxVLA :3333、SAM3 :8114）</h3>
+<pre><code># 啟動 VLA（約 10 GB VRAM），記下印出的 PID，跑完後停掉
+bash ~/Gits/IsaacLab-GR00T/agents/openarm-agentbot/tools/servers.sh vla
+
+# arms 檔一行一組  NAME SEEDS 參數…；tools/arms_v3_deploy.txt 就是部署 v3 的設定（4250–4299）
+v3_demo 4300-4309 --vla 127.0.0.1:3333 --vla_hybrid --vla_hold right \
+  --vla_stops '{"pick":{"gap_rad":0.0445,"lift_m":0.02,"close_steps":3,"open_steps":3},"place":{"gap_rad":0.0445,"close_steps":3,"open_steps":3}}' \
+  --exec_graph /home/asus/Gits/IsaacLab-GR00T/agents/openarm-agentbot/registry/graph_pour_water_v3.json
+# （寫進 arms 檔時是同一行；這裡為了閱讀分行）
+
+setsid -f ~/Gits/IsaacLab-GR00T/agents/openarm-agentbot/tools/chain_local.sh arms_v3_demo.txt
+# 結果：var/runs/chain/&lt;NAME&gt;/episodes.jsonl（每集一行）、videos/&lt;seed&gt;.mp4；每集約 2 分鐘</code></pre>
+  <div class="callout"><code>chain_local.sh</code> 已帶入共通參數：DR、固定頭部相機、即時感知、部署檢查器、量測式放置、R3-F／G 修正、殘差抓取 checkpoint、registry；SAM3 由它自己啟動和關閉。要做嚴格比對再加 <code>--registry_pipeline pipeline.pour_water.v3 --registry_strict</code>。</div>
+</section>
+
+<section id="reuse">
+  <h2><span class="no">10</span>搬到其他系統、任務或環境時可以直接沿用的做法</h2>
+  <div class="cards">
+    <div class="card skill"><h4>分工的切法</h4><ul><li>先做三組對照：全技能、全學習策略、混合式，在有感知誤差的條件下比</li><li>把學習策略限縮在誤差最敏感的接觸段，交接點固定在它訓練時熟悉的位置</li></ul></div>
+    <div class="card gate"><h4>檢查器先於技能</h4><ul><li>每個判斷先證明它抓得到假成功（只看手高會把推倒的杯判成抓起：判 4/10、實際 0/10）</li><li>判斷只讀部署時拿得到的訊號；模擬真值只拿來計分與校準</li></ul></div>
+    <div class="card"><h4>流程寫成資料</h4><ul><li>op＝綁定機器人 API 的小函式；邊＝檢查器的結果</li><li>流程可以被靜態檢查、被比較版本，也能讓 LLM 用型別化修改提案</li></ul></div>
+    <div class="card"><h4>登錄檔記耦合</h4><ul><li>證據要同時 pin 住上下游的版本，才算覆蓋那對耦合</li><li>換一個元件，impact 自動算出要重跑什麼、要花多少集</li></ul></div>
+    <div class="card llm"><h4>LLM 的位置</h4><ul><li>不放在部署的執行路徑上；只提案，由 gate 與模擬決定</li><li>gate 的離線檢查越準，花在模擬上的時間越少</li></ul></div>
+    <div class="card plan"><h4>移植時要換掉的</h4><ul><li>技能常數與 IK 設定、感知提示詞與外參、VLA checkpoint</li><li>檢查器門檻（要重新校準並在新 seed 上驗）</li><li>登錄檔從空的開始，按 SOP 一個個准入</li></ul></div>
+  </div>
+</section>
+
+<section id="next">
+  <h2><span class="no">11</span>還沒做的</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>里程碑</th><th>要準備什麼、怎麼做</th><th>驗收門檻</th><th>沿用</th></tr></thead>
+    <tbody>
+      <tr><td>M6 示範 → 技能</td><td>錄一段倒水示範（ZED 2i＋Manus＋PICO）→ V2D 物體軌跡 → SOP ①–⑧</td><td>DR 開、新 seed 90–95%</td><td>M1 SOP、M2 登錄</td></tr>
+      <tr><td>M7 人類修正 → 技能</td><td>對沒能復原的失敗錄遙操作修正 → 分段分群（Recova 式）→ 候選技能</td><td>新失敗狀態 ≥ 90%</td><td>M3 路由、M5 gate</td></tr>
+      <tr><td>M8 RL 規模擴充</td><td>Pegasus headless 平行訓練，GUI 錄影抽驗</td><td>與本機 GUI 版一致</td><td>R2 benchmark</td></tr>
+      <tr><td>M9 實機殘差微調</td><td>實機量測介面、安全界限、SAC 少量微調（ResFiT 式）</td><td>另訂</td><td>M8 殘差、M5 gate</td></tr>
+    </tbody></table></div>
+  <ul class="list">
+    <li>接觸幾何的獨立驗證（保留 seed 或真實碰撞網格），之後 gate 的接觸檢查才能當硬性拒絕。</li>
+    <li>回到 idle 時偶爾推到杯子（4151、4218），從 v1 起就存在。</li>
+    <li><code>pour()</code> 的瓶子與櫃子位置仍用固定場景值，還沒接感知。</li>
+    <li>4127、4183、3510、3569、3685 是運動學極限，除非要求，不在範圍內。</li>
+  </ul>
+</section>
+
+<footer>
+  <p>相關報告：
+    <a href="https://claude.ai/artifact/9nw63mnsehpAcyM9KUHbNd">進度總覽</a> ·
+    <a href="https://claude.ai/artifact/Wnw258mjeKxqpHcZ3d1Rxb">流程播放器</a> ·
+    <a href="https://claude.ai/artifact/ExZjMPP2R8dBUMJwggwbmz">M1</a> ·
+    <a href="https://claude.ai/artifact/GoF8gKxzVtCGCWpX3Xojnu">M2</a> ·
+    <a href="https://claude.ai/artifact/LzdYDSpH3rpZmyKYdpPaZp">M3</a> ·
+    <a href="https://claude.ai/artifact/1g5UdgsDK4nkuTcraMnsjg">M4</a> ·
+    <a href="https://claude.ai/artifact/Bd99j1BZ6iju9jmxVNMcK9">M5</a></p>
+  <p>本頁由 <code>agents/openarm-agentbot/reports/report_deploy/build.py</code> 從 <code>registry.json</code>、<code>DEPLOYED.json</code>、<code>graph_pour_water_v3.json</code> 產生（2026-11-24）。</p>
+</footer>
+</div>

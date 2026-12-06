@@ -1,0 +1,3 @@
+[submodule "engines/vla/FluxVLA"]
+	path = engines/vla/FluxVLA
+	url = https://github.com/FluxVLA/FluxVLA.git

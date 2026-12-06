@@ -1,0 +1,25 @@
+def _pick_mug(self, shift):
+        self._dz0 = self._api.check_quiet()["mug_dz_m"]  # mug height before the pick (0.8 cm when on the mat)
+        api = self._api
+        if not self._released:  # a failed grasp leaves the fingers closed on nothing: open them in place
+            api.set_grasp_state("left", None)
+            api.set_fingers("left", "open")
+        self._released = False
+        poses = self._shifted("mug", shift)
+        self._residual_held = self._grasp_residual is not None
+        if self._grasp_residual is not None:
+            self._grasp_residual.run(api, self._pick, poses["mug"], pose_offsets=self._handoff_offsets)
+        else:
+            api.run_skills([self._pick], continuation=True, pose_offsets=self._handoff_offsets, object_poses=poses)
+        # The skill's leave move is DR-randomized (+-3 cm in z): P4.2 verify of recover.mug_near_mat.v1 had 7/16
+        # grasps that held the mug but rose only 1.1-1.9 cm, below the 2 cm "holding" check. Finish the lift.
+        c = api.check_quiet()
+        if 0.003 <= c["mug_dz_m"] - self._dz0 < PICK_LIFT_M and c["mug_tilt_deg"] <= UPRIGHT_MAX_TILT_DEG:
+            pose = api.hand_pose("left")
+            rise = PICK_LIFT_M - (c["mug_dz_m"] - self._dz0)
+            api.move_hand("left", {"pos": np.asarray(pose["measured_pos"], float) + [0.0, 0.0, rise],
+                                   "quat": pose["measured_quat"]})
+        self._holding = api.check_quiet()["mug_dz_m"] - self._dz0 >= HANDOFF_LIFT_M and \
+            api.check_quiet()["mug_tilt_deg"] <= UPRIGHT_MAX_TILT_DEG
+        if not self._holding:
+            self._api.set_grasp_state("left", None)

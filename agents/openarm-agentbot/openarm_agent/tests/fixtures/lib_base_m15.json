@@ -1,0 +1,420 @@
+{
+ "skills": [
+  {
+   "id": "recover.mug_near_mat.v1",
+   "version": 1,
+   "trigger": "mug_near_mat",
+   "kind": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "skill_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "skill_place",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "status": "admitted",
+   "origin": "learn_mug_near_mat:3100",
+   "note": "Applies when the mug is upright near the mat but not placed and not held; proceed to placement only after the grasp passes shake_check, and pour only after placement succeeds.",
+   "evidence": {
+    "verify_n": 20,
+    "verify_pass": 16,
+    "verify_seeds": [
+     3110,
+     3111,
+     3112,
+     3113,
+     3114,
+     3115,
+     3116,
+     3117,
+     3118,
+     3119,
+     3120,
+     3121,
+     3122,
+     3123,
+     3124,
+     3125,
+     3126,
+     3127,
+     3128,
+     3129
+    ],
+    "m1_3": {
+     "seeds": "3550-3599",
+     "dep_base": 49,
+     "dep_r2": 49,
+     "n": 50,
+     "gate": "perception_proprio_only decisions (--deploy_verifiers + R3-F/G flags)",
+     "labeled": {
+      "3569": "kinematic limit"
+     },
+     "report": "agents/openarm-agentbot/var/runs/m1_3/REPORT_B.md"
+    }
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v1",
+   "version": 1,
+   "trigger": "mug_on_table",
+   "kind": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "to_pick_approach",
+     {}
+    ],
+    [
+     "vla_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "to_place_approach",
+     {}
+    ],
+    [
+     "vla_place",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "code": null,
+   "status": "rejected",
+   "origin": "learn_mug_on_table:3200",
+   "note": "Applies when the mug is upright on the table, not held or placed, and the bottle is upright; proceed to placement only after the grasp passes shake_check and pour only after successful placement.",
+   "evidence": {
+    "verify_n": 20,
+    "verify_pass": 16,
+    "verify_seeds": [
+     3210,
+     3211,
+     3212,
+     3213,
+     3214,
+     3215,
+     3216,
+     3217,
+     3218,
+     3219,
+     3220,
+     3221,
+     3222,
+     3223,
+     3224,
+     3225,
+     3226,
+     3227,
+     3228,
+     3229
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_near_mat.v2",
+   "version": 2,
+   "trigger": "mug_near_mat",
+   "kind": "code",
+   "steps": [],
+   "code": "s = api.check()\npicks = 0\nplaces = 0\nwhile not s['mug_placed'] and picks < 2 and places < 2:\n    if s['mug_tilt_deg'] > 45 or s['bottle_tilt_deg'] > 45 or s['bottle_dz_cm'] < -10:\n        break\n    s = api.release()\n    api.estimate()\n    s = api.check()\n    if s['mug_placed']:\n        break\n    s = api.skill_pick()\n    picks += 1\n    if not s['holding_mug']:\n        continue\n    s = api.shake_check()\n    if not s.get('passed', False):\n        s = api.release()\n        continue\n    s = api.skill_place()\n    places += 1\n    if not s['mug_placed'] and s['holding_mug'] and places < 2:\n        s = api.skill_place()\n        places += 1\ns = api.check()\nif s['mug_placed']:\n    print(api.pour())\nelse:\n    print('Recovery incomplete; pour withheld.', s)",
+   "status": "rejected",
+   "origin": "revise:recover.mug_near_mat.v1",
+   "note": "For mug_near_mat, skip unnecessary grasps, verify grip strength, re-estimate before re-picking, and retry within the two-call limits.",
+   "evidence": {
+    "revise_tokens": {
+     "input": 9067,
+     "output": 757
+    },
+    "verify_n": 20,
+    "verify_pass": 17,
+    "verify_seeds": [
+     3130,
+     3131,
+     3132,
+     3133,
+     3134,
+     3135,
+     3136,
+     3137,
+     3138,
+     3139,
+     3140,
+     3141,
+     3142,
+     3143,
+     3144,
+     3145,
+     3146,
+     3147,
+     3148,
+     3149
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v2",
+   "version": 2,
+   "trigger": "mug_on_table",
+   "kind": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "skill_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "skill_place",
+     {}
+    ],
+    [
+     "release",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "code": null,
+   "status": "candidate",
+   "origin": "hybrid:3",
+   "note": "Applies when the failed pick leaves the mug upright on the table and unheld, with the bottle upright.",
+   "evidence": {}
+  },
+  {
+   "id": "recover.bottle_knocked.v1",
+   "version": 1,
+   "trigger": "bottle_knocked",
+   "kind": "abort",
+   "steps": [],
+   "code": null,
+   "status": "admitted",
+   "origin": "hybrid:15",
+   "note": "agent gave up: unrecoverable",
+   "evidence": {
+    "give_ups": [
+     "hybrid:15",
+     "hybrid:21"
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_tipped.v1",
+   "version": 1,
+   "trigger": "mug_tipped",
+   "kind": "abort",
+   "steps": [],
+   "code": null,
+   "status": "admitted",
+   "origin": "hybrid:39",
+   "note": "agent gave up: unrecoverable",
+   "evidence": {
+    "give_ups": [
+     "hybrid:39",
+     "hybrid:40"
+    ]
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v3",
+   "version": 3,
+   "trigger": "mug_on_table",
+   "kind": "code",
+   "steps": [],
+   "code": "print(\"Failure type: mug_on_table\")\ns = api.check()\nvla_picks = skill_picks = vla_places = skill_places = 0\n\nfor attempt in range(5):\n    if s[\"task_done\"] or s[\"mug_placed\"]:\n        break\n    if s[\"bottle_dz_cm\"] < -10 or s[\"bottle_tilt_deg\"] > 45:\n        break\n    if s[\"mug_tilt_deg\"] > 45:\n        break\n\n    if not s[\"holding_mug\"]:\n        s = api.release()\n        s = api.estimate()\n        if s[\"mug_placed\"]:\n            break\n\n        on_mat = s[\"mug_dz_cm\"] > 0.4\n        if skill_picks < 2 and (on_mat or vla_picks > 0):\n            skill_picks += 1\n            s = api.skill_pick()\n        elif not on_mat and vla_picks < 2:\n            s = api.to_pick_approach()\n            vla_picks += 1\n            s = api.vla_pick()\n        else:\n            break\n\n        if s[\"mug_placed\"]:\n            break\n        if not s[\"holding_mug\"]:\n            continue\n\n    s = api.shake_check()\n    if not s[\"passed\"]:\n        if s[\"mug_tilt_deg\"] > 45:\n            break\n        s = api.release()\n        continue\n\n    if skill_places < 2:\n        skill_places += 1\n        s = api.skill_place()\n    elif vla_places < 2:\n        s = api.to_place_approach()\n        vla_places += 1\n        s = api.vla_place()\n    else:\n        break\n\ns = api.check()\nif s[\"task_done\"]:\n    print(\"DONE\")\nelif s[\"mug_placed\"]:\n    s = api.pour()\n    print(s)\nelse:\n    print(s)",
+   "status": "rejected",
+   "origin": "revise:recover.mug_on_table.v1",
+   "note": "revised from verification failures of v1 (python reply)",
+   "evidence": {
+    "verify_n": 30,
+    "verify_pass": 25,
+    "verify_seeds": [
+     3300,
+     3301,
+     3302,
+     3303,
+     3304,
+     3305,
+     3306,
+     3307,
+     3308,
+     3309,
+     3310,
+     3311,
+     3312,
+     3313,
+     3314,
+     3315,
+     3316,
+     3317,
+     3318,
+     3319,
+     3320,
+     3321,
+     3322,
+     3323,
+     3324,
+     3325,
+     3326,
+     3327,
+     3328,
+     3329
+    ],
+    "verify_same_seeds_as_p4": {
+     "n": 20,
+     "pass": 18,
+     "seeds": [
+      3230,
+      3231,
+      3232,
+      3233,
+      3234,
+      3235,
+      3236,
+      3237,
+      3238,
+      3239,
+      3240,
+      3241,
+      3242,
+      3243,
+      3244,
+      3245,
+      3246,
+      3247,
+      3248,
+      3249
+     ]
+    }
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v4",
+   "version": 4,
+   "trigger": "mug_on_table",
+   "kind": "program",
+   "steps": [
+    [
+     "release",
+     {}
+    ],
+    [
+     "estimate",
+     {}
+    ],
+    [
+     "skill_pick",
+     {}
+    ],
+    [
+     "shake_check",
+     {}
+    ],
+    [
+     "skill_place",
+     {}
+    ],
+    [
+     "pour",
+     {}
+    ]
+   ],
+   "status": "admitted",
+   "origin": "M1-4: same program as recover.mug_near_mat.v1 (admitted in M1-3, perception-gated)",
+   "evidence": {
+    "diagnose": {
+     "seeds": "3600-3649",
+     "base": 50,
+     "r2": 50
+    },
+    "fresh": {
+     "seeds": "3650-3699",
+     "base": 47,
+     "r2": 48,
+     "n": 50
+    },
+    "gate": ">=45/50 per grasp, perception_proprio_only decisions",
+    "labeled": {
+     "3685": "kinematic limit",
+     "3659": "pour stage (GT pour, M1-5)",
+     "3678_base": "base grasp range at yaw 40.6 deg"
+    },
+    "requires": "repair.py _park_view (final_source_sha256 ab451c4f)"
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v5",
+   "version": 5,
+   "trigger": "mug_on_table",
+   "kind": "code",
+   "steps": [],
+   "code": "s = api.release()\napi.estimate()\ns = api.skill_pick()\nif not s['holding_est']:\n    # M1-4 fresh 3678 base: the grasp closed on nothing (mug rise 0); look again and re-pick once.\n    s = api.release()\n    api.estimate()\n    s = api.skill_pick()\ns = api.shake_check()\ns = api.skill_place()\nprint(api.pour())\n",
+   "status": "rejected",
+   "origin": "M1-4: v4 + one pick retry (fresh 3678 base miss)",
+   "evidence": {
+    "fix_rerun": {
+     "3678_base": "same miss twice at the same pose"
+    }
+   }
+  },
+  {
+   "id": "recover.mug_on_table.v6",
+   "version": 6,
+   "trigger": "mug_on_table",
+   "kind": "code",
+   "steps": [],
+   "code": "s = api.release()\napi.estimate()\ns = api.skill_pick()\nif not s['holding_est']:\n    # M1-4 fresh 3678 base: at mug yaw ~40 deg the grasp closed beside the mug, twice at the same pose (v5).\n    # Re-pick once with the grasp turned 30 deg back toward the mug's nominal yaw.\n    s = api.release()\n    e = api.estimate()\n    yaw = e.get('mug_yaw_deg') or 0.0\n    s = api.skill_pick(dyaw_deg=-30.0 if yaw > 0 else 30.0)\ns = api.shake_check()\ns = api.skill_place()\nprint(api.pour())\n",
+   "status": "rejected",
+   "origin": "M1-4: v4 + one re-pick with the grasp turned 30 deg toward nominal yaw (fresh 3678 base)",
+   "evidence": {
+    "fix_rerun": {
+     "3678_base": "retry branch never ran; first grasp held at 22 deg tilt, landed 56-65 mm off leaning 28 deg; pour refused"
+    },
+    "note": "rotated-grasp code removed"
+   }
+  }
+ ]
+}

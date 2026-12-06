@@ -1,0 +1,13 @@
+{
+  "diagnosis": "Six of nine episodes report tilting before the VLA pick stop; five subsequently fail with mug_tipped. This supports testing an upstream pick-path change rather than changing the downstream placement gate. GT tilt and success fields are diagnostic evidence only. The existing skill recovery path also has three mug_on_table errors, so its reliability remains unresolved.",
+  "ops": [
+    {
+      "op": "redirect",
+      "src": "approach_pick",
+      "on": "done",
+      "dst": "recover_pick"
+    }
+  ],
+  "new_components": [],
+  "expected_effect": "Route directly from the pick approach into the existing skill-based recovery dispatcher, bypassing both VLA segments and retaining its holding, upright, and placement checks. This tests whether avoiding the VLA pick prevents the observed pre-stop tipping. It does not fix the existing mug_on_table skill errors, and improved success is unverified. No deployable decision uses GT."
+}

@@ -4,7 +4,7 @@ We do NOT reimplement launching or downloading — ``run_finetune`` already laun
 training detached (``setsid``+``nohup``, survives disconnect) and ``download``s a
 sha256-verified zip. This module:
 
-  * builds the run_finetune ``cfg`` from the active profile, injecting the detected GPU id,
+  * builds the run_finetune ``cfg`` from the active model, injecting the detected GPU id,
   * preflights the remote env (``import gr00t``) so a broken conda/uv env fails fast,
   * starts the run (or re-attaches to an existing one after a restart),
   * tails the server log, parsing step/loss/lr into ``logs/metrics.jsonl`` for the report
@@ -25,55 +25,30 @@ import pegasus as pg
 import run_finetune as rf
 import pipeline_config as pc
 import pipeline_progress as pp
+import training_plugin as tplug
 from gpu_monitor import connect_with_retry
 from pipeline_logging import get_logger
-from pipeline_paths import LOGS_DIR, METRICS_PATH
+from pipeline_retry import retry
+from pipeline_paths import LOGS_DIR, METRICS_PATH, REPO_ROOT
 
 log = get_logger("training")
-
-_RE_PROGRESS = re.compile(r"(\d+)\s*/\s*(\d+)\s*\[")          # tqdm "48721/100000 [..]"
-_RE_LOSS = re.compile(r"'loss':\s*([0-9.eE+-]+)")
-_RE_LR = re.compile(r"'learning_rate':\s*([0-9.eE+-]+)")
-_RE_GRAD = re.compile(r"'grad_norm':\s*([0-9.eE+-]+)")
-_RE_EVAL = re.compile(r"'eval_loss':\s*([0-9.eE+-]+)")   # 'eval_loss' won't match _RE_LOSS
-
-
-def _f(m):
-    return float(m.group(1)) if m else None
 
 
 # --------------------------------------------------------------------------- #
 #  Pure helpers (unit-tested)
 # --------------------------------------------------------------------------- #
-def extract_metrics(text: str, last_step: int = 0, last_total: int = 0, train_total=None):
-    """Scan log text; return (records, last_step, last_total).
-
-    Each record is stamped with the most recent tqdm step. HF training lines look like
-    ``{'loss': L, 'grad_norm': G, 'learning_rate': LR}`` -> a record with loss/lr/grad_norm;
-    eval lines ``{'eval_loss': E, ...}`` -> a separate record with eval_loss.
-
-    ``train_total`` (= max_steps): when given, only progress bars with that total update the
-    step, so eval/checkpoint-loading bars (small totals) don't hijack the training step.
-    """
+def extract_metrics(plugin, text: str, last_step: int = 0, last_total: int = 0, train_total=None):
+    """Scan log text via the active plugin's parse_progress_line; return (records, last_step, last_total)."""
     records = []
     for line in text.splitlines():
-        m = _RE_PROGRESS.search(line)
+        m = re.search(r"(\d+)\s*/\s*(\d+)\s*\[", line)   # tqdm progress marker (model-agnostic)
         if m:
             st, tot = int(m.group(1)), int(m.group(2))
             if train_total is None or tot == train_total:
                 last_step, last_total = st, tot
-        lm = _RE_LOSS.search(line)
-        if lm:
-            records.append({
-                "step": last_step, "total": last_total,
-                "loss": float(lm.group(1)),
-                "lr": _f(_RE_LR.search(line)),
-                "grad_norm": _f(_RE_GRAD.search(line)),
-            })
-        em = _RE_EVAL.search(line)
-        if em:
-            records.append({"step": last_step, "total": last_total,
-                            "eval_loss": float(em.group(1))})
+        rec = plugin.parse_progress_line(line)
+        if rec is not None:
+            records.append({**rec, "step": rec.get("step", last_step), "total": rec.get("total", last_total)})
     return records, last_step, last_total
 
 
@@ -94,46 +69,52 @@ def compute_eta(base_t, base_step, cur_step, total, now):
     return elapsed, eta
 
 
-def build_finetune_cfg(config: dict, profile: dict, gpu_id: int) -> dict:
-    """Assemble the dict ``run_finetune``'s stage functions expect, for this profile/GPU.
+def _resolve_repo_relative(path_str: str) -> Path:
+    """A relative checkpoint_output_dir is resolved against REPO_ROOT, not the process
+    cwd -- same rule downloader.extract_to_checkpoint_dir already applies, kept here so
+    both the raw-zip staging dir and the final extraction dir agree."""
+    p = Path(path_str)
+    return p if p.is_absolute() else REPO_ROOT / p
 
-    Mirrors ``run_finetune.default_config`` but is config-driven and GPU-parameterized.
-    ``env_activate`` maps onto the wrapper's ``conda_activate`` slot (``true`` for uv).
-    """
-    output_dir = str(profile["output_dir"])
+
+def build_finetune_cfg(config: dict, model_cfg: dict, plugin, gpu_id: int, dataset_path: Path) -> dict:
+    """Assemble the dict the wrapper-script generator expects, using the active plugin
+    for everything model-specific (train command, checkpoint packaging).
+
+    ``build_train_command`` is called BEFORE ``resolve_best_checkpoint``/``package_checkpoint``
+    (deliberately, not just in dict-literal order): some plugins (e.g. gr00t_n17) only know
+    the final checkpoint's name via internal state set as a side effect of building the
+    train command (max_steps). A placeholder checkpoint path can select the wrong checkpoint."""
+    output_dir = str(model_cfg["output_dir"])
     base = os.path.basename(output_dir)
-    max_steps = profile["max_steps"]
-    keep = f"checkpoint-{max_steps}"
-    cleanup = (f"find . -maxdepth 1 -type d -name 'checkpoint-*' "
-               f"! -name {shlex.quote(keep)} -exec rm -rf {{}} +")
     zip_name = base + ".zip"
-    # Ship the inference-ready top-level model (config + model-*.safetensors + experiment_cfg +
-    # processor/) PLUS checkpoint-*/trainer_state.json — the full HF log_history (step/loss/lr/
-    # grad_norm/eval) used for the training curve. EXCLUDE only the heavy resume-only tensors in
-    # the checkpoint (optimizer ~13 GB, the duplicate model shards, rng, scheduler) so the transfer
-    # stays ~the model size instead of doubling.
-    ckpt_heavy = " ".join(
-        shlex.quote(f"{base}/checkpoint-*/{p}")
-        for p in ("optimizer.pt", "model-*.safetensors", "rng_state.pth", "scheduler.pt"))
-    zip_cmd = (f"rm -f {shlex.quote(zip_name)} && zip -r -y {shlex.quote(zip_name)} "
-               f"{shlex.quote(base + '/')} -x {ckpt_heavy}")
+    model_cfg = {**model_cfg, "gpu": gpu_id}
+    train_cmd = plugin.build_train_command(model_cfg, dataset_path)
+    checkpoint_dir = plugin.resolve_best_checkpoint(Path(output_dir))
+    package = plugin.package_checkpoint(checkpoint_dir, Path(zip_name))
     return dict(
-        conda_activate=str(profile["env_activate"]),     # wrapper slot name; 'true' for uv
-        train_cwd=str(profile["train_cwd"]),
-        train_cmd=pc.build_train_cmd(profile, gpu_id),
+        conda_activate=str(model_cfg["env_activate"]),
+        train_cwd=str(model_cfg["train_cwd"]),
+        train_cmd=train_cmd,
         output_dir=output_dir,
-        keep_checkpoint=keep,
-        cleanup_cmd=cleanup,
+        keep_checkpoint=package["keep_checkpoint"],
+        cleanup_cmd=package["cleanup_cmd"],
         zip_parent=os.path.dirname(output_dir),
         zip_name=zip_name,
-        zip_cmd=zip_cmd,
-        local_dir=str(config["local"]["download_dir"]),
+        zip_cmd=package["zip_cmd"],
+        # Stage the raw .zip in the SAME per-model directory it's extracted into
+        # (plugin.checkpoint_output_dir), not the old flat config["local"]["download_dir"]
+        # (hardcoded to .../checkpoints/gr00t/ from before dm05 existed) -- that put every
+        # model's raw zip in the gr00t/ folder regardless of which model actually trained,
+        # violating the licence-boundary intent (Gemma-derived dm05 artifacts should never
+        # sit under gr00t/) even though extract_to_checkpoint_dir's own destination was
+        # already correct. Found live 2026-09-25, Task 11's dm05 100k run's first DOWNLOADING
+        # stage. Same absolute/relative resolution as extract_to_checkpoint_dir.
+        local_dir=str(_resolve_repo_relative(plugin.checkpoint_output_dir)),
         state_root=str(config["pegasus"]["state_root"]),
         poll=int(config["training"]["monitor_interval_sec"]),
         run_name=os.path.basename(output_dir),
-        max_steps=int(max_steps),                        # = training tqdm total (filters eval bars)
-        # Injected into the detached job's ENV at launch (not the logged command) so wandb
-        # logs to the per-user account from the gitignored config; "" => not set.
+        max_steps=int(model_cfg.get("max_steps") or 0),
         wandb_api_key=str((config.get("wandb") or {}).get("api_key", "") or ""),
     )
 
@@ -141,12 +122,12 @@ def build_finetune_cfg(config: dict, profile: dict, gpu_id: int) -> dict:
 # --------------------------------------------------------------------------- #
 #  Live operations
 # --------------------------------------------------------------------------- #
-def preflight(s, profile: dict) -> None:
+def preflight(s, model_cfg: dict) -> None:
     """Fail fast if the remote env can't ``import gr00t`` before a multi-hour run."""
-    check = profile.get("import_check")
+    check = model_cfg.get("import_check")
     if not check:
         return
-    cmd = f"cd {shlex.quote(str(profile['train_cwd']))} && {profile['env_activate']} && {check}"
+    cmd = f"cd {shlex.quote(str(model_cfg['train_cwd']))} && {model_cfg['env_activate']} && {check}"
     log.info("Preflight env check: %s", check)
     out, rc = pg.sh(s, cmd, timeout=600)
     if rc != 0:
@@ -180,12 +161,19 @@ def _wait_started(s, state_rel: str, timeout: int = 120) -> bool:
     Uses the reliable /files endpoint (not the kernel websocket), so it works even when
     the launch ack stalled under load.
     """
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if rf.read_text(s, f"{state_rel}/status"):     # wrapper writes RUNNING at start
-            return True
-        time.sleep(5)
-    return bool(rf.read_text(s, f"{state_rel}/status"))
+    class _StatusNotReady(Exception):
+        pass
+
+    def status_exists():
+        if not rf.read_text(s, f"{state_rel}/status"):
+            raise _StatusNotReady("status file has not appeared")
+        return True
+
+    try:
+        return retry(status_exists, attempts=max(1, (timeout + 4) // 5 + 1), interval=5,
+                     label="training start", exceptions=(_StatusNotReady,))
+    except RuntimeError:
+        return False
 
 
 def _launch(s, cfg: dict, state) -> dict:
@@ -203,7 +191,8 @@ def _launch(s, cfg: dict, state) -> dict:
     info = {"runid": runid, "state_abs": state_abs, "state_rel": state_rel,
             "zip_name": cfg["zip_name"], "started": datetime.datetime.now().isoformat()}
     state.record_outputs(runid=runid, state_abs=state_abs,        # persist BEFORE launching
-                         state_rel=state_rel, zip_name=cfg["zip_name"])
+                         state_rel=state_rel, zip_name=cfg["zip_name"],
+                         runid_history=_next_runid_history(state, runid))
 
     log.info("Launching run %s (detached) ...", runid)
     pg.put_file(s, rf._tmp_write(rf.wrapper_script(cfg, state_abs), "wrapper.sh"),
@@ -244,21 +233,35 @@ def start_or_reattach(s, cfg: dict, state) -> dict:
     return _launch(s, cfg, state)
 
 
-def _prior_segment_logs(s, cfg: dict, info: dict) -> list[str]:
+def _next_runid_history(state, runid: str) -> list[str]:
+    """This pipeline run's launch history plus ``runid`` (``--reset`` wipes state -> empty)."""
+    return list(state.get("runid_history") or []) + [runid]
+
+
+def _prior_segment_logs(s, cfg: dict, info: dict, state=None) -> list[str]:
     """run.log paths of EARLIER relaunches for this output_dir (excludes the live run), ordered.
 
     Each ``--resume`` relaunch made a fresh ``<run_name>_<ts>`` state dir whose run.log holds
     only the post-resume steps; reading these first (chronologically) rebuilds the full
     pre-resume curve so the dashboard/report show step 0 → now, not just since the last resume.
+
+    Only launches recorded in THIS pipeline run's ``runid_history`` count: a ``--reset`` fresh
+    start must not backfill an earlier, aborted run of the same run_name as a resume segment.
+    States written before the history existed fall back to the state-dir glob.
     """
-    run_name, root = cfg["run_name"], cfg["state_root"]
-    out, _ = pg.sh(s, f"ls -d {shlex.quote(root)}/{shlex.quote(run_name)}_* 2>/dev/null | sort")
+    root = cfg["state_root"]
     cur = str(info["state_abs"]).rstrip("/")
+    history = state.get("runid_history") if state is not None else None
+    if history is not None:
+        return [pg.relpath(f"{root}/{rid}") + "/run.log" for rid in history
+                if f"{root}/{rid}".rstrip("/") != cur]
+    run_name = cfg["run_name"]
+    out, _ = pg.sh(s, f"ls -d {shlex.quote(root)}/{shlex.quote(run_name)}_* 2>/dev/null | sort")
     dirs = [d.strip().rstrip("/") for d in out.splitlines() if d.strip()]
     return [pg.relpath(d) + "/run.log" for d in dirs if d != cur]
 
 
-def monitor(s, cfg: dict, info: dict, state) -> bool:
+def monitor(s, cfg: dict, info: dict, state, plugin) -> bool:
     """Tail the server log until DONE/FAILED; stream metrics to logs/metrics.jsonl.
 
     Rebuilds metrics.jsonl from scratch each call so restarts never duplicate points. To show
@@ -288,10 +291,10 @@ def monitor(s, cfg: dict, info: dict, state) -> bool:
                     latest[k] = r[k]
 
     # Backfill the full curve from earlier relaunch segments (each read once, fully).
-    prior = _prior_segment_logs(s, cfg, info)
+    prior = _prior_segment_logs(s, cfg, info, state)
     for i, rel in enumerate(prior):
         full = rf.fetch(s, rel, 0).decode("utf-8", "replace")
-        recs, last_step, last_total = extract_metrics(full, last_step, last_total, train_total)
+        recs, last_step, last_total = extract_metrics(plugin, full, last_step, last_total, train_total)
         _write(recs, i)
     metrics_f.flush()
     cur_seg = len(prior)                                     # the live run is the last segment
@@ -304,7 +307,7 @@ def monitor(s, cfg: dict, info: dict, state) -> bool:
                     text = chunk.decode("utf-8", "replace")
                     log_off += len(chunk)
                     recs, last_step, last_total = extract_metrics(
-                        text, last_step, last_total, train_total=train_total)
+                        plugin, text, last_step, last_total, train_total=train_total)
                     _write(recs, cur_seg)
                     metrics_f.flush()
                 status = rf.read_text(s, f"{state_rel}/status")
@@ -345,18 +348,20 @@ def _count_lines(path: Path) -> int:
         return 0
 
 
-def run(config: dict, state) -> None:
+def run(config: dict, state, plugin) -> None:
     """TRAINING stage entry point. Raises on failure so the runner records it & stops."""
     gpu_id = state.get("gpu_id")
     if gpu_id is None:
         raise SystemExit("no gpu_id in state; GPU_WAIT must run first")
-    _, profile = pc.resolve_profile(config, state.profile)
-    cfg = build_finetune_cfg(config, profile, gpu_id)
+    _, model_cfg = pc.resolve_model(config, state.model)
     s = connect_with_retry(config)
+    dataset_path = plugin.prepare_dataset(
+        model_cfg["dataset_key"], {**model_cfg, "gpu": state.get("gpu_id")}, s=s)
+    cfg = build_finetune_cfg(config, model_cfg, plugin, gpu_id, dataset_path)
     if not state.get("runid"):                   # only preflight before a fresh launch
-        preflight(s, profile)
+        preflight(s, model_cfg)
     info = start_or_reattach(s, cfg, state)
-    if not monitor(s, cfg, info, state):
+    if not monitor(s, cfg, info, state, plugin):
         raise RuntimeError("training failed (see logs/training.log)")
     state.record_outputs(output_dir=cfg["output_dir"], zip_name=cfg["zip_name"])
 
@@ -368,12 +373,22 @@ def stop_run(config: dict, state) -> str:
     recorded PID is wrong/dead), so the reliable kill targets every process whose argv
     contains our UNIQUE output_dir name — only this run's processes match, never another
     user's job on the shared box.
+
+    (Not called through the pipeline's plugin-threading path — ``--stop`` is a standalone
+    CLI action — so the active model's plugin is resolved here directly from the
+    recorded ``state.model``, same as ``run_pipeline`` does at the top of a normal run.)
     """
     runid = state.get("runid")
     if not runid:
         return "no active run recorded in state; nothing to stop"
-    _, profile = pc.resolve_profile(config, state.profile)
-    cfg = build_finetune_cfg(config, profile, state.get("gpu_id") or 0)
+    _, model_cfg = pc.resolve_model(config, state.model)
+    plugin = tplug.load_plugin(state.model)
+    # No session needed here (stop only reads cfg["output_dir"] to build a kill pattern; it
+    # never launches training) -- prepare_dataset(..., s=None) skips the Pegasus reuse-check
+    # and just resolves the plugin's own dataset path/dir, same as before this dataset_path
+    # was threaded through explicitly.
+    dataset_path = plugin.prepare_dataset(model_cfg["dataset_key"], model_cfg)
+    cfg = build_finetune_cfg(config, model_cfg, plugin, state.get("gpu_id") or 0, dataset_path)
     s = connect_with_retry(config)
     # Kill by the run's unique output_dir in the process argv. (wrapper.pid is unreliable
     # under setsid, so rf.stop's PGID kill was a no-op here — dropped.)

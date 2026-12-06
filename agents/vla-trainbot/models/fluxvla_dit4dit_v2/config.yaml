@@ -1,0 +1,21 @@
+# agents/vla-trainbot/models/fluxvla_dit4dit_v2/config.yaml
+# Reference copy of this model's config shape (the real values live in the gitignored
+# harness/config/config.yaml under `models.fluxvla_dit4dit_v2`; see config.example.yaml for
+# the commented template). Launch: python agents/vla-trainbot/trainbot.py run --model fluxvla_dit4dit_v2 --reset
+train_cwd: /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA
+env_activate: 'source /data/VLA/tingying/IsaacLab-GR00T/engines/vla/FluxVLA/.venv/bin/activate'
+import_check: 'python -c "import fluxvla"'
+fluxvla_config: /data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm/configs/dit4dit_openarm_o6_pourwater_v2.py
+view_tool: /data/VLA/tingying/IsaacLab-GR00T/engines/vla/fluxvla_openarm/tools/make_lerobot_v21_view.py
+h100_datasets_dir: /data/VLA/datasets
+dataset_key: OpenArm_O6_PourWater_Sim_Dataset_0519          # the v2.0 SOURCE (reuse-check)
+dataset_path: /data/VLA/datasets/OpenArm_O6_PourWater_Sim_Dataset_0519_lerobotv21   # v2.1 view FluxVLA reads
+output_dir: /data/VLA/tingying/IsaacLab-GR00T/artifacts/checkpoints/fluxvla/dit4dit/dit4dit_pourwater_v2_aug_sd_20k_0928
+max_steps: 20000         # v2 recipe: 20K cosine schedule (v1: 150000)
+nproc_per_node: 1
+tmpdir: /data/tmp
+hf_home: /data/.cache/huggingface
+force_gpu: 0              # Pegasus GPU1 is held by another user's job; overrides training.force_gpu
+auto_resume: true         # a relaunch into the same output_dir continues from latest-checkpoint.pt
+per_device_batch_size: 4  # -> FLUXVLA_DIT4DIT_BS (bs4, no grad accumulation)
+grad_checkpointing: true  # -> FLUXVLA_DIT4DIT_GRAD_CKPT (bs4 without it OOMs on 80 GB)

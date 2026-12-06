@@ -1,0 +1,9 @@
+reports/**/v/
+reports/**/videos/
+reports/**/source_media/
+reports/**/media/
+reports/**/calls/
+*.pptx
+*.mp4
+*.npz
+__pycache__/

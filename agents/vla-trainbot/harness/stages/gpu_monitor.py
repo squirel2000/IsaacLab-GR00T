@@ -45,15 +45,26 @@ def wait_for_idle_gpu(s, config: dict, poll_seconds: int | None = None,
     return h100.wait_for_idle_gpu(s, config, poll_seconds=poll_seconds, max_rounds=max_rounds)
 
 
+def forced_gpu(config: dict, state) -> int | None:
+    """The GPU pin for this run: ``models.<state.model>.force_gpu`` when that model's block
+    sets it (non-null), else the global ``training.force_gpu``. Models without the key keep
+    today's global-only behavior."""
+    models = config.get("models") or {}
+    name = getattr(state, "model", None) or config.get("active_model")
+    per_model = (models.get(name) or {}).get("force_gpu") if name else None
+    return per_model if per_model is not None else config["training"].get("force_gpu")
+
+
 def run(config: dict, state) -> int:
     """GPU_WAIT stage entry point: connect, pick a GPU, record it, return it.
 
-    ``training.force_gpu`` (0/1) pins a specific GPU and skips idle-waiting; otherwise wait for
-    an idle one in ``training.gpu_priority`` order.
+    ``training.force_gpu`` (0/1) -- or the active model's own ``models.<name>.force_gpu`` --
+    pins a specific GPU and skips idle-waiting; otherwise wait for an idle one in
+    ``training.gpu_priority`` order.
     """
     s = connect_with_retry(config)
     t = config["training"]
-    forced = t.get("force_gpu")
+    forced = forced_gpu(config, state)
     if forced is not None:
         gpu_id = int(forced)
         g = next((x for x in query_gpus(s) if x["index"] == gpu_id), None)
@@ -61,7 +72,7 @@ def run(config: dict, state) -> int:
                   or g["mem_gb"] >= float(t["gpu_idle_threshold_mem_gb"])):
             log.warning("Forced GPU %d looks busy (util=%d%% mem=%.1fGB) — using it anyway.",
                         gpu_id, g["util"], g["mem_gb"])
-        log.info("Using forced GPU %d (config training.force_gpu).", gpu_id)
+        log.info("Using forced GPU %d (config force_gpu).", gpu_id)
     else:
         gpu_id = wait_for_idle_gpu(s, config)
     state.record_output("gpu_id", gpu_id)

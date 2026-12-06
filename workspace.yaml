@@ -13,6 +13,7 @@
 
 # --- agents (control plane) ---
 agentbot: agents/agentbot
+openarm_agentbot: agents/openarm-agentbot
 eval_harness: agents/evalbot/harness
 vla_harness: agents/vla-trainbot/harness
 
@@ -23,11 +24,16 @@ rldx1: engines/vla/RLDX-1
 starvla: engines/vla/starVLA
 vla_control: engines/vla/vla_control
 opendm: engines/vla/opendm
+fluxvla: engines/vla/FluxVLA
+fluxvla_openarm: engines/vla/fluxvla_openarm
 isaac_gr00t_vlm: engines/vlm/Isaac-GR00T-VLM
 isaaclab: engines/sim/IsaacLab
 openarm_ros2: engines/robot/openarm_ros2
 openarm_teleop: engines/robot/openarm_teleop
 gallop_teleop: engines/robot/gallop_teleop
+
+# --- benchmark engines (external eval harnesses) ---
+robodojo: engines/bench/RoboDojo
 
 # --- shared tools (inside the control plane) ---
 common_tools: agents/tools/common

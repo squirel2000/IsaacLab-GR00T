@@ -1,0 +1,14 @@
+{
+ "text": [
+  {"id": "simulator_state", "regex": "\\b(scene_obs|mug_pose|mug_mat_pose|bottle_pose|cabinet_pose|subtask_terms|diag_gt|ground_truth|_gt_pose)\\b", "reason": "Simulator state names expose ground truth."},
+  {"id": "simulator_success", "regex": "\\btask_done\\b", "reason": "Environment success flag is unavailable on the robot."},
+  {"id": "env_tolerance", "regex": "\\b(1\\.6\\s?cm|16\\s?mm)\\b", "reason": "Environment placement tolerance is a simulator success criterion."}
+ ],
+ "gt_slots": ["verifier.holding_gt", "verifier.upright_gt", "verifier.placed_gt", "stop.vla_gt"],
+ "pipeline": {"gt_component": "A deployable pipeline includes a simulator-only component."},
+ "graph": {
+  "pour_targets_gt": "Deployable pours must use perceived targets.",
+  "harness_task_done": "A deployable graph cannot consult the harness success flag.",
+  "gt_flag": "A deployable graph cannot enable a ground-truth node or edge."
+ }
+}

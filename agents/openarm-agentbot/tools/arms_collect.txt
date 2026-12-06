@@ -1,0 +1,1 @@
+collect_smoke 4250-4251 collect --exec_graph "$AGENT/registry/graph_collect_pour_water_v1.json" --registry_pipeline pipeline.collect_pour_water.v1 --dataset_dir "$R/datasets" --dataset_name pour_water_skills --num_success 2

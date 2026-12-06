@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import datetime
 import os
-import re
 import shlex
 import threading
 import time
@@ -26,71 +25,20 @@ import pipeline_progress as pp
 from gpu_monitor import connect_with_retry
 from pipeline_logging import get_logger
 from pipeline_paths import LOGS_DIR
+from eval_log import build_eval_config as _build_eval_config, parse_eval_log
 
 log = get_logger("eval")
 
-# Same per-episode line as agents/evalbot/harness/analysis/aggregate.py:
-#   "Episode N finished after S steps (Success: True/False, ...)"
-_EP = re.compile(r"Success:\s*(True|False)")
-
-
-# --------------------------------------------------------------------------- #
-#  Pure helpers (unit-tested)
-# --------------------------------------------------------------------------- #
-def parse_eval_log(text: str) -> dict:
-    """Count episodes + successes in a combined-episodes log → {n, success, rate}."""
-    n = succ = 0
-    for line in text.splitlines():
-        m = _EP.search(line)
-        if m:
-            n += 1
-            succ += m.group(1) == "True"
-    return {"n": n, "success": succ, "rate": (succ / n if n else 0.0)}
-
-
-def build_eval_config(config: dict, output_dir: str, run_name: str) -> str:
-    """Render a one-run ``eval_config.yaml`` (YAML text) pointing at the trained checkpoint.
-
-    Pure: takes the config's ``eval`` knobs + the checkpoint dir, returns YAML. run_eval.py
-    resolves a parent dir to its latest ``checkpoint-*`` automatically.
-    """
-    import yaml
+def build_eval_config(config: dict, output_dir: str, run_name: str, plugin) -> str:
     ev = config.get("eval", {}) or {}
-    spec = {
-        "defaults": {
-            "task": ev.get("task", "Isaac-Can-Sorting-OpenArm-DexHand-v0"),
-            "target": int(ev.get("target_episodes", 100)),
-            "max_attempts": int(ev.get("max_attempts", 12)),
-            "jobs": 1,
-            "headless": True,
-            "save_video": bool(ev.get("save_video", False)),
-            "filter": True,
-            "multitask": True,
-            "pov_list": ["head"],
-            "openarm_hand_type": ev.get("openarm_hand_type", "linkerhand_o6"),
-            "client_timeout_s": int(ev.get("client_timeout_s", 14400)),
-            "server_ready_timeout_s": int(ev.get("server_ready_timeout_s", 900)),
-            "server_ready_string": "Server is ready and listening",
-            "logdir": "agents/evalbot/var/eval/logs",
-        },
-        "env": {
-            "isaaclab_repo": ev.get("isaaclab_repo", "IsaacLab"),
-            "isaaclab_conda_env": ev.get("isaaclab_conda_env", "env_isaaclab"),
-            "conda_sh": ev.get("conda_sh", "") or "",
-        },
-        "runs": [{
-            "tag": run_name, "policy": "gr00t",
-            "config": ev.get("backend_config", "agents/evalbot/harness/configs/gr00t_n17_openarm_o6.json"),
-            "save_id": run_name, "checkpoint": str(output_dir),
-        }],
-    }
-    return yaml.safe_dump(spec, sort_keys=False)
+    return _build_eval_config(config, output_dir, run_name, plugin,
+                              episodes=int(ev.get("smoke_episodes", 3)), headless=True)
 
 
-def _h100_repo_root(config: dict, profile: dict) -> str:
+def _h100_repo_root(config: dict, model_cfg: dict) -> str:
     """Superproject root on the H100 (holds agents/evalbot/harness) = parent of the n1d7 train_cwd."""
     ev = config.get("eval", {}) or {}
-    return str(ev.get("h100_repo_root") or os.path.dirname(str(profile["train_cwd"]).rstrip("/")))
+    return str(ev.get("h100_repo_root") or os.path.dirname(str(model_cfg["train_cwd"]).rstrip("/")))
 
 
 def _eval_wrapper(repo_root: str, cfg_rel: str, state_abs: str, headless_logdir: str) -> str:
@@ -126,18 +74,24 @@ def preflight(s, repo_root: str) -> None:
             f"  policy-server conda envs exist), or set eval.enabled=false to skip EVAL.")
 
 
-def run(config: dict, state) -> None:
+def run(config: dict, state, plugin) -> None:
     """EVAL stage entry point. No-op when eval.enabled is false."""
     ev = config.get("eval", {}) or {}
     if not ev.get("enabled", False):
         log.info("EVAL disabled (config eval.enabled=false) — skipping closed-loop eval.")
         state.record_outputs(eval_skipped=True)
         return
+    if not getattr(plugin, "supports_remote_eval", True):
+        log.info("EVAL skipped: model plugin '%s' has no remote (H100) eval path "
+                 "(supports_remote_eval=False); LOCAL_EVAL still runs.",
+                 getattr(plugin, "name", "?"))
+        state.record_outputs(eval_skipped=True)
+        return
 
-    _, profile = pc.resolve_profile(config, state.profile)
-    output_dir = state.get("output_dir") or str(profile["output_dir"])
+    _, model_cfg = pc.resolve_model(config, state.model)
+    output_dir = state.get("output_dir") or str(model_cfg["output_dir"])
     run_name = os.path.basename(str(output_dir).rstrip("/"))
-    repo_root = _h100_repo_root(config, profile)
+    repo_root = _h100_repo_root(config, model_cfg)
 
     s = connect_with_retry(config)
     preflight(s, repo_root)
@@ -150,7 +104,7 @@ def run(config: dict, state) -> None:
         state_rel = pg.relpath(state_abs)
         cfg_rel = f"{state_rel}/eval_config.yaml"
         state.record_outputs(eval_state_abs=state_abs)
-        pg.put_file(s, rf._tmp_write(build_eval_config(config, output_dir, run_name),
+        pg.put_file(s, rf._tmp_write(build_eval_config(config, output_dir, run_name, plugin),
                                      "eval_config.yaml"), cfg_rel)
         logdir = f"{repo_root}/agents/evalbot/var/eval/logs_headless"
         pg.put_file(s, rf._tmp_write(_eval_wrapper(repo_root, cfg_rel, state_abs, logdir),
@@ -163,7 +117,7 @@ def run(config: dict, state) -> None:
         log.info("Re-attaching to running eval %s", state_abs)
 
     rel = pg.relpath(state_abs)
-    target = int(ev.get("target_episodes", 100))
+    target = int(ev.get("smoke_episodes", 3))
     poll = int(config["training"]["monitor_interval_sec"])
     combined = f"{repo_root}/agents/evalbot/var/eval/logs_headless/{run_name}_combined_episodes.log"
     while True:
