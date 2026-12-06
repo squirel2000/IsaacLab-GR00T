@@ -1,6 +1,10 @@
 # IDE / Editor directories
 .vscode/
-.claude/
+# Claude Code: keep local settings/state ignored, but version the shared dual-agent
+# skill and reviewer subagent (see docs/agent/DECISIONS.md D-005).
+.claude/*
+!.claude/skills/
+!.claude/agents/
 
 # Local venv for verifying the Pegasus transport (agents/dm05-trainbot) — never committed.
 .venv-pegasus/

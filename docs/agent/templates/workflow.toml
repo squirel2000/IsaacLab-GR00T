@@ -1,0 +1,49 @@
+# Dual-agent controller settings (repository-local). Read by
+# .claude/skills/dual-agent/scripts/dual_agent.py and pinned per task at `ready`, so an edit applies
+# to the next task. Moving the executor away from Codex's native sandbox, or widening any
+# confinement key, is a Human decision: set `approval` to who approved it and when, and record it in
+# docs/agent/DECISIONS.md. Agents never edit these keys on their own.
+
+[workflow]
+max_fix_rounds = 2                       # review -> fix -> test -> re-review cycles after the first review
+# Protected on top of the always-protected set (docs/agent/, AGENTS.md, CLAUDE.md, .claude/, .codex/,
+# .gitmodules, plus AGENTS.md / CLAUDE.md and .claude/ / .codex/ at any depth).
+implicit_protected = ["docs/agent/", "AGENTS.md", "CLAUDE.md", ".claude/"]
+# Gitignored runtime-output dirs (for example logs written by tests). Ignored files there do not count as
+# changes. Every other gitignored file the executor creates does.
+scratch_paths = []
+
+[executor]
+command = "codex"
+# workspace-write | read-only : Codex native sandbox (preflight-checked; dispatch refuses if unusable)
+# landlock                    : Codex runs with -s danger-full-access inside the controller's confinement:
+#                               writes only to the worktree, a private run dir and a private Codex home;
+#                               TCP connects only to tcp_ports; no UDP and no local (unix) sockets
+# danger-full-access          : no confinement at all
+sandbox = "workspace-write"
+approval = ""                            # required for landlock / danger-full-access
+timeout_sec = 3600
+model = ""                               # empty = Codex default from the user's config
+retries = 1                              # only when the failed attempt changed nothing
+extra_args = []
+# Confinement used in landlock mode.
+private_codex_home = true                # per-task CODEX_HOME: model settings and a login copy only
+tcp_ports = [53, 80, 443]                # ["*"] = unrestricted
+allow_udp = true                         # Codex resolves DNS itself over UDP; ROS 2 is kept local by env guards
+allow_unix_sockets = false               # blocks D-Bus/systemd, ssh-agent, tmux, docker.sock
+extra_writable = []                      # e.g. "/dev/shm" or GPU device nodes, only with a reason
+
+[reviewer]
+command = "claude"
+timeout_sec = 1800
+model = ""
+retries = 1
+max_budget_usd = 0                       # 0 = no per-review budget cap
+
+[validation]
+timeout_sec = 1800                       # per command
+confine = true                           # same confinement as the executor; refuses if Landlock is missing
+tcp_ports = [53, 80, 443]
+allow_udp = false                        # UDP blocked (DNS goes over TCP); blocks ROS 2 DDS traffic
+allow_unix_sockets = false
+extra_writable = []

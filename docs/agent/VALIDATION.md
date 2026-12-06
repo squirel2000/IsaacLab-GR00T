@@ -1,0 +1,33 @@
+# VALIDATION — commands, environment, evidence
+
+One entry per executor round, written by the controller from commands it actually ran. Append-only.
+
+### BASELINE · workspace unit tests · 2026-12-06
+- Commit `53e9bb6` (develop). Env: conda `env_isaaclab`, Python 3.11.16. Run by the builder session, read-only
+  apart from creating the gitignored `agents/vla-trainbot/var/logs/` and installing `paramiko` (D-007).
+
+| command | result |
+|---|---|
+| `conda run -n env_isaaclab python -m unittest discover -s agents/vla-trainbot/tests` | 65 tests OK |
+| `conda run -n env_isaaclab python -m unittest discover -s agents/dm05-trainbot/tests` | 3 tests OK |
+| `conda run -n env_isaaclab python -m unittest discover -s agents/evalbot/tests` | 13 run, 4 errors (pre-existing: `ValueError: camera/image prompt count mismatch` in `test_dm05_client_adapter`) |
+
+- On bare system Python 3.12 the same suites fail at import time (`numpy`, `pyarrow` and `paramiko` are
+  missing), so always use `env_isaaclab`.
+
+<!-- dual-agent:entry builder-acceptance 2026-12-06 -->
+### BUILDER ACCEPTANCE · dual-agent workflow · 2026-12-06
+Live runs used the real `codex` (codex-cli 0.172.0) and `claude` (2.1.285) CLIs in disposable scratch repos
+holding a failing `slugify()` fixture. Raw evidence (gitignored, local): `docs/agent/var/acceptance-2026-12-06/`.
+
+| ID | Result | Evidence |
+|---|---|---|
+| A1 Context initialization | PASS | `init` created 11 files in this repo; all required files present. The Human's staged index is byte-identical (`git diff --cached --stat`), and the pre-existing runbook/submodule changes are untouched. |
+| A2 Cross-agent loading | PASS | Fresh `claude -p` (Read/Grep/Glob) and fresh `codex exec` (Landlock: writes only to `~/.codex`, `/dev`, output dir) gave identical answers: rules file `AGENTS.md`, `TASK-001`/`READY`, all 4 acceptance criteria verbatim, 2 fix rounds, executor limits, and that only the controller writes STATUS. Files: `A2/*.json`. |
+| A3 Delegation smoke test (Codex) | PASS | Hardened controller, real Codex, landlock mode as approved by the Human (D-003), in a fresh scratch repo. Attempt 1 failed closed: with UDP blocked Codex could not reach its backend; nothing changed and the task went to BLOCKED (D-010). After `unblock --to READY`, Codex fixed `textutil/slugify.py` (1 file, in scope). The controller ran the validation itself, confined (exit 0), with no stray bytecode. The real `claude -p` reviewer returned PASS, 4/4 criteria met, 0 findings. Gate 18/18 → READY_FOR_MERGE (`complete` left to the Human). The user's `~/.codex` was untouched: Codex ran with a private per-task home. Files: `A3/`. **Re-run on the final controller** after the second audit (D-011), in a new scratch repo. Real Codex, under the always-on seccomp filter that pins socket protocols, fixed `textutil/slugify.py` on the first attempt. Validation ran confined (exit 0). The real reviewer returned PASS, 4/4 criteria met, 0 findings. Gate 18/18, including the nested-repository check → READY_FOR_MERGE. `diff` printed the result. The private Codex home was 0700 with its config at 0600, and its login copy was deleted afterwards. Files: `A3-rerun/`. |
+| A4 Independent review | PASS | Controller-launched `claude -p --tools Read,Grep,Glob`: schema-valid PASS, 4/4 criteria assessed with file:line evidence, 1 real P3 (non-ASCII, pre-existing), 14 turns, $0.18, 0 permission denials. Worktree sha256 identical before and after. Gate 12/12 → READY_FOR_MERGE. The first attempt failed closed (Claude rejects the `$schema` keyword) → BLOCKED → fixed → `unblock --to REVIEW` → passed. Files: `A4/`. |
+| A5 Context sync & resume | PASS | Fault injection in repo B: controller `kill -9` mid-dispatch, then the executor killed, leaving a partial diff. A fresh `claude -p` given the runbook's Resume prompt ran `resume` (exit 5), confirmed both pids dead, listed the incomplete diff, reported the conflict and changed nothing (sha256 of STATUS and worktree unchanged). It recommended `block` + Human discard + `unblock --to READY` and explicitly ruled out `verify --ready`. Attempt 1 was limited by the test harness's own permission allowlist and was rerun. Files: `A5/`. |
+| A6 Iteration & ownership | PASS | 57 controller unit tests (fake CLIs; output in `A6/unit-tests.txt`) cover the refusals: dispatch outside READY, unusable sandbox, unapproved landlock/danger, dirty worktree, live second writer, second active task, recursion guard (role env + PATH shims → rc 126), scope/protected violations, validation side effects, timeout kill, bounded retry, reviewer tampering, evidence drift at the gate, the fix-round limit and P0/P1 triage rules. They also cover the post-audit protections (D-008): nested agent files, ignored files, gitlinks, a rewritten gitfile, assume-unchanged flags, orphan processes, repo-wide globs, pinning, write-once records, the gated-tree check at `complete`, verify after a voided review, and the landlock executor with a private Codex home and login copy-back. Removing reaping or the gitlink check makes the matching test fail. The second-audit tests (D-011) cover: a populated gitlink with a clean filter, which must never run (including under `resume`, `diff` and `verify`); an untracked nested repository; a removed gitlink directory; a 260-level setsid fork chain; `.gitattributes` blinding plus the secret scan; scratch paths hiding agent files; committed content at `complete`; ignored-file content at `complete`; `./.` in `allowed_paths`; MPTCP/SCTP/UDP-Lite/ICMP sockets; symlinked temp files; leftovers in the Codex home; and Codex home modes plus login removal. All 14 failed on the previous controller, and the fork-chain test fails against the old 100-round loop. Controller sha256 in `A6/controller.sha256`. Live on this host: `dispatch` refused Codex's native sandbox (state stayed READY), and an executor killed mid-run left the task BLOCKED with evidence. |
+| A7 Safe initialization | PASS | Re-running `init` in this repo: "0 change(s)", all 29 workflow files byte-identical, blocks present exactly once. It only runs `git`, `codex --version`, `claude --version` and `codex sandbox -- true`. |
+
+Note: A1, A2, A4, A5 ran on the controller before the audit hardening (D-008/D-011). A3 (re-run), A6 (57 tests) and A7 (`init --dry-run`: 0 changes) ran on the final controller. The project suites were re-run under the final confinement with baseline-identical results. After hardening, the project suites were re-run inside a fresh linked worktree under the validation confinement, with baseline-identical results: dm05 3 OK, vla-trainbot 65 OK, evalbot 4 pre-existing errors (D-009).

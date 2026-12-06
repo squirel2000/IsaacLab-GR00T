@@ -1,0 +1,86 @@
+{
+  "title": "Codex executor handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "baseline_commit",
+    "result_ref",
+    "changed_files",
+    "implementation_summary",
+    "validation_results",
+    "known_issues",
+    "plan_deviations",
+    "ready_for_review"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "baseline_commit": {
+      "type": "string"
+    },
+    "result_ref": {
+      "type": "string"
+    },
+    "changed_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "implementation_summary": {
+      "type": "string"
+    },
+    "validation_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "exit_code",
+          "result",
+          "evidence"
+        ],
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_run"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "known_issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "plan_deviations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ready_for_review": {
+      "type": "boolean"
+    }
+  }
+}
