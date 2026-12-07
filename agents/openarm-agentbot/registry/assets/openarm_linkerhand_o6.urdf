@@ -1,0 +1,1312 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<robot name="openarm_linkerhand_o6">
+  <joint name="L_hand_base_link_AssemblerFixedJoint" type="fixed">
+    <origin xyz="0. 0.0000002 -0.045928 " rpy="-3.1415927 0. -1.5707964"/>
+    <parent link="openarm_left_link7"/>
+    <child link="L_hand_base_link"/>
+  </joint>
+  <joint name="L_index_dip" type="revolute">
+    <origin xyz="-0.0052516 0. 0.036625 " rpy="-0.0000007 0. 0. "/>
+    <parent link="L_index_proximal"/>
+    <child link="L_index_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="L_index_mcp_pitch" type="revolute">
+    <origin xyz="0.0024758 -0.02419 0.098779 " rpy="0.05236 0. 0. "/>
+    <parent link="L_hand_base_link"/>
+    <child link="L_index_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="L_middle_dip" type="revolute">
+    <origin xyz="-0.0052516 0. 0.036625 " rpy="0. 0. 0."/>
+    <parent link="L_middle_proximal"/>
+    <child link="L_middle_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="L_middle_mcp_pitch" type="revolute">
+    <origin xyz="0.0005258 -0.00634 0.1027 " rpy="0. 0. 0."/>
+    <parent link="L_hand_base_link"/>
+    <child link="L_middle_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="L_pinky_dip" type="revolute">
+    <origin xyz="-0.0052516 0. 0.036625 " rpy="0.0000001 0. 0. "/>
+    <parent link="L_pinky_proximal"/>
+    <child link="L_pinky_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="L_pinky_mcp_pitch" type="revolute">
+    <origin xyz="0.0024758 0.028372 0.092741 " rpy="-0.087266 0. 0. "/>
+    <parent link="L_hand_base_link"/>
+    <child link="L_pinky_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="L_ring_dip" type="revolute">
+    <origin xyz="-0.0052516 -0. 0.036625 " rpy="0.0000007 0. 0. "/>
+    <parent link="L_ring_proximal"/>
+    <child link="L_ring_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="L_ring_mcp_pitch" type="revolute">
+    <origin xyz="0.0010258 0.011135 0.098767 " rpy="-0.05236 0. 0. "/>
+    <parent link="L_hand_base_link"/>
+    <child link="L_ring_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="L_thumb_cmc_pitch" type="revolute">
+    <origin xyz="0.0061649 -0.010678 -0.004891 " rpy="-0. -1.1529 2.0944"/>
+    <parent link="L_thumb_metacarpals_base2"/>
+    <child link="L_thumb_metacarpals"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="0.5799999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="L_thumb_cmc_yaw" type="revolute">
+    <origin xyz="0.011508 -0.022975 0.032794" rpy="0. 0. 0."/>
+    <parent link="L_hand_base_link"/>
+    <child link="L_thumb_metacarpals_base2"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="0." upper="1.3599999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="L_thumb_dip" type="revolute">
+    <origin xyz="0.0037776 0. 0.045368 " rpy="-0. 0. -0."/>
+    <parent link="L_thumb_metacarpals"/>
+    <child link="L_thumb_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.26564" upper="1.5938397" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="R_hand_base_link_AssemblerFixedJoint" type="fixed">
+    <origin xyz="0. 0.0000002 0.0464399" rpy="0. 0. -1.5707964"/>
+    <parent link="openarm_right_link7"/>
+    <child link="R_hand_base_link"/>
+  </joint>
+  <joint name="R_index_dip" type="revolute">
+    <origin xyz="-0.0052516 -0. 0.036625 " rpy="0.0000007 0. 0. "/>
+    <parent link="R_index_proximal"/>
+    <child link="R_index_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="R_index_mcp_pitch" type="revolute">
+    <origin xyz="0.0024758 0.02419 0.098779 " rpy="-0.05236 0. 0. "/>
+    <parent link="R_hand_base_link"/>
+    <child link="R_index_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="R_middle_dip" type="revolute">
+    <origin xyz="-0.0052516 0. 0.036625 " rpy="0. 0. 0."/>
+    <parent link="R_middle_proximal"/>
+    <child link="R_middle_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="R_middle_mcp_pitch" type="revolute">
+    <origin xyz="0.0005258 0.00634 0.1027 " rpy="0. 0. 0."/>
+    <parent link="R_hand_base_link"/>
+    <child link="R_middle_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="R_pinky_dip" type="revolute">
+    <origin xyz="-0.0052516 -0. 0.036625 " rpy="-0.0000001 0. 0. "/>
+    <parent link="R_pinky_proximal"/>
+    <child link="R_pinky_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="R_pinky_mcp_pitch" type="revolute">
+    <origin xyz="0.0024758 -0.028372 0.092741 " rpy="0.087266 0. 0. "/>
+    <parent link="R_hand_base_link"/>
+    <child link="R_pinky_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="R_ring_dip" type="revolute">
+    <origin xyz="-0.0052516 0. 0.036625 " rpy="-0.0000007 0. 0. "/>
+    <parent link="R_ring_proximal"/>
+    <child link="R_ring_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.2848" upper="1.7087999" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="R_ring_mcp_pitch" type="revolute">
+    <origin xyz="0.0010258 -0.011135 0.098767 " rpy="0.05236 0. 0. "/>
+    <parent link="R_hand_base_link"/>
+    <child link="R_ring_proximal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="1.5999999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="R_thumb_cmc_pitch" type="revolute">
+    <origin xyz="-0.0061649 0.010678 0.004891 " rpy="-3.1415927 1.1529 -1.0471927"/>
+    <parent link="R_thumb_metacarpals_base2"/>
+    <child link="R_thumb_metacarpals"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="0.5799999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="R_thumb_cmc_yaw" type="revolute">
+    <origin xyz="0.011508 0.022975 0.032794" rpy="3.1415927 0. 3.1415927"/>
+    <parent link="R_hand_base_link"/>
+    <child link="R_thumb_metacarpals_base2"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="0." upper="1.3599999" effort="100." velocity="0.9999999"/>
+  </joint>
+  <joint name="R_thumb_dip" type="revolute">
+    <origin xyz="0.0037776 -0. 0.045368 " rpy="0. 0. 0."/>
+    <parent link="R_thumb_metacarpals"/>
+    <child link="R_thumb_distal"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-0.21576" upper="1.2945598" effort="0." velocity="17453.2925199"/>
+  </joint>
+  <joint name="openarm_body_world_joint" type="fixed">
+    <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+    <parent link="world"/>
+    <child link="openarm_body_link0"/>
+  </joint>
+  <joint name="openarm_left_joint1" type="revolute">
+    <origin xyz="0. -0. 0.0625" rpy="0.0000001 0. 0. "/>
+    <parent link="openarm_left_link0"/>
+    <child link="openarm_left_link1"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="-3.4906588" upper="1.3962629" effort="40." velocity="16.7546644"/>
+  </joint>
+  <joint name="openarm_left_joint2" type="revolute">
+    <origin xyz="-0.0301 0. 0.06 " rpy="1.5707964 0. 3.1415927"/>
+    <parent link="openarm_left_link1"/>
+    <child link="openarm_left_link2"/>
+    <axis xyz="1. 0. 0."/>
+    <limit lower="-3.3161253" upper="0.1745327" effort="40." velocity="16.7546644"/>
+  </joint>
+  <joint name="openarm_left_joint3" type="revolute">
+    <origin xyz="-0.0301 0. 0.06625" rpy="-0. 0. 3.1415927"/>
+    <parent link="openarm_left_link2"/>
+    <child link="openarm_left_link3"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="-1.5707959" upper="1.5707959" effort="27." velocity="5.4454257"/>
+  </joint>
+  <joint name="openarm_left_joint4" type="revolute">
+    <origin xyz="0. 0.0315 0.15375" rpy="0. 0. 0."/>
+    <parent link="openarm_left_link3"/>
+    <child link="openarm_left_link4"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="2.4434607" effort="27." velocity="5.4454257"/>
+  </joint>
+  <joint name="openarm_left_joint5" type="revolute">
+    <origin xyz="0. -0.0315 0.0955" rpy="0. 0. 0."/>
+    <parent link="openarm_left_link4"/>
+    <child link="openarm_left_link5"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="-1.5707959" upper="1.5707959" effort="7." velocity="20.9439446"/>
+  </joint>
+  <joint name="openarm_left_joint6" type="revolute">
+    <origin xyz="0.0375 0. 0.1205" rpy="0. 0. 0."/>
+    <parent link="openarm_left_link5"/>
+    <child link="openarm_left_link6"/>
+    <axis xyz="1. 0. 0."/>
+    <limit lower="-0.785398" upper="0.785398" effort="7." velocity="20.9439446"/>
+  </joint>
+  <joint name="openarm_left_joint7" type="revolute">
+    <origin xyz="-0.0375 0. 0. " rpy="3.1415927 0. 0. "/>
+    <parent link="openarm_left_link6"/>
+    <child link="openarm_left_link7"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-1.5707959" upper="1.5707959" effort="7." velocity="20.9439446"/>
+  </joint>
+  <joint name="openarm_left_openarm_body_link0_joint" type="fixed">
+    <origin xyz="0. 0.031 0.698" rpy="-1.5708 0. 0. "/>
+    <parent link="openarm_body_link0"/>
+    <child link="openarm_left_link0"/>
+  </joint>
+  <joint name="openarm_right_joint1" type="revolute">
+    <origin xyz="0. 0. 0.0625" rpy="-0.0000001 0. 0. "/>
+    <parent link="openarm_right_link0"/>
+    <child link="openarm_right_link1"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="-1.3962629" upper="3.4906588" effort="40." velocity="16.7546644"/>
+  </joint>
+  <joint name="openarm_right_joint2" type="revolute">
+    <origin xyz="-0.0301 -0. 0.06 " rpy="-1.5707964 0. -3.1415927"/>
+    <parent link="openarm_right_link1"/>
+    <child link="openarm_right_link2"/>
+    <axis xyz="1. 0. 0."/>
+    <limit lower="-0.1745327" upper="3.3161253" effort="40." velocity="16.7546644"/>
+  </joint>
+  <joint name="openarm_right_joint3" type="revolute">
+    <origin xyz="-0.0301 -0. 0.06625" rpy="0. 0. 3.1415927"/>
+    <parent link="openarm_right_link2"/>
+    <child link="openarm_right_link3"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="-1.5707959" upper="1.5707959" effort="27." velocity="5.4454257"/>
+  </joint>
+  <joint name="openarm_right_joint4" type="revolute">
+    <origin xyz="0. 0.0315 0.15375" rpy="0. 0. 0."/>
+    <parent link="openarm_right_link3"/>
+    <child link="openarm_right_link4"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="0." upper="2.4434607" effort="27." velocity="5.4454257"/>
+  </joint>
+  <joint name="openarm_right_joint5" type="revolute">
+    <origin xyz="0. -0.0315 0.0955" rpy="0. 0. 0."/>
+    <parent link="openarm_right_link4"/>
+    <child link="openarm_right_link5"/>
+    <axis xyz="0. 0. 1."/>
+    <limit lower="-1.5707959" upper="1.5707959" effort="7." velocity="20.9439446"/>
+  </joint>
+  <joint name="openarm_right_joint6" type="revolute">
+    <origin xyz="0.0375 0. 0.1205" rpy="0. 0. 0."/>
+    <parent link="openarm_right_link5"/>
+    <child link="openarm_right_link6"/>
+    <axis xyz="1. 0. 0."/>
+    <limit lower="-0.785398" upper="0.785398" effort="7." velocity="20.9439446"/>
+  </joint>
+  <joint name="openarm_right_joint7" type="revolute">
+    <origin xyz="-0.0375 0. 0. " rpy="0. 0. 0."/>
+    <parent link="openarm_right_link6"/>
+    <child link="openarm_right_link7"/>
+    <axis xyz="0. 1. 0."/>
+    <limit lower="-1.5707959" upper="1.5707959" effort="7." velocity="20.9439446"/>
+  </joint>
+  <joint name="openarm_right_openarm_body_link0_joint" type="fixed">
+    <origin xyz="0. -0.031 0.698" rpy="1.5708 0. 0. "/>
+    <parent link="openarm_body_link0"/>
+    <child link="openarm_right_link0"/>
+  </joint>
+  <joint name="root_joint" type="fixed">
+    <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+    <parent link="World"/>
+    <child link="world"/>
+  </joint>
+  <link name="L_hand_base_link">
+    <inertial>
+      <origin xyz="-0.0015779 -0.0003488 0.0538452" rpy="0. 0. 0."/>
+      <mass value="0.0672935"/>
+      <inertia ixx="0.0000523" ixy="0.0000003" ixz="-0.0000004" iyy="0.0000334" iyz="-0.0000008" izz="0.0000228"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_hand_base_link_visuals_hand_base_link_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_hand_base_link_collisions_hand_base_link_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_hand_base_link_collisions_hand_base_link_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_index_distal">
+    <inertial>
+      <origin xyz="0.0065899 0.0000051 0.0194394" rpy="0. 0. 0."/>
+      <mass value="0.0037695"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0. -0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_index_distal_visuals_index_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0. -0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_index_distal_collisions_index_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0. -0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_index_distal_collisions_index_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_index_proximal">
+    <inertial>
+      <origin xyz="-0.0020866 0.0000025 0.0172735" rpy="0. 0. 0."/>
+      <mass value="0.0025317"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="-0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_index_proximal_visuals_index_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_index_proximal_collisions_index_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="-0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_index_proximal_collisions_index_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_middle_distal">
+    <inertial>
+      <origin xyz="0.0065899 0.0000051 0.0194393" rpy="0. 0. 0."/>
+      <mass value="0.0037695"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_middle_distal_visuals_middle_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_middle_distal_collisions_middle_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_middle_distal_collisions_middle_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_middle_proximal">
+    <inertial>
+      <origin xyz="-0.0020866 0.0000026 0.0172735" rpy="0. 0. 0."/>
+      <mass value="0.0025318"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="-0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_middle_proximal_visuals_middle_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_middle_proximal_collisions_middle_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_middle_proximal_collisions_middle_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_pinky_distal">
+    <inertial>
+      <origin xyz="0.0065899 0.000005 0.0194394" rpy="0. 0. 0."/>
+      <mass value="0.0037695"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_pinky_distal_visuals_pinky_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_pinky_distal_collisions_pinky_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_pinky_distal_collisions_pinky_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_pinky_proximal">
+    <inertial>
+      <origin xyz="-0.0020867 0.0000027 0.0172735" rpy="0. 0. 0."/>
+      <mass value="0.0025319"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="-0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_pinky_proximal_visuals_pinky_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_pinky_proximal_collisions_pinky_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_pinky_proximal_collisions_pinky_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_ring_distal">
+    <inertial>
+      <origin xyz="0.0065899 0.0000051 0.0194394" rpy="0. 0. 0."/>
+      <mass value="0.0037695"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_ring_distal_visuals_ring_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_ring_distal_collisions_ring_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_ring_distal_collisions_ring_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_ring_proximal">
+    <inertial>
+      <origin xyz="-0.0020867 0.0000026 0.0172735" rpy="0. 0. 0."/>
+      <mass value="0.0025318"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="-0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_ring_proximal_visuals_ring_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_ring_proximal_collisions_ring_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_ring_proximal_collisions_ring_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_thumb_distal">
+    <inertial>
+      <origin xyz="-0.0041373 -0.0000001 0.0230114" rpy="0. 0. 0."/>
+      <mass value="0.0076333"/>
+      <inertia ixx="0.0000013" ixy="-0." ixz="-0.0000001" iyy="0.0000012" iyz="0." izz="0.0000003"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. -0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_distal_visuals_thumb_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. -0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_distal_collisions_thumb_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. -0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_distal_collisions_thumb_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_thumb_metacarpals">
+    <inertial>
+      <origin xyz="0.0000425 0.0000174 0.0228342" rpy="0. 0. 0."/>
+      <mass value="0.0123382"/>
+      <inertia ixx="0.0000011" ixy="-0." ixz="-0.0000001" iyy="0.0000018" iyz="-0." izz="0.0000009"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0. -0. -0." rpy="-0. 0. -0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_metacarpals_visuals_thumb_metacarpals_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0. -0. -0." rpy="-0. 0. -0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_metacarpals_collisions_thumb_metacarpals_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0. -0. -0." rpy="-0. 0. -0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_metacarpals_collisions_thumb_metacarpals_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="L_thumb_metacarpals_base2">
+    <inertial>
+      <origin xyz="0.001628 -0.0027668 -0.0018423" rpy="0. 0. 0."/>
+      <mass value="0.0013859"/>
+      <inertia ixx="0.0000001" ixy="-0." ixz="-0." iyy="0." iyz="0." izz="0."/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_metacarpals_base2_visuals_thumb_metacarpals_base2_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_metacarpals_base2_collisions_thumb_metacarpals_base2_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/L_thumb_metacarpals_base2_collisions_thumb_metacarpals_base2_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_hand_base_link">
+    <inertial>
+      <origin xyz="-0.0016032 0.0003585 0.0538003" rpy="0. 0. 0."/>
+      <mass value="0.0674008"/>
+      <inertia ixx="0.0000522" ixy="0.0000003" ixz="0.0000004" iyy="0.0000333" iyz="-0.0000008" izz="0.0000228"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_hand_base_link_visuals_hand_base_link_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_hand_base_link_collisions_hand_base_link_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_hand_base_link_collisions_hand_base_link_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_index_distal">
+    <inertial>
+      <origin xyz="0.0065894 -0.0000046 0.0194434" rpy="0. 0. 0."/>
+      <mass value="0.0037679"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="-0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0. 0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_index_distal_visuals_index_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0. 0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_index_distal_collisions_index_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0. 0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_index_distal_collisions_index_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_index_proximal">
+    <inertial>
+      <origin xyz="-0.0020867 -0.0000049 0.0172737" rpy="0. 0. 0."/>
+      <mass value="0.0025318"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_index_proximal_visuals_index_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_index_proximal_collisions_index_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_index_proximal_collisions_index_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_middle_distal">
+    <inertial>
+      <origin xyz="0.0065894 -0.0000046 0.0194435" rpy="0. 0. 0."/>
+      <mass value="0.0037679"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="-0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_middle_distal_visuals_middle_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_middle_distal_collisions_middle_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_middle_distal_collisions_middle_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_middle_proximal">
+    <inertial>
+      <origin xyz="-0.0020866 -0.0000049 0.0172737" rpy="0. 0. 0."/>
+      <mass value="0.0025318"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_middle_proximal_visuals_middle_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_middle_proximal_collisions_middle_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_middle_proximal_collisions_middle_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_pinky_distal">
+    <inertial>
+      <origin xyz="0.0065894 -0.0000046 0.0194435" rpy="0. 0. 0."/>
+      <mass value="0.0037678"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="-0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_pinky_distal_visuals_pinky_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_pinky_distal_collisions_pinky_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_pinky_distal_collisions_pinky_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_pinky_proximal">
+    <inertial>
+      <origin xyz="-0.0020865 -0.000005 0.0172737" rpy="0. 0. 0."/>
+      <mass value="0.0025317"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_pinky_proximal_visuals_pinky_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_pinky_proximal_collisions_pinky_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="-0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_pinky_proximal_collisions_pinky_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_ring_distal">
+    <inertial>
+      <origin xyz="0.0065894 -0.0000046 0.0194435" rpy="0. 0. 0."/>
+      <mass value="0.0037678"/>
+      <inertia ixx="0.0000003" ixy="0." ixz="-0.0000001" iyy="0.0000004" iyz="-0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0. -0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_ring_distal_visuals_ring_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0. -0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_ring_distal_collisions_ring_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0. -0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_ring_distal_collisions_ring_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_ring_proximal">
+    <inertial>
+      <origin xyz="-0.0020865 -0.000005 0.0172737" rpy="0. 0. 0."/>
+      <mass value="0.0025317"/>
+      <inertia ixx="0.0000003" ixy="-0." ixz="0." iyy="0.0000003" iyz="0." izz="0.0000001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_ring_proximal_visuals_ring_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_ring_proximal_collisions_ring_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="-0.0000007 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_ring_proximal_collisions_ring_proximal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_thumb_distal">
+    <inertial>
+      <origin xyz="-0.0041369 -0.0000005 0.0230097" rpy="0. 0. 0."/>
+      <mass value="0.007633"/>
+      <inertia ixx="0.0000013" ixy="-0." ixz="0.0000001" iyy="0.0000012" iyz="0." izz="0.0000003"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_distal_visuals_thumb_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_distal_collisions_thumb_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_distal_collisions_thumb_distal_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_thumb_metacarpals">
+    <inertial>
+      <origin xyz="0.0000425 -0.0000168 0.0228342" rpy="0. 0. 0."/>
+      <mass value="0.0123382"/>
+      <inertia ixx="0.0000011" ixy="-0." ixz="0.0000001" iyy="0.0000018" iyz="-0." izz="0.0000009"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0. 0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_metacarpals_visuals_thumb_metacarpals_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0. 0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_metacarpals_collisions_thumb_metacarpals_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0. 0. -0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_metacarpals_collisions_thumb_metacarpals_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="R_thumb_metacarpals_base2">
+    <inertial>
+      <origin xyz="0.001628 0.0027667 -0.0018423" rpy="0. 0. 0."/>
+      <mass value="0.0013859"/>
+      <inertia ixx="0.0000001" ixy="-0." ixz="0." iyy="0." iyz="0." izz="0."/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="3.1415927 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_metacarpals_base2_visuals_thumb_metacarpals_base2_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="3.1415927 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_metacarpals_base2_collisions_thumb_metacarpals_base2_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="3.1415927 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/R_thumb_metacarpals_base2_collisions_thumb_metacarpals_base2_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="World"/>
+  <link name="openarm_body_link0">
+    <inertial>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <mass value="13.8900003"/>
+      <inertia ixx="1.653" ixy="0." ixz="0." iyy="1.653" iyz="0." izz="0.051"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_body_link0_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_body_link0_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_body_link0_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link0">
+    <inertial>
+      <origin xyz="-0.0009483 -0.000158 0.0307686" rpy="0. 0. 0."/>
+      <mass value="1.1432285"/>
+      <inertia ixx="0.001128" ixy="-0.000004" ixz="-0.000033" iyy="0.000962" iyz="-0.000007" izz="0.00147"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link0_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link0_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link0_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link1">
+    <inertial>
+      <origin xyz="0.0011468 -0.0000332 0.0539528" rpy="0. 0. 0."/>
+      <mass value="1.1416684"/>
+      <inertia ixx="0.001567" ixy="-0.000001" ixz="-0.000029" iyy="0.001273" iyz="0.000001" izz="0.001016"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. -0.0625" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link1_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. -0.0625" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link1_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. -0.0625" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link1_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link2">
+    <inertial>
+      <origin xyz="0.0083963 0. 0.0325665" rpy="0. 0. 0."/>
+      <mass value="0.2775093"/>
+      <inertia ixx="0.000359" ixy="0.000001" ixz="-0.000109" iyy="0.000376" iyz="0.000001" izz="0.000232"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.0301 0. -0.1225" rpy="-0. 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link2_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0.0301 0. -0.1225" rpy="-0. 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link2_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0.0301 0. -0.1225" rpy="-0. 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link2_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link3">
+    <inertial>
+      <origin xyz="-0.0021048 -0.0005549 0.0904747" rpy="0. 0. 0."/>
+      <mass value="1.0738634"/>
+      <inertia ixx="0.004372" ixy="0.000001" ixz="0.000011" iyy="0.004319" iyz="-0.000036" izz="0.000661"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. -0.18875" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link3_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. -0.18875" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link3_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. -0.18875" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link3_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link4">
+    <inertial>
+      <origin xyz="-0.0029007 -0.0303058 0.0633964" rpy="0. 0. 0."/>
+      <mass value="0.6348535"/>
+      <inertia ixx="0.000623" ixy="-0.000001" ixz="-0.000019" iyy="0.000511" iyz="0.000038" izz="0.000334"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. -0.0315 -0.3425" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link4_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. -0.0315 -0.3425" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link4_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. -0.0315 -0.3425" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link4_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link5">
+    <inertial>
+      <origin xyz="-0.0030497 -0.0008867 0.0430798" rpy="0. 0. 0."/>
+      <mass value="0.6156588"/>
+      <inertia ixx="0.000423" ixy="-0.000008" ixz="0.000006" iyy="0.000445" iyz="-0.000006" izz="0.000324"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. -0.438" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link5_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. -0.438" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link5_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. -0.438" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link5_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link6">
+    <inertial>
+      <origin xyz="-0.0371366 -0.0003323 -0.000095 " rpy="0. 0. 0."/>
+      <mass value="0.4752028"/>
+      <inertia ixx="0.000143" ixy="0.000001" ixz="0.000001" iyy="0.000157" iyz="0.000001" izz="0.000159"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.0375 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link6_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0.0375 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link6_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0.0375 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link6_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_left_link7">
+    <inertial>
+      <origin xyz="0.0000688 -0.0126618 0.0695195" rpy="0. 0. 0."/>
+      <mass value="0.4659771"/>
+      <inertia ixx="0.000639" ixy="0.000001" ixz="0.000001" iyy="0.000497" iyz="0.000089" izz="0.000342"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0.5585" rpy="3.1415927 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link7_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0.5585" rpy="3.1415927 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link7_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0.5585" rpy="3.1415927 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_left_link7_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link0">
+    <inertial>
+      <origin xyz="-0.0009483 0.000158 0.0307686" rpy="0. 0. 0."/>
+      <mass value="1.1432285"/>
+      <inertia ixx="0.001128" ixy="-0.000004" ixz="-0.000033" iyy="0.000962" iyz="-0.000007" izz="0.00147"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link0_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. 0." rpy="-0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link0_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. 0." rpy="-0.0000001 0. 0. "/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link0_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link1">
+    <inertial>
+      <origin xyz="0.0011468 0.0000332 0.0539528" rpy="0. 0. 0."/>
+      <mass value="1.1416684"/>
+      <inertia ixx="0.001567" ixy="-0.000001" ixz="-0.000029" iyy="0.001273" iyz="0.000001" izz="0.001016"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. -0. -0.0625" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link1_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. -0. -0.0625" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link1_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. -0. -0.0625" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link1_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link2">
+    <inertial>
+      <origin xyz="0.0083963 -0. 0.0325665" rpy="0. 0. 0."/>
+      <mass value="0.2775093"/>
+      <inertia ixx="0.000359" ixy="0.000001" ixz="-0.000109" iyy="0.000376" iyz="0.000001" izz="0.000232"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.0301 -0. -0.1225" rpy="0. 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link2_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0.0301 -0. -0.1225" rpy="0. 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link2_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0.0301 -0. -0.1225" rpy="0. 0. 3.1415927"/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link2_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link3">
+    <inertial>
+      <origin xyz="-0.0021048 0.0005549 0.0904747" rpy="0. 0. 0."/>
+      <mass value="1.0738634"/>
+      <inertia ixx="0.004372" ixy="0.000001" ixz="0.000011" iyy="0.004319" iyz="-0.000036" izz="0.000661"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. -0. -0.18875" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link3_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. -0. -0.18875" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link3_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. -0. -0.18875" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link3_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link4">
+    <inertial>
+      <origin xyz="-0.0029007 -0.0303058 0.0633964" rpy="0. 0. 0."/>
+      <mass value="0.6348535"/>
+      <inertia ixx="0.000623" ixy="-0.000001" ixz="-0.000019" iyy="0.000511" iyz="0.000038" izz="0.000334"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. -0.0315 -0.3425" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link4_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. -0.0315 -0.3425" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link4_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. -0.0315 -0.3425" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link4_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link5">
+    <inertial>
+      <origin xyz="-0.0030497 0.0008867 0.0430798" rpy="0. 0. 0."/>
+      <mass value="0.6156588"/>
+      <inertia ixx="0.000423" ixy="-0.000008" ixz="0.000006" iyy="0.000445" iyz="-0.000006" izz="0.000324"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. -0.438" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link5_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. -0.438" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link5_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. -0.438" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link5_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link6">
+    <inertial>
+      <origin xyz="-0.0371366 0.0003323 -0.000095 " rpy="0. 0. 0."/>
+      <mass value="0.4752028"/>
+      <inertia ixx="0.000143" ixy="0.000001" ixz="0.000001" iyy="0.000157" iyz="0.000001" izz="0.000159"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.0375 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link6_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="-0.0375 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link6_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0.0375 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link6_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="openarm_right_link7">
+    <inertial>
+      <origin xyz="0.0000688 0.0126618 0.0695195" rpy="0. 0. 0."/>
+      <mass value="0.4659771"/>
+      <inertia ixx="0.000639" ixy="0.000001" ixz="0.000001" iyy="0.000497" iyz="0.000089" izz="0.000342"/>
+    </inertial>
+    <visual>
+      <origin xyz="0. 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link7_visual_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <visual>
+      <origin xyz="0. 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link7_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0. 0. -0.5585" rpy="0. 0. 0."/>
+      <geometry>
+        <mesh filename="/tmp/meshes/openarm_right_link7_collision_node_STL_BINARY__mesh.obj" scale="1. 1. 1."/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="world"/>
+</robot>

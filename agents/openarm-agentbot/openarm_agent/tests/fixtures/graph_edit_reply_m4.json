@@ -1,0 +1,83 @@
+{
+  "diagnosis": "Logged VLA pick-stop tilt exceeds 30 degrees for M3 4180 and M1-5 4111. M4 video diagnosis attributes these cases to approach contact; stop diagnostics alone do not establish onset.",
+  "ops": [
+    {
+      "op": "set_arg",
+      "node": "approach_pick",
+      "key": "clear_m",
+      "value": 0.03
+    },
+    {
+      "op": "add_component",
+      "node": "approach_pick",
+      "id": "motion.approach_clear.v1"
+    },
+    {
+      "op": "add_outcome",
+      "node": "approach_pick",
+      "label": "missed"
+    },
+    {
+      "op": "insert_node",
+      "node": {
+        "id": "approach_pick_direct",
+        "op": "skill_approach",
+        "component": [
+          "motion.skills.v1",
+          "perception.sam3.v2"
+        ],
+        "args": {
+          "skill": "pick",
+          "continuation": false,
+          "from_idle": true,
+          "clear_m": null
+        },
+        "outcomes": [
+          "done"
+        ]
+      },
+      "index": 1
+    },
+    {
+      "op": "add_edge",
+      "src": "approach_pick",
+      "on": "missed",
+      "dst": "approach_pick_direct",
+      "verifier": "motion.approach_clear.v1",
+      "index": 1
+    },
+    {
+      "op": "add_edge",
+      "src": "approach_pick_direct",
+      "on": "done",
+      "dst": "vla_pick",
+      "verifier": null,
+      "index": 2
+    },
+    {
+      "op": "set_id",
+      "new_id": "graph.pour_water.v2"
+    }
+  ],
+  "new_components": [
+    {
+      "id": "motion.approach_clear.v1",
+      "slot": "motion.approach",
+      "version": 1,
+      "kind": "motion",
+      "status": "candidate",
+      "deployable": true,
+      "config": {},
+      "artifact": {
+        "code": "openarm_agent/robo_api.py clear_path",
+        "graph_args": {
+          "clear_m": 0.03,
+          "fallback": "approach_pick_direct"
+        }
+      },
+      "evidence": [],
+      "note": "Pick approach from above: after the usual look-back to idle, up to approach z + 0.03 m, over the approach pose in its orientation, then a vertical descent; on a proprio miss (FK > 10 mm / 5 deg) the graph falls back to the v1 straight line from idle; same approach pose (VLA start) as motion.skills.v1. Fixes the thumb sweeping across the mug rim at mug yaw ~39-45 deg (M1-5 4111, M3 4151, 4180)."
+    }
+  ],
+  "expected_effect": "Approach from 3 cm above the pick pose to avoid sweeping across the rim; on a proprioceptive miss retry the direct approach. Verification runs are still required."
+}

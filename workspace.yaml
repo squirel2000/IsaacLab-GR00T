@@ -13,6 +13,7 @@
 
 # --- agents (control plane) ---
 agentbot: agents/agentbot
+openarm_agentbot: agents/openarm-agentbot
 eval_harness: agents/evalbot/harness
 vla_harness: agents/vla-trainbot/harness
 tactilebot: agents/tactilebot

@@ -1,0 +1,75 @@
+{
+ "id": "graph.bench_approach.clear",
+ "deployable": false,
+ "start": "approach_pick",
+ "nodes": [
+  {
+   "id": "approach_pick",
+   "op": "skill_approach",
+   "component": [
+    "motion.skills.v1",
+    "perception.sam3.v2",
+    "motion.approach_clear.v1"
+   ],
+   "args": {
+    "skill": "pick",
+    "continuation": false,
+    "clear_m": 0.03
+   },
+   "outcomes": [
+    "done",
+    "missed"
+   ]
+  },
+  {
+   "id": "approach_pick_direct",
+   "op": "skill_approach",
+   "component": [
+    "motion.skills.v1",
+    "perception.sam3.v2"
+   ],
+   "args": {
+    "skill": "pick",
+    "continuation": false,
+    "from_idle": true,
+    "clear_m": null
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "end",
+   "op": "end",
+   "component": [],
+   "args": {
+    "result": "harness",
+    "reason": "bench: approach only"
+   },
+   "outcomes": []
+  }
+ ],
+ "edges": [
+  {
+   "src": "approach_pick",
+   "on": "done",
+   "dst": "end",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "approach_pick",
+   "on": "missed",
+   "dst": "approach_pick_direct",
+   "verifier": "motion.approach_clear.v1",
+   "gt": false
+  },
+  {
+   "src": "approach_pick_direct",
+   "on": "done",
+   "dst": "end",
+   "verifier": null,
+   "gt": false
+  }
+ ]
+}

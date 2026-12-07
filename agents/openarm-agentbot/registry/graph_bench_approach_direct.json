@@ -1,0 +1,42 @@
+{
+ "id": "graph.bench_approach.direct",
+ "deployable": false,
+ "start": "approach_pick",
+ "nodes": [
+  {
+   "id": "approach_pick",
+   "op": "skill_approach",
+   "component": [
+    "motion.skills.v1",
+    "perception.sam3.v2"
+   ],
+   "args": {
+    "skill": "pick",
+    "continuation": false,
+    "clear_m": null
+   },
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "end",
+   "op": "end",
+   "component": [],
+   "args": {
+    "result": "harness",
+    "reason": "bench: approach only"
+   },
+   "outcomes": []
+  }
+ ],
+ "edges": [
+  {
+   "src": "approach_pick",
+   "on": "done",
+   "dst": "end",
+   "verifier": null,
+   "gt": false
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+[
+ {
+  "file": "openarm_agent/llm/prompts/repair/api.md",
+  "rule": "simulator_success",
+  "match": "task_done",
+  "reason": "Legacy repair prompt, bytes frozen by the md5 test. It describes the simulator-mode check() (task_done, env placement rule); with --deploy_verifiers check() returns perceived fields only. No effect on the deployed v3 runs: tools/arms_v3_deploy.txt does not pass --repair, so the LLM repair never runs there. Fix before enabling --repair with --deploy_verifiers: add .deploy variants and admit that pipeline."
+ },
+ {
+  "file": "openarm_agent/llm/prompts/repair/rules.md",
+  "rule": "simulator_success",
+  "match": "task_done",
+  "reason": "Legacy repair prompt, bytes frozen by the md5 test. It describes the simulator-mode check() (task_done, env placement rule); with --deploy_verifiers check() returns perceived fields only. No effect on the deployed v3 runs: tools/arms_v3_deploy.txt does not pass --repair, so the LLM repair never runs there. Fix before enabling --repair with --deploy_verifiers: add .deploy variants and admit that pipeline."
+ },
+ {
+  "file": "openarm_agent/llm/prompts/repair/world.md",
+  "rule": "env_tolerance",
+  "match": "1.6 cm",
+  "reason": "Legacy repair prompt, bytes frozen by the md5 test. It describes the simulator-mode check() (task_done, env placement rule); with --deploy_verifiers check() returns perceived fields only. No effect on the deployed v3 runs: tools/arms_v3_deploy.txt does not pass --repair, so the LLM repair never runs there. Fix before enabling --repair with --deploy_verifiers: add .deploy variants and admit that pipeline."
+ },
+ {
+  "file": "registry/graph_pour_water_v1.json",
+  "rule": "pour_targets_gt",
+  "match": "pour_gate: pour_targets=None",
+  "reason": "This graph predates the perceived pour target change in v4. Its current version retains the frozen execution path for replay and reproducibility."
+ },
+ {
+  "file": "registry/graph_pour_water_v1_g5v2.json",
+  "rule": "pour_targets_gt",
+  "match": "pour_gate: pour_targets=None",
+  "reason": "This graph predates the perceived pour target change in v4. Its current version retains the frozen execution path for replay and reproducibility."
+ },
+ {
+  "file": "registry/graph_pour_water_v2.json",
+  "rule": "pour_targets_gt",
+  "match": "pour_gate: pour_targets=None",
+  "reason": "This graph predates the perceived pour target change in v4. Its current version retains the frozen execution path for replay and reproducibility."
+ },
+ {
+  "file": "registry/graph_pour_water_v3.json",
+  "rule": "pour_targets_gt",
+  "match": "pour_gate: pour_targets=None",
+  "reason": "This graph predates the perceived pour target change in v4. Its current version retains the frozen execution path for replay and reproducibility."
+ }
+]
