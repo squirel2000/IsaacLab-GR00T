@@ -1,0 +1,684 @@
+diff --git a/envs/_base_task.py b/envs/_base_task.py
+index 39119d6..d85c696 100644
+--- a/envs/_base_task.py
++++ b/envs/_base_task.py
+@@ -548,6 +548,8 @@ class BaseTask(UipcRLEnv):
+             )
+ 
+         reports = self._tactile_manager.calibrate_marker_references()
++        # gripper open, no contact yet: zero of the attachment-spring force/torque
++        self.force_tare = self._tactile_manager.calibrate_force_tare()
+         # Refresh the sensor output using the newly frozen reference before any
+         # task-specific pre-move or contact starts.
+         self._update_render()
+@@ -726,6 +728,7 @@ class BaseTask(UipcRLEnv):
+         for _ in range(self._active_decimation):
+             self.sim.step(render=False)
+             self._physics_step_count += 1
++        self._tactile_manager.step_force()
+ 
+         if render_freq or (self.mode == 'collect' and is_save and save_freq) or (is_save and video_freq) \
+             or (self.mode == 'eval' and not self.in_pre_move):
+diff --git a/envs/sensors/tactile.py b/envs/sensors/tactile.py
+index 197e1bd..16354b4 100644
+--- a/envs/sensors/tactile.py
++++ b/envs/sensors/tactile.py
+@@ -23,6 +23,20 @@ from tacex_uipc import (
+     UipcDeformableObjectCfg,
+ )
+ 
++from uipc import builtin, view
++from uipc.core import ContactSystemFeature
++from uipc.geometry import Geometry
++
++from .contact_force import (
++    MovingAverage,
++    accumulate_vertex_forces,
++    attachment_vertex_forces,
++    contact_from_attachment,
++    from_incremental_potential,
++    gel_vertex_forces,
++    gravity_wrench,
++    wrench_about,
++)
+ from ..utils.transforms import *
+ 
+ if TYPE_CHECKING:
+@@ -306,7 +320,14 @@ class VisualTactileSensor:
+         self.attachment.isaaclab_rigid_object = self.robot
+         self.sensor = GelSightSensor(self.cfg.sensor_cfg, self.gelpad)
+         # self.scene.sensors[f'tactile_{self.cfg.name}'] = self.sensor
+-    
++        self._contact_feature = None
++        self._attach_consts = None
++        self._force_filter = MovingAverage(self.FORCE_FILTER_WINDOW)
++        self._force_tare = (np.zeros(3), np.zeros(3))
++
++    # moving-average window of the ``force``/``torque`` observation, in control steps (0.2 s at 120 Hz)
++    FORCE_FILTER_WINDOW = 24
++
+     def setup(self):
+         self.device = self.uipc_sim.cfg.device
+         init_pts = self.gelpad._data.nodal_pos_w[self.attachment.attachment_points_idx].cpu().numpy()
+@@ -342,6 +363,98 @@ class VisualTactileSensor:
+         trans_to_init = self.attach_to_init @ trans_to_attach
+         return self.gelpad.data.nodal_pos_w @ trans_to_init[:3, :3].T + trans_to_init[:3, 3]
+  
++    def _gel_geometry(self):
++        geo_slot, _rest = self.uipc_sim.scene.geometries().find(self.gelpad.obj_id)
++        return geo_slot.geometry()
++
++    def get_contact_wrench(self) -> tuple[torch.Tensor, torch.Tensor]:
++        """Net contact force [N] and torque [N m] on this gel pad in the simulation world frame.
++
++        libuipc's ContactSystemFeature reports the contact-energy gradient of the last
++        solve per touched vertex (global index) and contact primitive type; the force
++        on a vertex is minus that gradient, in libuipc's dt^2-scaled unit. The torque
++        is taken about the gel's attachment origin (the ``pose`` observation), so force
++        and torque together are the wrench a sensor at the fingertip would read.
++        """
++        if self._contact_feature is None:
++            feature = self.uipc_sim.world.features().find(ContactSystemFeature)
++            self._contact_feature = (feature, feature.contact_primitive_types(), Geometry())
++        feature, prim_types, grad_geo = self._contact_feature
++        geo = self._gel_geometry()
++        offset = int(view(geo.meta().find(builtin.global_vertex_offset))[0])
++        n_verts = geo.vertices().size()
++        contributions = []
++        for prim_type in prim_types:
++            feature.contact_gradient(prim_type, grad_geo)
++            ids = grad_geo.instances().find("i")
++            grads = grad_geo.instances().find("grad")
++            if ids is None or grads is None:
++                continue
++            contributions.append(gel_vertex_forces(view(ids), view(grads), offset, n_verts))
++        per_vertex = accumulate_vertex_forces(n_verts, contributions)
++        positions = np.asarray(geo.positions().view()).reshape(-1, 3)
++        force, torque = wrench_about(self.get_attach_pose().p, positions, per_vertex)
++        dt = float(self.uipc_sim.cfg.dt)
++        force = from_incremental_potential(force, dt)
++        torque = from_incremental_potential(torque, dt)
++        return (
++            torch.tensor(force, dtype=torch.float32),
++            torch.tensor(torque, dtype=torch.float32),
++        )
++
++    def _attachment_constants(self):
++        """Attached vertex indices, their s * m (strength ratio x lumped mass) and all vertex masses (constant)."""
++        if self._attach_consts is None:
++            geo = self._gel_geometry()
++            idx = np.asarray(self.attachment.attachment_points_idx).reshape(-1)
++            strength = np.asarray(view(geo.vertices().find("strength_ratio"))).reshape(-1)
++            # libuipc's FEM lumped mass: mass_density x per-vertex volume
++            mass = float(self.gelpad.cfg.mass_density) * np.asarray(view(geo.vertices().find(builtin.volume))).reshape(-1)
++            self._attach_consts = (idx, strength[idx], mass)
++        return self._attach_consts
++
++    def get_attachment_wrench(self, tared: bool = True) -> tuple[np.ndarray, np.ndarray]:
++        """Contact force [N] and torque [N m] on this gel pad, world frame, from its soft attachment.
++
++        The finger pulls each attached vertex with ``s m (aim - x) / dt^2`` (libuipc's
++        SoftPositionConstraint, evaluated on the converged state); with the gel's weight that
++        balances the contact, so contact = -(attachment + weight) (gel inertia neglected).
++        Torque about the gel attachment origin, as in ``get_contact_wrench``. ``tared`` subtracts
++        the no-contact reading taken by ``calibrate_force_tare``. Unfiltered: see ``step_force``.
++        """
++        idx, s_idx, mass = self._attachment_constants()
++        geo = self._gel_geometry()
++        x = np.asarray(geo.positions().view()).reshape(-1, 3)
++        aim = np.asarray(view(geo.vertices().find(builtin.aim_position))).reshape(-1, 3)
++        origin = self.get_attach_pose().p
++        dt = float(self.uipc_sim.cfg.dt)
++        f_att, t_att = wrench_about(origin, x[idx], attachment_vertex_forces(x[idx], aim[idx], s_idx, mass[idx], dt))
++        f_w, t_w = gravity_wrench(origin, x, mass, self.uipc_sim.cfg.gravity)
++        force, torque = contact_from_attachment(f_att, t_att, f_w, t_w)
++        if tared:
++            force, torque = force - self._force_tare[0], torque - self._force_tare[1]
++        return force, torque
++
++    def step_force(self):
++        """Push this control step's attachment wrench into the moving average behind ``force``/``torque``."""
++        self._force_filter.push(np.concatenate(self.get_attachment_wrench(tared=False)))
++
++    def calibrate_force_tare(self):
++        """Take the averaged no-contact attachment wrench as the zero of ``force``/``torque``; restart the filter."""
++        if len(self._force_filter):
++            w = self._force_filter.value
++        else:
++            w = np.concatenate(self.get_attachment_wrench(tared=False))
++        self._force_tare = (w[:3].copy(), w[3:].copy())
++        self._force_filter.reset()
++        return {"force": self._force_tare[0].tolist(), "torque": self._force_tare[1].tolist()}
++
++    def get_filtered_wrench(self) -> tuple[torch.Tensor, torch.Tensor]:
++        """Tared, moving-averaged attachment wrench (the ``force``/``torque`` observation)."""
++        w = self._force_filter.value if len(self._force_filter) else np.concatenate(self.get_attachment_wrench(tared=False))
++        return (torch.tensor(w[:3] - self._force_tare[0], dtype=torch.float32),
++                torch.tensor(w[3:] - self._force_tare[1], dtype=torch.float32))
++
+     def update(self, dt, force_recompute=False):
+         self.gelpad.update(dt=dt)
+         self.sensor.update(dt=dt, force_recompute=force_recompute)
+@@ -379,10 +492,35 @@ class VisualTactileSensor:
+                 obs['points'] = self.get_init_pts()
+             elif data_type == 'pose':
+                 obs['pose'] = self.get_attach_pose().totensor()
++            elif data_type in ('force', 'torque'):
++                # attachment-spring wrench, tared and moving-averaged (see get_attachment_wrench)
++                if 'force' not in obs and 'torque' not in obs:
++                    force, torque = self.get_filtered_wrench()
++                    if 'force' in data_types:
++                        obs['force'] = force
++                    if 'torque' in data_types:
++                        obs['torque'] = torque
++            elif data_type in ('force_raw', 'torque_raw'):
++                if 'force_raw' not in obs and 'torque_raw' not in obs:
++                    force, torque = self.get_attachment_wrench()
++                    if 'force_raw' in data_types:
++                        obs['force_raw'] = torch.tensor(force, dtype=torch.float32)
++                    if 'torque_raw' in data_types:
++                        obs['torque_raw'] = torch.tensor(torque, dtype=torch.float32)
++            elif data_type in ('contact_force', 'contact_torque'):
++                # libuipc's exported contact gradient: friction under-reported (0.42-0.95 of the
++                # load, insert_HDMI G0b); use for contact onset / direction only
++                if 'contact_force' not in obs and 'contact_torque' not in obs:
++                    force, torque = self.get_contact_wrench()
++                    if 'contact_force' in data_types:
++                        obs['contact_force'] = force
++                    if 'contact_torque' in data_types:
++                        obs['contact_torque'] = torque
+         return obs
+     
+     def _reset_idx(self):
+         self.init_pose_mat = self.get_attach_pose().to_transformation_matrix()
++        self._force_filter.reset()
+         # self.gelpad.write_vertex_positions_to_sim(vertex_positions=self.gelpad.init_vertex_pos)
+ 
+     def get_marker_attachment_error(self) -> float | None:
+@@ -465,6 +603,13 @@ class TactileManager:
+     def update(self, dt, force_recompute=False):
+         for tact in self.tactiles.values():
+             tact.update(dt=dt, force_recompute=force_recompute)
++
++    def step_force(self):
++        for tact in self.tactiles.values():
++            tact.step_force()
++
++    def calibrate_force_tare(self) -> dict:
++        return {name: tact.calibrate_force_tare() for name, tact in self.tactiles.items()}
+  
+     def set_debug_vis(self, debug_vis):
+         if not debug_vis: return
+diff --git a/envs/utils/data.py b/envs/utils/data.py
+index 7a5766b..d91fc85 100644
+--- a/envs/utils/data.py
++++ b/envs/utils/data.py
+@@ -217,7 +217,8 @@ class HDF5Handler:
+                     encode_data, max_len = self.img_to_stream(v)
+                     node.create_dataset(k, data=encode_data, dtype=f"S{max_len}")
+                 elif len(v) > 0 and isinstance(v[0], str):
+-                    max_len = np.max([len(s) for s in v])
++                    # h5py rejects the zero-width 'S0' an all-empty column would ask for.
++                    max_len = max(1, int(np.max([len(s) for s in v])))
+                     node.create_dataset(k, data=v, dtype=f'S{max_len}')
+                 else:
+                     v = np.array(v)
+diff --git a/scripts/replay.py b/scripts/replay.py
+index dd5e019..0d8b255 100644
+--- a/scripts/replay.py
++++ b/scripts/replay.py
+@@ -21,6 +21,15 @@ from envs.utils.env_parser import (
+     create_task_env,
+     load_task_config,
+ )
++from envs.utils.replay_record import (
++    episode_output_paths,
++    hdf5_dataset_paths,
++    merge_missing_observations,
++    missing_observations,
++    redirect_episode_output,
++    source_metadata_entry,
++    write_metadata_entry,
++)
+ 
+ from isaaclab.app import AppLauncher
+ # add argparse arguments
+@@ -58,13 +67,35 @@ parser.add_argument(
+         "For example: --seeds 0 2 3."
+     ),
+ )
++parser.add_argument(
++    "--data-root",
++    type=str,
++    default=None,
++    help=(
++        "Directory holding the HDF5 episodes to replay. Defaults to the collection "
++        "directory of the given task config; pass it to replay one config's data "
++        "under another config, e.g. clean51 data with clean51_force observations."
++    ),
++)
++parser.add_argument(
++    "--record-dir",
++    type=str,
++    default=None,
++    help=(
++        "Fill in the observations the replayed episodes lack: write "
++        "<record-dir>/hdf5/<seed>.hdf5 = the source episode plus the active config's "
++        "observation types it does not have (+ metadata.json). Source data is kept as is."
++    ),
++)
+ add_config_override_argument(parser)
+ AppLauncher.add_app_launcher_args(parser)
+ 
+ # parse the arguments
+ args_cli = parser.parse_args()
+ args_cli.enable_cameras = True
+-args_cli.livestream = 0 if args_cli.headless else 2
++# tactilebot: keep --livestream as given (default off) so a DISPLAY window works
++if args_cli.headless:
++    args_cli.livestream = 0
+ args_cli.num_envs = 1
+ 
+ task_config, task_config_file = load_task_config(
+@@ -101,9 +132,15 @@ def replay(
+     action_stride: int,
+     replay_force: bool,
+     post_replay_delay_steps: int,
++    record_dir: Path | None = None,
+ ):
+     eval_start = time.perf_counter()
+     task.reset(seed=seed)
++    source_paths = set()
++    added_observations = []
++    if record_dir is not None:
++        redirect_episode_output(task, record_dir, seed)
++        source_paths = hdf5_dataset_paths(data_path)
+ 
+     succ = False
+     # Replay only needs the robot state. Loading every observation would decode all
+@@ -164,6 +201,14 @@ def replay(
+             stop_on_success=False,
+         )
+         observation = task._get_observations()
++        if record_dir is not None:
++            missing = missing_observations(observation, source_paths)
++            if not missing:
++                raise ValueError(
++                    f"{data_path} already holds every observation type of the active config; "
++                    "nothing to record."
++                )
++            task.save_observations(missing)
+         target_qpos = recorded_qpos_list[idx]
+         real_qpos = observation['embodiment']['joint'][:9]
+         qpos_error = real_qpos - target_qpos
+@@ -216,6 +261,12 @@ def replay(
+             'result_ee': observation['embodiment']['ee'][:3].cpu().tolist(),
+         })
+     replay_end_physics_step = task._physics_step_count
++    if record_dir is not None:
++        # One row per source frame; the settling frames below are not part of the episode.
++        task.save_to_hdf5()
++        merged_path = episode_output_paths(record_dir, seed)[2]
++        added_observations = merge_missing_observations(data_path, task.save_path, merged_path)
++        task.save_path.unlink()
+ 
+     # ``take_action`` stops advancing physics after ``step_lim`` is reached, so
+     # the old post-replay take_action loop did not actually let released objects
+@@ -350,6 +401,16 @@ def replay(
+ 
+     eval_cost = time.perf_counter() - eval_start
+     succ_status = 'success' if succ else 'failed'
++    if record_dir is not None:
++        entry = source_metadata_entry(data_path, seed)
++        entry['replayed_from'] = str(data_path.resolve())
++        entry['replay_result'] = succ_status
++        entry['added_observations'] = added_observations
++        entry['replay_tracking'] = {
++            'qpos': summary['overall'],
++            'actor': summary['actor_tracking'],
++        }
++        write_metadata_entry(record_dir, seed, entry)
+     task.clean_cache(result=succ_status)
+     return succ_status, eval_cost
+ 
+@@ -359,6 +420,7 @@ def replay_seeds(
+     action_stride: int,
+     replay_force: bool,
+     post_replay_delay_steps: int,
++    record_dir: Path | None = None,
+ ):
+     test_num, succ_num = 0, 0
+     for seed, data_path in data:
+@@ -370,6 +432,7 @@ def replay_seeds(
+             action_stride,
+             replay_force,
+             post_replay_delay_steps,
++            record_dir,
+         )
+         succ_num += 1 if result == 'success' else 0
+         log(f"[{test_num:<3d}] Seed {seed} {result} after {eval_cost:.2f} s.\n"
+@@ -409,11 +472,15 @@ def main():
+ 
+     # The dataset configuration name is intentionally fixed to the active task
+     # config file stem.  There is no CLI/data_config override path.
+-    data_root = collection_data_dir(
+-        task_config,
+-        task_file_name,
+-        task_config_file.stem,
+-    ).resolve()
++    if args_cli.data_root is not None:
++        data_root = Path(args_cli.data_root).resolve()
++    else:
++        data_root = collection_data_dir(
++            task_config,
++            task_file_name,
++            task_config_file.stem,
++        ).resolve()
++    record_dir = Path(args_cli.record_dir).resolve() if args_cli.record_dir else None
+     if (data_root / 'hdf5').exists():
+         print(f"Found hdf5 data in {data_root / 'hdf5'}, start replaying.")
+         # self collect data
+@@ -467,7 +534,8 @@ def main():
+         f"Start replaying {len(data)} seeds from {data_root} with "
+         f"action_stride={action_stride}, decimation={env_cfg.decimation}, "
+         f"force={replay_force}, post_replay_delay_steps="
+-        f"{post_replay_delay_steps}."
++        f"{post_replay_delay_steps}"
++        + (f", recording to {record_dir}." if record_dir is not None else ".")
+     )
+ 
+     results = replay_seeds(
+@@ -476,6 +544,7 @@ def main():
+         action_stride=action_stride,
+         replay_force=replay_force,
+         post_replay_delay_steps=post_replay_delay_steps,
++        record_dir=record_dir,
+     )
+     log(f"Final Result: {results['succ_num']}/{results['test_num']}({results['succ_num']/results['test_num']*100:.2f}%) success.")
+     
+diff --git a/envs/sensors/contact_force.py b/envs/sensors/contact_force.py
+new file mode 100644
+index 0000000..963d716
+--- /dev/null
++++ b/envs/sensors/contact_force.py
+@@ -0,0 +1,121 @@
++"""Contact wrench on a gel pad from libuipc's per-vertex contact gradients.
++
++libuipc reports, per contact primitive type, the gradient of the contact energy
++with respect to every vertex it touched, indexed by the vertex's global index.
++The force the other body exerts on a vertex is minus that gradient. These
++helpers select the gel's share of those rows and reduce them to one force and
++one torque; they are plain numpy so they can be tested without the simulator.
++
++libuipc minimises an incremental potential in which every potential energy,
++the contact barrier included, is multiplied by dt^2 (``kappa * dt * dt`` in its
++contact models), and it exports the gradients of that scaled energy unchanged.
++A reported gradient is therefore a force in newtons times dt^2.
++"""
++
++import numpy as np
++
++
++def gel_vertex_forces(vertex_ids, gradients, offset: int, n_verts: int) -> tuple[np.ndarray, np.ndarray]:
++    """Rows whose global vertex index falls in ``[offset, offset + n_verts)``.
++
++    Returns the gel-local vertex indices and the forces ``-gradient`` on them.
++    """
++    ids = np.asarray(vertex_ids).reshape(-1)
++    grads = np.asarray(gradients, dtype=np.float64).reshape(-1, 3)
++    if ids.shape[0] != grads.shape[0]:
++        raise ValueError(f"{ids.shape[0]} vertex ids but {grads.shape[0]} gradients")
++    hit = (ids >= offset) & (ids < offset + n_verts)
++    return ids[hit] - offset, -grads[hit]
++
++
++def accumulate_vertex_forces(n_verts: int, contributions) -> np.ndarray:
++    """Sum ``(local_indices, forces)`` pairs into one ``(n_verts, 3)`` force per gel vertex."""
++    per_vertex = np.zeros((n_verts, 3), dtype=np.float64)
++    for local, forces in contributions:
++        local = np.asarray(local).reshape(-1)
++        if local.size:
++            np.add.at(per_vertex, local, np.asarray(forces, dtype=np.float64).reshape(-1, 3))
++    return per_vertex
++
++
++def wrench_about(point, positions, forces) -> tuple[np.ndarray, np.ndarray]:
++    """Net force and torque about ``point`` of point forces ``forces`` applied at ``positions``."""
++    p = np.asarray(positions, dtype=np.float64).reshape(-1, 3)
++    f = np.asarray(forces, dtype=np.float64).reshape(-1, 3)
++    if p.shape != f.shape:
++        raise ValueError(f"positions {p.shape} and forces {f.shape} differ")
++    point = np.asarray(point, dtype=np.float64).reshape(3)
++    return f.sum(axis=0), np.cross(p - point, f).sum(axis=0)
++
++
++def from_incremental_potential(value, dt: float) -> np.ndarray:
++    """A force or torque as libuipc reports it (scaled by ``dt**2``) in SI units (N, N m)."""
++    if dt <= 0:
++        raise ValueError(f"dt must be > 0, got {dt}")
++    return np.asarray(value, dtype=np.float64) / (dt * dt)
++
++
++# ---------------------------------------------------------------- attachment-spring wrench
++# The exported contact gradient under-reports friction by a mass- and eps_velocity-dependent
++# fraction (insert_HDMI G0b: 0.42-0.95 of m g), so the sensor's ``force``/``torque`` come from
++# the gel's soft attachment instead: libuipc's SoftPositionConstraint gradient is
++# ``s * m * (x - aim)`` in the same dt^2-scaled potential, a function of the converged state only.
++
++
++def attachment_vertex_forces(positions, aim_positions, strength_ratio, vertex_mass, dt: float) -> np.ndarray:
++    """Force [N] the attachment (finger) exerts on each attached vertex: ``s m (aim - x) / dt^2``.
++
++    All inputs are already restricted to the attached vertices: ``positions``/``aim_positions`` (n, 3),
++    ``strength_ratio``/``vertex_mass`` (n,) or scalars.
++    """
++    x = np.asarray(positions, dtype=np.float64).reshape(-1, 3)
++    aim = np.asarray(aim_positions, dtype=np.float64).reshape(-1, 3)
++    if x.shape != aim.shape:
++        raise ValueError(f"positions {x.shape} and aim positions {aim.shape} differ")
++    k = np.broadcast_to(np.asarray(strength_ratio, dtype=np.float64) * np.asarray(vertex_mass, dtype=np.float64),
++                        (x.shape[0],))
++    return from_incremental_potential(k[:, None] * (aim - x), dt)
++
++
++def gravity_wrench(point, positions, vertex_mass, gravity) -> tuple[np.ndarray, np.ndarray]:
++    """Net weight and its torque about ``point`` of a body given by vertex masses at ``positions``."""
++    p = np.asarray(positions, dtype=np.float64).reshape(-1, 3)
++    m = np.broadcast_to(np.asarray(vertex_mass, dtype=np.float64), (p.shape[0],))
++    return wrench_about(point, p, m[:, None] * np.asarray(gravity, dtype=np.float64).reshape(1, 3))
++
++
++def contact_from_attachment(attach_force, attach_torque, weight_force, weight_torque) -> tuple[np.ndarray, np.ndarray]:
++    """Quasi-static contact wrench on the gel: what the attachment and gravity do not balance.
++
++    contact + attachment + weight = 0 (gel inertia neglected), so contact = -(attachment + weight).
++    """
++    return (-(np.asarray(attach_force, dtype=np.float64) + weight_force),
++            -(np.asarray(attach_torque, dtype=np.float64) + weight_torque))
++
++
++class MovingAverage:
++    """Mean of the last ``window`` pushed vectors (fewer right after a reset)."""
++
++    def __init__(self, window: int):
++        if window < 1:
++            raise ValueError(f"window must be >= 1, got {window}")
++        self.window = int(window)
++        self.reset()
++
++    def reset(self):
++        self._buf: list[np.ndarray] = []
++
++    def push(self, value) -> np.ndarray:
++        self._buf.append(np.asarray(value, dtype=np.float64))
++        if len(self._buf) > self.window:
++            self._buf.pop(0)
++        return self.value
++
++    @property
++    def value(self) -> np.ndarray:
++        if not self._buf:
++            raise ValueError("no samples pushed since the last reset")
++        return np.mean(self._buf, axis=0)
++
++    def __len__(self) -> int:
++        return len(self._buf)
+diff --git a/envs/utils/replay_record.py b/envs/utils/replay_record.py
+new file mode 100644
+index 0000000..a762ca0
+--- /dev/null
++++ b/envs/utils/replay_record.py
+@@ -0,0 +1,117 @@
++"""Fill observations a collected dataset lacks by replaying its episodes.
++
++``scripts/replay.py --record-dir`` replays each episode's joint trajectory under
++the active task config and saves, per replayed frame, only the observations
++the source episode does not have (for example the contact ``force`` and
++``torque``). The output episode is the source file plus those datasets: joints,
++end-effector pose, images and tactile frames stay the collected ones, so a
++policy trained on the filled dataset sees the same inputs and actions as one
++trained on the source.
++
++Layout under ``record_dir`` (the collect layout, so converters read it unchanged):
++
++* ``hdf5/<seed>.hdf5``      source episode + the replayed datasets
++* ``metadata.json``         source entry + replay result and tracking errors, per seed
++* ``.replayed/<seed>.hdf5`` the replayed datasets alone, removed after the merge
++"""
++
++import json
++import shutil
++from pathlib import Path
++
++import h5py
++
++
++def episode_output_paths(record_dir: Path, seed: int) -> tuple[Path, Path, Path]:
++    """``(.cache/<seed>, .replayed/<seed>.hdf5, hdf5/<seed>.hdf5)`` under ``record_dir``."""
++    record_dir = Path(record_dir)
++    return (
++        record_dir / ".cache" / str(seed),
++        record_dir / ".replayed" / f"{seed}.hdf5",
++        record_dir / "hdf5" / f"{seed}.hdf5",
++    )
++
++
++def redirect_episode_output(task, record_dir: Path, seed: int) -> None:
++    """Make ``task.save_observations`` / ``task.save_to_hdf5`` write this seed's replayed part."""
++    task.tmp_save_dir, task.save_path, _merged = episode_output_paths(record_dir, seed)
++    task.save_count = 0
++
++
++def hdf5_dataset_paths(hdf5_path: Path) -> set[str]:
++    """Paths of every dataset in the file, e.g. ``tactile/left_tactile/pose``."""
++    paths = set()
++
++    def visit(name, node):
++        if isinstance(node, h5py.Dataset):
++            paths.add(name)
++
++    with h5py.File(hdf5_path, "r") as f:
++        f.visititems(visit)
++    return paths
++
++
++def missing_observations(observation: dict, source_paths: set[str], prefix: str = "") -> dict:
++    """The leaves of a nested observation whose ``a/b/c`` path is not in ``source_paths``."""
++    kept = {}
++    for key, value in observation.items():
++        path = f"{prefix}{key}"
++        if isinstance(value, dict):
++            sub = missing_observations(value, source_paths, prefix=f"{path}/")
++            if sub:
++                kept[key] = sub
++        elif path not in source_paths:
++            kept[key] = value
++    return kept
++
++
++def merge_missing_observations(source: Path, replayed: Path, merged: Path) -> list[str]:
++    """Write ``merged`` = ``source`` + the datasets of ``replayed`` that ``source`` lacks.
++
++    Nothing of the source is replaced. Every added dataset must have one row per
++    source frame, otherwise its rows would not belong to the source's frames.
++    Returns the added dataset paths, sorted.
++    """
++    source, replayed, merged = Path(source), Path(replayed), Path(merged)
++    added = sorted(hdf5_dataset_paths(replayed) - hdf5_dataset_paths(source))
++    if not added:
++        raise ValueError(f"{replayed} holds nothing that {source} lacks")
++    with h5py.File(source, "r") as s, h5py.File(replayed, "r") as r:
++        frames = s["embodiment/joint"].shape[0]
++        for path in added:
++            if r[path].shape[0] != frames:
++                raise ValueError(
++                    f"{path} has {r[path].shape[0]} frames, the source episode has {frames}"
++                )
++    merged.parent.mkdir(parents=True, exist_ok=True)
++    shutil.copyfile(source, merged)
++    with h5py.File(merged, "a") as m, h5py.File(replayed, "r") as r:
++        for path in added:
++            r.copy(r[path], m.require_group(str(Path(path).parent)), name=Path(path).name)
++    return added
++
++
++def source_metadata_entry(data_path: Path, seed: int) -> dict:
++    """The collected dataset's metadata for ``seed`` (``metadata.json`` beside the ``hdf5`` folder or the file)."""
++    data_path = Path(data_path)
++    for root in (data_path.parent.parent, data_path.parent):
++        metadata_file = root / "metadata.json"
++        if metadata_file.exists():
++            with open(metadata_file, "r", encoding="utf-8") as f:
++                return dict(json.load(f).get(str(seed), {}))
++    return {}
++
++
++def write_metadata_entry(record_dir: Path, seed: int, entry: dict) -> Path:
++    """Merge ``entry`` under key ``str(seed)`` into ``<record_dir>/metadata.json``."""
++    record_dir = Path(record_dir)
++    record_dir.mkdir(parents=True, exist_ok=True)
++    metadata_file = record_dir / "metadata.json"
++    all_metadata = {}
++    if metadata_file.exists():
++        with open(metadata_file, "r", encoding="utf-8") as f:
++            all_metadata = json.load(f)
++    all_metadata[str(seed)] = entry
++    with open(metadata_file, "w", encoding="utf-8") as f:
++        json.dump(all_metadata, f, ensure_ascii=False, indent=4)
++    return metadata_file
+diff --git a/task_config/clean51_force.yml b/task_config/clean51_force.yml
+new file mode 100644
+index 0000000..8de1f99
+--- /dev/null
++++ b/task_config/clean51_force.yml
+@@ -0,0 +1,30 @@
++env_settings:
++  frequencies:
++    physical: 120
++    collect: 120
++    save: 60
++    video: 60
++    eval: 60
++    render: 0
++
++  random_texture: false
++  sensor_type: gsmini
++  optical_backend: taxim
++
++collect_settings:
++  save_root_dir: data
++  use_seed: true
++  episode_num: 110
++
++replay_settings:
++  save_root_dir: eval_result
++  force_action: false
++  max_episodes: 110
++
++observation_settings:
++  camera: ['rgb']
++  tactile: ['rgb', 'rgb_marker', 'marker', 'depth', 'press_depth', 'pose', 'force', 'torque', 'contact_force', 'contact_torque']
++  embodiment: ['joint', 'ee']
++  actor: true
++
++task_overrides: {}

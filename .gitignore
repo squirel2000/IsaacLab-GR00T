@@ -24,12 +24,9 @@ __pycache__/
 
 /tmp/
 
-# Local tactile upstream checkouts and worktrees; integration code and patches
-# are versioned under agents/tactilebot/. b2d also holds caches and run artifacts.
+# Local tactile upstream checkout; HDMI integration code and patches are
+# versioned under agents/tactilebot/.
 /engines/sim/UniVTAC/
-/engines/sim/UniVTAC-isaac45/
-/engines/sim/OpenViTac/
-/engines/sim/b2d/
 
 # Auto-generated per-run scratch (pegasus.py wrapper.sh, regenerated from a template + the
 # active model's cfg on every training launch — never meaningful to diff or commit).
@@ -39,12 +36,23 @@ agents/tools/common/tmp/
 /config.yaml
 /agents/vla-trainbot/harness/config/config.yaml
 
-# Per-agent runtime workspace (state, logs, reports, eval recordings) — never versioned.
+# Per-agent runtime workspace (state, logs, reports, eval recordings)
 # agents/agentbot has its own repo/.gitignore for its var/.
 agents/*/var/
 agents/*/*/var/
+
+# Local agent runs (training, evaluation, inference)
+var/**/runs/
+var/**/report*
+!var/**/report_deploy
 
 # Local environment files
 cookies.txt
 agents/docs/eval-reports/.mathjax-tex-svg.js
 agents/docs/eval-reports/*.artifact.html
+
+# Local Playwright artifacts (screenshots, videos, traces)
+/.playwright-mcp/*
+
+# Local housekeeping records at the repository root
+/var/DELETED_*.txt

@@ -1,0 +1,33 @@
+{
+  "skill": "hdmi_insert",
+  "version": "v5.1",
+  "snapshot": "agents/tactilebot/var/hdmi_gates/snapshots/l1_f3f_v51",
+  "manifest_sha256": "2d48e0fa0efde3e5fa5df7c7ff9610be3fcd63c2d7d2c4f74ba5c71de5cddfad",
+  "deployed": "2026-12-04",
+  "decided_by": "user",
+  "admission": {
+    "path": "agents/tactilebot/var/hdmi_gates/skill/s7_v51/RESULT.md",
+    "sha256": "a39aeecd98957a5f709815e8b284199e9a5875082dae1e8384d65bebb2cf4344"
+  },
+  "previous": {
+    "snapshot": "l1_f3f_v4",
+    "manifest": "8098c8382ea50a48f3af531794cee602261f1f0c10137dd1a96e88ac378dd68b",
+    "reason": "User decision 2026-12-04: admitted S7v5.1 replaces v4; adds D2 command/joint FK consistency seat guard (0.005 mm), axial admittance jam relief before retry lift, and D2-veto -> existing in-hole B unload/re-insert recovery",
+    "date": "2026-12-04"
+  },
+  "path_base": "repo_root (directory containing workspace.yaml)",
+  "frozen_registration": {
+    "path": "agents/tactilebot/var/hdmi_gates/skill/registry/hdmi_insert_l1",
+    "files": {
+      "DEPLOYED.json": "0953469649b876addca50bae67e105da5662c65d4222f58fe5684e729bff51e2",
+      "DEPLOYED_v4.json": "bc90694b838605c1685f3785d300b3ab705191c6a9e0b361fa254f95d5be5783",
+      "DONE": "008960e259fdffc26941650523a5d0738ccb6c1252aee5c75f9b42497ad03e84",
+      "SKILL.md": "94144778a72ebba2a8875c942310ba3fbb40e737e8d9ab20716b2f5847a91e4a",
+      "run_snapshot.py": "6389f914c0b135a2977cbc9b870989e40a9197933c32b717861d245ea53569a6",
+      "skill.json": "ff21fa9355a26f5b4a537ca72a0d0a3638323f1d3c3d42c6612f1de115ac5e09",
+      "test_verify_registry.py": "7e0e8400cf6012d69bf1144c22231f7c04a1a17a6db08799724cc11880934fa7",
+      "verify.log": "6e5e4e3eb0cedc00b7c065392ccbea94f4d930c09c8b0ab0adb45d04a2974741",
+      "verify_registry.py": "d8b746a8c003747805de312fe57d2e211316ab27f350c72e6cc6de7f1cb38203"
+    }
+  }
+}
