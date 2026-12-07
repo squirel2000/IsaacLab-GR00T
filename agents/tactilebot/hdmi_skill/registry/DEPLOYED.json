@@ -1,0 +1,25 @@
+{
+  "note": "Deploy pointer, edited by a human only. Two uses: 'collect' produces training data for ACT/models, 'deploy' is what runs in rollout/real use. Both must point at admitted nodes in registry.json.",
+  "collect": {
+    "node": "skill.hdmi_insert.v5.1",
+    "decided_by": "user",
+    "date": "2026-12-06",
+    "why": "Admitted skill (S7 sealed 40/40) is the collection expert: DR + noise episodes become the ACT/model training set.",
+    "note": "The existing 100-episode training set was collected with v4 (skill/s8/collect pins l1_f3f_v4). The next collection with v5.1 needs a collect bundle pinned to l1_f3f_v51 and the DR-off recorder neutrality smoke first."
+  },
+  "deploy": {
+    "node": "pipeline.hdmi_act_transport_skill_insert.v2",
+    "decided_by": "user",
+    "date": "2026-12-07",
+    "why": "User plan 2026-12-06 (task 3): skill v5.1 is used for data collection, pipeline.hdmi_act_transport_skill_insert (ACT transport, then skill v5.1) for deployment/rollout; both are formal, for different uses. v2 passed sealed admission admission_b4 40/40 on 2026-12-07.",
+    "previous": {
+      "node": "skill.hdmi_insert.v5.1",
+      "date": "2026-12-04"
+    }
+  },
+  "frozen_registration": {
+    "path": "skill/registry/hdmi_insert_l1/DEPLOYED.json",
+    "sha256": "0953469649b876addca50bae67e105da5662c65d4222f58fe5684e729bff51e2",
+    "note": "Archived v5.1 evidence pinned by the admission harnesses. The entry re-registered on 2026-12-07 is registry/hdmi_insert_v5_1/run_snapshot.py; behaviour is unchanged."
+  }
+}

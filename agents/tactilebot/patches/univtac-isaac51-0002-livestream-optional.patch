@@ -1,0 +1,13 @@
+diff --git a/scripts/eval_policy.py b/scripts/eval_policy.py
+index 211b2c1..81a6488 100644
+--- a/scripts/eval_policy.py
++++ b/scripts/eval_policy.py
+@@ -70,7 +70,7 @@ AppLauncher.add_app_launcher_args(parser)
+ # parse the arguments
+ args_cli = parser.parse_args()
+ args_cli.enable_cameras = True
+-args_cli.livestream = 2
++# tactilebot patch: keep --livestream as given (default off) so DISPLAY windows work
+ args_cli.num_envs = 1
+ 
+ task_config, task_config_file = load_task_config(

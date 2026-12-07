@@ -11,6 +11,9 @@ tied to one machine or one person's setup. You need:
 
 - `agents/tools/common/pegasus.py` working (`pegasus.connect()` — see that module's own docs
   for how the password is supplied; it is *not* committed to the repo).
+- **On the Linux dev box (asus-4090) the SOCKS5 tunnel must be up and `source agents/tools/common/pegasus_env.sh`
+  must have been run** (see `agents/tools/common/README.md`, "Reaching Pegasus"). Pegasus is not reachable by
+  switching Wi-Fi or adding routes; a `ConnectTimeout` on `/pegasus/login` means the tunnel/env is missing.
 - Nothing else installed locally. All three `pegasus_*.py` scripts only talk to Pegasus over
   the same Jupyter HTTP/WebSocket channel every other Pegasus tool in this repo uses — there is
   no SSH to this box, unlike the asus-4090 sim box.

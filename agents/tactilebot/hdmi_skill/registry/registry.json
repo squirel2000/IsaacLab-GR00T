@@ -1,0 +1,490 @@
+{
+  "schema": "agents/openarm-agentbot/docs/SKILL_LIBRARY_RUNBOOK.md section 1.2 (nodes, edges, evidence with split), adapted to the HDMI insertion skills",
+  "frozen_root": "../var/hdmi_gates",
+  "frozen_note": "Snapshots (about 1.5 GB each), ACT checkpoints and admission runs stay under frozen_root (git-ignored). Every file this registry relies on is pinned by sha256 below; tools/verify_registry.py checks the pins. The files under frozen_root are never edited; a change makes a new version.",
+  "nodes": [
+    {
+      "id": "skill.hdmi_insert.v3",
+      "title": "HDMI 插入技能 v3",
+      "aliases": [
+        "skill.hdmi_insert_l1.v3",
+        "L1 v3",
+        "技能 v3",
+        "l1_f3f"
+      ],
+      "slot": "skill.hdmi_insert",
+      "kind": "skill",
+      "status": "retired",
+      "deployable": true,
+      "use": [],
+      "artifact": {
+        "snapshot": "snapshots/l1_f3f_v3",
+        "manifest_sha256": "347d1da6905b0d584f4a7288b738af8feeab36619aee8b5e3b80e83b3b953ad5",
+        "snapshot_deleted": "2026-12-07"
+      },
+      "evidence": [
+        {
+          "run": "s7",
+          "benchmark": "Sealed admission",
+          "seeds": {
+            "sealed_sha256": "3710821c4d17ce08d6185e0922c20858a78e4b07caf7c37b491b18b9ac553bcf",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 40,
+          "pass": true,
+          "gate": "skill/s7/GATE.md",
+          "report": {
+            "path": "skill/s7/RESULT.md",
+            "sha256": "a50e2cd324f92d0701b64ec8a6d2b10db3bc4d921628e251dc38868c34a5b5eb"
+          },
+          "pins": [],
+          "split": "admission"
+        }
+      ],
+      "note": "First admitted HDMI insertion skill; replaced by v4 on 2026-11-29. Snapshot deleted 2026-12-07 (disk cleanup, user OK); manifest hash and admission evidence kept, so v3 can no longer be re-run."
+    },
+    {
+      "id": "skill.hdmi_insert.v4",
+      "title": "HDMI 插入技能 v4",
+      "aliases": [
+        "skill.hdmi_insert_l1.v4",
+        "L1 v4",
+        "技能 v4",
+        "l1_f3f_v4"
+      ],
+      "slot": "skill.hdmi_insert",
+      "kind": "skill",
+      "status": "retired",
+      "deployable": true,
+      "use": [],
+      "artifact": {
+        "snapshot": "snapshots/l1_f3f_v4",
+        "manifest_sha256": "8098c8382ea50a48f3af531794cee602261f1f0c10137dd1a96e88ac378dd68b"
+      },
+      "evidence": [
+        {
+          "run": "s7_v4",
+          "benchmark": "Sealed admission",
+          "seeds": {
+            "sealed_sha256": "765c9f7dd6d2b6a93fb645aeceb9e3ac2b34c8b9dbc12a7bb1b0b8632903f073",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 40,
+          "pass": true,
+          "gate": "skill/s7_v4/GATE.md",
+          "report": {
+            "path": "skill/s7_v4/RESULT.md",
+            "sha256": "97fe8adb46833e1c8fbdca2656ed13b14a4b0a52b52d6713923c82488cd376f6"
+          },
+          "pins": [],
+          "split": "admission"
+        }
+      ],
+      "note": "Replaced by v5.1 on 2026-12-04 (user decision): v5.1 adds the command/joint FK seat guard and jam relief."
+    },
+    {
+      "id": "skill.hdmi_insert.v5.1",
+      "title": "HDMI 插入技能 v5.1",
+      "aliases": [
+        "skill.hdmi_insert_l1.v5.1",
+        "L1 v5.1",
+        "技能 v5.1",
+        "l1_f3f_v51"
+      ],
+      "slot": "skill.hdmi_insert",
+      "kind": "skill",
+      "status": "admitted",
+      "deployable": true,
+      "use": [
+        "collect"
+      ],
+      "config": {
+        "route_flags": "pinned in registry/hdmi_insert_v5_1/skill.json",
+        "display": ":0",
+        "omp_num_threads": 4
+      },
+      "artifact": {
+        "snapshot": "snapshots/l1_f3f_v51",
+        "manifest_sha256": "2d48e0fa0efde3e5fa5df7c7ff9610be3fcd63c2d7d2c4f74ba5c71de5cddfad",
+        "files": {
+          "skill/fh_f3f/v51/snapshot.sha256": "019de148b90dd980cb06a8799a5dd1a19cdf8d4849a66e049b787fdac4eaf5e0",
+          "registry/hdmi_insert_v5_1/DEPLOYED.json": "47fd3809dee25a00618110fb94cf845c8f0f9b6df86e2bcba2e38817dbeeb882",
+          "registry/hdmi_insert_v5_1/SKILL.md": "d681cf91bd3207c98713825c638f01bf9bd12fee9a0b48aa93446db43a9883ee",
+          "registry/hdmi_insert_v5_1/paths.py": "7e8d278fca8306b959275bc2c22a20fb1f811bd451614b091114c48a269d6622",
+          "registry/hdmi_insert_v5_1/run_snapshot.py": "9d7ccbf05e453c86dd6667a13038dfd7dbd49b5a7e5305e90a12564eadadb317",
+          "registry/hdmi_insert_v5_1/skill.json": "e41ccc5666599577c53349ef8702cfaa8f22e498ce3b9f29d4837f70b7dc214e",
+          "registry/hdmi_insert_v5_1/test_verify_registry.py": "3812ecafc6cd7165e6d118105c484dc919ad0e67f0ab7bee55db993238111b09",
+          "registry/hdmi_insert_v5_1/verify_registry.py": "de57b18d192bd70be8421195855539d6c08b31286d38ef7f8c136ca2d7a387bd"
+        },
+        "entry": "registry/hdmi_insert_v5_1/run_snapshot.py",
+        "frozen_registration_files": {
+          "skill/registry/hdmi_insert_l1/DEPLOYED.json": "0953469649b876addca50bae67e105da5662c65d4222f58fe5684e729bff51e2",
+          "skill/registry/hdmi_insert_l1/DEPLOYED_v4.json": "bc90694b838605c1685f3785d300b3ab705191c6a9e0b361fa254f95d5be5783",
+          "skill/registry/hdmi_insert_l1/DONE": "008960e259fdffc26941650523a5d0738ccb6c1252aee5c75f9b42497ad03e84",
+          "skill/registry/hdmi_insert_l1/SKILL.md": "94144778a72ebba2a8875c942310ba3fbb40e737e8d9ab20716b2f5847a91e4a",
+          "skill/registry/hdmi_insert_l1/run_snapshot.py": "6389f914c0b135a2977cbc9b870989e40a9197933c32b717861d245ea53569a6",
+          "skill/registry/hdmi_insert_l1/skill.json": "ff21fa9355a26f5b4a537ca72a0d0a3638323f1d3c3d42c6612f1de115ac5e09",
+          "skill/registry/hdmi_insert_l1/test_verify_registry.py": "7e0e8400cf6012d69bf1144c22231f7c04a1a17a6db08799724cc11880934fa7",
+          "skill/registry/hdmi_insert_l1/verify.log": "6e5e4e3eb0cedc00b7c065392ccbea94f4d930c09c8b0ab0adb45d04a2974741",
+          "skill/registry/hdmi_insert_l1/verify_registry.py": "d8b746a8c003747805de312fe57d2e211316ab27f350c72e6cc6de7f1cb38203"
+        }
+      },
+      "evidence": [
+        {
+          "run": "s7_v51",
+          "benchmark": "Sealed admission",
+          "seeds": {
+            "sealed_sha256": "9bd35d7d0e41b91c374e98807fa273ea51a39ef70d306ff5e6753fd9a2b3b74b",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 40,
+          "pass": true,
+          "gate": "skill/s7_v51/GATE.md",
+          "report": {
+            "path": "skill/s7_v51/RESULT.md",
+            "sha256": "a39aeecd98957a5f709815e8b284199e9a5875082dae1e8384d65bebb2cf4344"
+          },
+          "pins": [],
+          "split": "admission"
+        }
+      ],
+      "note": "Formal version since 2026-12-04. Collection expert for ACT/model training data (DR + noise); also the contact phase inside the deployed pipeline.hdmi_act_transport_skill_insert.v2. Use 'deploy' moved to that pipeline on 2026-12-07. Re-registered 2026-12-07 with repo-relative paths; behaviour unchanged; frozen registration kept as evidence."
+    },
+    {
+      "id": "policy.hdmi_act_transport.v1",
+      "title": "ACT 空中搬運策略（視覺、相對動作）",
+      "aliases": [
+        "policy.act_v_delta.v1",
+        "ACT-V-Δ"
+      ],
+      "slot": "policy.hdmi_act_transport",
+      "kind": "policy",
+      "status": "admitted",
+      "deployable": true,
+      "use": [],
+      "artifact": {
+        "checkpoint": "skill/s8/act/ablation_checkpoints/vision_only_delta",
+        "files": {
+          "skill/s8/act/ablation_checkpoints/vision_only_delta/policy_best.ckpt": "10bdeabbd1c5f57fb0845c4e9547bab2226e461f4502eb43fb7d952529ee60a8",
+          "skill/s8/act/ablation_checkpoints/vision_only_delta/dataset_stats.pkl": "6c420d14f82ea09236396493054b8ad0ff7e32e85f6117683ad350c19bcb60eb",
+          "skill/s8/act/ablation_checkpoints/vision_only_delta/run.json": "6fee798b374b3ffcfaa3d199fd8cd8e65699ba74a3cf47bb80aff7670168276e"
+        }
+      },
+      "evidence": [
+        {
+          "run": "admission_b4",
+          "benchmark": "sealed admission (fresh sealed_v4, black box v2)",
+          "seeds": {
+            "sealed_sha256": "127be798b9bddfff4a16fff0404db75e9b7379124d8e3119de424d7aba1f0603",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 40,
+          "pass": true,
+          "gate": "skill/s8/act/admission_b4/GATE.md",
+          "report": {
+            "path": "skill/s8/act/admission_b4/result.json",
+            "sha256": "581f208cac377bf2f9ddc423692510fe866562125eb24098076dbd6f286a0acd"
+          },
+          "pins": [
+            "pipeline.hdmi_act_transport_skill_insert.v2",
+            "skill.hdmi_insert.v5.1"
+          ],
+          "split": "admission"
+        }
+      ],
+      "note": "UniVTAC ACT, cameras + state, 50-step end-effector deltas relative to the current command; trained on 100 v4-expert episodes with DR and noise. Admitted only as the free-space transport inside pipeline.hdmi_act_transport_skill_insert.v2; alone it does not insert. Only copy is on this machine (731 MB): keep a second copy before any disk cleanup."
+    },
+    {
+      "id": "pipeline.hdmi_act_transport_skill_insert.v1",
+      "title": "ACT 搬運＋技能插入 v1（交接球 3 mm）",
+      "aliases": [
+        "pipeline.hdmi_b2_delta.v1",
+        "② B2-Δ v1",
+        "admission_b3"
+      ],
+      "slot": "pipeline.hdmi_act_transport_skill_insert",
+      "kind": "pipeline",
+      "status": "rejected",
+      "deployable": true,
+      "use": [],
+      "components": [
+        "policy.hdmi_act_transport.v1",
+        "skill.hdmi_insert.v5.1"
+      ],
+      "config": {
+        "handover": "first physics tick with the realized tip within 3.0 mm of the native coarse-head observation target",
+        "boundary_mm": 3.0,
+        "after_handover": "native return_to_observation, then full L1"
+      },
+      "artifact": {
+        "files": {
+          "skill/s8/act/hybrid_runner_b2.py": "0e29318fc7208780dac1b73aa23adbc561f941751ab5b4f431c1f9f3e9b4fd32",
+          "skill/s8/act/eval_runner.py": "faa64c1afc320c0395fa259e1320491c2aa3335f1660c6bc3765af9ac35882fc",
+          "skill/s8/act/blackbox.py": "09fa67a1d32b8acf34996193458ed527f73b47ca993e35de0ae933dda4ba0557"
+        }
+      },
+      "evidence": [
+        {
+          "run": "admission_b2",
+          "benchmark": "sealed admission (shared sealed_v2)",
+          "seeds": {
+            "sealed_sha256": "09f8a81a87164716c871d0d1d365cd107ef553249411a6e5f4fb10158be323e1",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 39,
+          "pass": false,
+          "gate": "skill/s8/act/admission_b2/GATE.md",
+          "report": {
+            "path": "skill/s8/act/admission_b2/result.json",
+            "sha256": "84b2ad0178c9caa268c089abdb37ef04eac6a02108aa0b7c6f25632241ad58a9"
+          },
+          "pins": [
+            "policy.hdmi_act_transport.v1",
+            "skill.hdmi_insert.v5.1"
+          ],
+          "split": "admission"
+        },
+        {
+          "run": "admission_b3",
+          "benchmark": "sealed admission (fresh sealed_v3, with black box)",
+          "seeds": {
+            "sealed_sha256": "b9fd11198b4546c0755eb2be28ee7caa42c83c6f3f1608861db4662363428b6f",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 38,
+          "pass": false,
+          "gate": "skill/s8/act/admission_b3/GATE.md",
+          "report": {
+            "path": "skill/s8/act/admission_b3/result.json",
+            "sha256": "92de9d2b8036f8c125df4b6f4c332375d6d9527a167e4f3cf5486dd804c2b3b8"
+          },
+          "pins": [
+            "policy.hdmi_act_transport.v1",
+            "skill.hdmi_insert.v5.1"
+          ],
+          "split": "admission"
+        }
+      ],
+      "note": "Rejected: b2 had one action-envelope abort that did not reproduce; b3 had two reproducible trigger misses (closest 3.39 and 3.58 mm against the 3.0 mm ball, then the boundary guard stopped ACT before contact)."
+    },
+    {
+      "id": "pipeline.hdmi_act_transport_skill_insert.v2",
+      "title": "ACT 搬運＋技能插入 v2（交接球 4 mm＋補救）",
+      "aliases": [
+        "pipeline.hdmi_b2_delta.v2",
+        "② B2-Δ v2",
+        "admission_b4"
+      ],
+      "slot": "pipeline.hdmi_act_transport_skill_insert",
+      "kind": "pipeline",
+      "status": "admitted",
+      "deployable": true,
+      "use": [
+        "deploy"
+      ],
+      "components": [
+        "policy.hdmi_act_transport.v1",
+        "skill.hdmi_insert.v5.1"
+      ],
+      "config": {
+        "handover": "T1: first physics tick with the realized tip within 4.0 mm of the native coarse-head observation target; T2 fallback if T1 has not fired: any boundary height < 4.5 mm, passed within 8 mm and now >= running minimum + 2.0 mm, or the ACT deadline; T2 lifts to >= 10 mm above the face before return_to_observation",
+        "boundary_mm": 3.0,
+        "after_handover": "native return_to_observation, then full L1 (skill v5.1)",
+        "black_box": "ring buffer of the last 4 ACT queries and 60 ticks; dumps on any SafetyAbort"
+      },
+      "evidence": [
+        {
+          "run": "admission_b4",
+          "benchmark": "sealed admission (fresh sealed_v4, black box v2)",
+          "seeds": {
+            "sealed_sha256": "127be798b9bddfff4a16fff0404db75e9b7379124d8e3119de424d7aba1f0603",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 40,
+          "pass": true,
+          "gate": "skill/s8/act/admission_b4/GATE.md",
+          "report": {
+            "path": "skill/s8/act/admission_b4/result.json",
+            "sha256": "581f208cac377bf2f9ddc423692510fe866562125eb24098076dbd6f286a0acd"
+          },
+          "pins": [
+            "policy.hdmi_act_transport.v1",
+            "skill.hdmi_insert.v5.1"
+          ],
+          "split": "admission"
+        }
+      ],
+      "note": "Formal deploy pipeline since 2026-12-07 (user plan 2026-12-06: v5.1 for data collection, this pipeline for deployment/rollout). Sealed 40/40, 40/40 handovers by T1 at 3.56-3.99 mm, no fallback fired. Smoke passed under Amendment 1 (functional criterion, user decision); the sealed admission criteria were preserved.",
+      "artifact": {
+        "files": {
+          "skill/s8/act/hybrid_runner_b4.py": "524ed91c6087084f1365ffba04066c9c33663914cec0d1f1980f4b0aa9ea668e",
+          "skill/s8/act/blackbox_v2.py": "b939c443463a222f12c0201e15d6f4e2df5c050e5360d38c1cdd44566583afcf",
+          "skill/s8/act/blackbox.py": "09fa67a1d32b8acf34996193458ed527f73b47ca993e35de0ae933dda4ba0557",
+          "skill/s8/act/eval_runner.py": "faa64c1afc320c0395fa259e1320491c2aa3335f1660c6bc3765af9ac35882fc",
+          "skill/s8/act/cadence.py": "1b7b1e8576778a3e2b64e58d1207ae0982e52f3b525af454079835c3e1f9e8fd",
+          "skill/s8/act/cadence_delta.py": "a1eacaa88329586a7f41c47d3d013d4e15a7bf797b6bbbab65934ee06aefbf0a",
+          "skill/s8/act/delta_actions.py": "5e30f29438b6b921c03881792063ad5f555d4e7a4be2844fd2b53413598820fe",
+          "skill/s8/act/policy_limits.py": "7fee32bb5f695142372436196ccba4470c8d90de08bab570b4f6a49643db355a",
+          "skill/s8/act/admission_b4/pins.json": "82413841627b4f7490d0182b1a14751889f3305800b13e304eb73a96ff599067"
+        },
+        "manifest": "skill/s8/act/admission_b4/pins.json (sha256 of every harness, runner and evidence file used in the admission)"
+      }
+    },
+    {
+      "id": "pipeline.hdmi_act_early_handover.v1",
+      "title": "ACT 提早交接＋補救",
+      "aliases": [
+        "pipeline.hdmi_eh.v1",
+        "① EH"
+      ],
+      "slot": "pipeline.hdmi_act_early_handover",
+      "kind": "pipeline",
+      "status": "rejected",
+      "deployable": true,
+      "use": [],
+      "components": [
+        "policy.hdmi_act_full_insert.v1",
+        "skill.hdmi_insert.v5.1"
+      ],
+      "config": {
+        "handover": "estimated in-hole depth 2.0 mm (D2.0), fallback F2b at 26 s without in-zone contact evidence"
+      },
+      "evidence": [
+        {
+          "run": "admission_eh",
+          "benchmark": "sealed admission (shared sealed_v2)",
+          "seeds": {
+            "sealed_sha256": "09f8a81a87164716c871d0d1d365cd107ef553249411a6e5f4fb10158be323e1",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 40,
+          "pass": false,
+          "gate": "skill/s8/act/admission_eh/GATE.md",
+          "report": {
+            "path": "skill/s8/act/admission_eh/result.json",
+            "sha256": "7f42cab3b7719aacfdcc506772859a93ef07c63ac3e77fe9427412cf38013ea8"
+          },
+          "pins": [
+            "policy.hdmi_act_full_insert.v1",
+            "skill.hdmi_insert.v5.1"
+          ],
+          "split": "admission"
+        }
+      ],
+      "note": "Rejected on the inhand_rotation gate only: 40/40 seated, inhand_rot_deg < 0.3 deg in 35/40 (needs 36); the excess builds up while ACT itself contacts the hole."
+    },
+    {
+      "id": "pipeline.hdmi_act_handover_at_depth.v3",
+      "title": "ACT 推到底部深度再交接",
+      "aliases": [
+        "pipeline.hdmi_rh.v3",
+        "RH v3"
+      ],
+      "slot": "pipeline.hdmi_act_handover_at_depth",
+      "kind": "pipeline",
+      "status": "rejected",
+      "deployable": true,
+      "use": [],
+      "components": [
+        "policy.hdmi_act_full_insert.v1",
+        "skill.hdmi_insert.v5.1"
+      ],
+      "config": {
+        "handover": "estimated depth 9.09 mm (bottom)"
+      },
+      "evidence": [
+        {
+          "run": "admission_rh",
+          "benchmark": "sealed admission",
+          "seeds": {
+            "sealed_sha256": "ee0f8f1d50f1ce1d02b15dfa10b7a07aa5585700c26dd30170e2c7e3928cdea4",
+            "count": 40
+          },
+          "n": 40,
+          "passed": 31,
+          "pass": false,
+          "gate": "skill/s8/act/admission_rh/GATE.md",
+          "report": {
+            "path": "skill/s8/act/admission_rh/result.json",
+            "sha256": "c99af072024fa941588793c98c163283bec5f20e3f438c921ffbcab98c219f1c"
+          },
+          "pins": [
+            "policy.hdmi_act_full_insert.v1",
+            "skill.hdmi_insert.v5.1"
+          ],
+          "split": "admission"
+        }
+      ],
+      "note": "Rejected: 31/40; 7 of 9 failures had the plug at the bottom but the estimated depth never crossed the handover threshold."
+    },
+    {
+      "id": "policy.hdmi_act_full_insert.v1",
+      "title": "ACT 全程插入策略（視覺＋觸覺＋力，含壓孔緣示範）",
+      "aliases": [
+        "policy.act_vtf_delta_r.v1",
+        "ACT-VTF-Δ-R",
+        "#4"
+      ],
+      "slot": "policy.hdmi_act_full_insert",
+      "kind": "policy",
+      "status": "candidate",
+      "deployable": true,
+      "use": [],
+      "artifact": {
+        "checkpoint": "skill/s8/act/recovery_ckpt/vtf_delta"
+      },
+      "evidence": [],
+      "note": "ACT with cameras, tactile images and force/torque, retrained with rim-press and correction demonstrations (#4): enters the hole 28/29 but has no seat decision output."
+    }
+  ],
+  "edges": [
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_transport_skill_insert.v1",
+      "dst": "policy.hdmi_act_transport.v1"
+    },
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_transport_skill_insert.v1",
+      "dst": "skill.hdmi_insert.v5.1"
+    },
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_transport_skill_insert.v2",
+      "dst": "policy.hdmi_act_transport.v1"
+    },
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_transport_skill_insert.v2",
+      "dst": "skill.hdmi_insert.v5.1"
+    },
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_early_handover.v1",
+      "dst": "policy.hdmi_act_full_insert.v1"
+    },
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_early_handover.v1",
+      "dst": "skill.hdmi_insert.v5.1"
+    },
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_handover_at_depth.v3",
+      "dst": "policy.hdmi_act_full_insert.v1"
+    },
+    {
+      "type": "REQUIRES",
+      "src": "pipeline.hdmi_act_handover_at_depth.v3",
+      "dst": "skill.hdmi_insert.v5.1"
+    }
+  ]
+}

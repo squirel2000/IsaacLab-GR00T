@@ -16,6 +16,7 @@ agentbot: agents/agentbot
 openarm_agentbot: agents/openarm-agentbot
 eval_harness: agents/evalbot/harness
 vla_harness: agents/vla-trainbot/harness
+tactilebot: agents/tactilebot
 
 # --- engines (execution plane) ---
 isaac_gr00t: engines/vla/Isaac-GR00T
@@ -28,6 +29,9 @@ fluxvla: engines/vla/FluxVLA
 fluxvla_openarm: engines/vla/fluxvla_openarm
 isaac_gr00t_vlm: engines/vlm/Isaac-GR00T-VLM
 isaaclab: engines/sim/IsaacLab
+univtac: engines/sim/UniVTAC
+hdmi_skill: agents/tactilebot/hdmi_skill
+hdmi_gates: agents/tactilebot/hdmi_gates
 openarm_ros2: engines/robot/openarm_ros2
 openarm_teleop: engines/robot/openarm_teleop
 gallop_teleop: engines/robot/gallop_teleop

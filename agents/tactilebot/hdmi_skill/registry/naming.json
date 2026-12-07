@@ -1,0 +1,110 @@
+{
+  "stages": [
+    {
+      "code": "S0",
+      "name": "baseline",
+      "title_zh": "基準（直推）",
+      "definition": "以直推取得插入基準。"
+    },
+    {
+      "code": "S1",
+      "name": "truth_upper_bound",
+      "title_zh": "真值上限",
+      "definition": "使用模擬真值估計技能可達的表現上限。"
+    },
+    {
+      "code": "S2",
+      "name": "sensor_model",
+      "title_zh": "讀數模型",
+      "definition": "以感測讀數估計插入所需的狀態。"
+    },
+    {
+      "code": "S3",
+      "name": "closed_loop",
+      "title_zh": "閉迴路",
+      "definition": "以感測回授調整插入動作。"
+    },
+    {
+      "code": "S4",
+      "name": "vision_approach",
+      "title_zh": "視覺接近",
+      "definition": "以視覺觀測定位插孔並接近。"
+    },
+    {
+      "code": "S5",
+      "name": "failure_library",
+      "title_zh": "失敗庫（故障注入）",
+      "definition": "注入故障，收錄失敗案例與觀測。"
+    },
+    {
+      "code": "S6",
+      "name": "robustness",
+      "title_zh": "穩健性",
+      "definition": "評估擾動下的技能表現。"
+    },
+    {
+      "code": "S7",
+      "name": "sealed_admission",
+      "title_zh": "封存准入",
+      "definition": "用封存條件與事先登錄的門檻驗證技能。"
+    },
+    {
+      "code": "S8",
+      "name": "distillation",
+      "title_zh": "蒸餾",
+      "definition": "收資料→訓練 ACT→部署。"
+    }
+  ],
+  "gates": [
+    {
+      "code": "G1",
+      "name": "success_rate",
+      "title_zh": "乾淨插入並拔出",
+      "definition": "乾淨插入並拔出的成功率，其 Wilson 95% 下界 ≥ 0.90。"
+    },
+    {
+      "code": "G2",
+      "name": "false_seat",
+      "title_zh": "誤判插到底",
+      "definition": "誤判插到底的次數 = 0。"
+    },
+    {
+      "code": "G3",
+      "name": "pad_force",
+      "title_zh": "墊力",
+      "definition": "墊力 ≤ 3 N，且不觸上限。"
+    },
+    {
+      "code": "G4",
+      "name": "inhand_rotation",
+      "title_zh": "手中轉動",
+      "definition": "手中轉動 < 0.3° 的回合數 ≥ 36/40。"
+    },
+    {
+      "code": "G5",
+      "name": "cycle_time",
+      "title_zh": "週期時間",
+      "definition": "週期時間 ≤ 60 s 的回合數 ≥ 36/40。"
+    },
+    {
+      "code": "G6",
+      "name": "truth_free",
+      "title_zh": "不用真值",
+      "definition": "判斷不用真值，使用 0 token。"
+    }
+  ],
+  "metrics": [
+    {
+      "code": "R13",
+      "name": "inhand_rot_deg",
+      "title_zh": "手中轉動",
+      "definition": "比較初次接觸插孔前一個 tick 與卸載結束時，插頭相對手部姿態的 SO(3) 轉角，單位為度。R13 原為規則編號。"
+    },
+    {
+      "code": "d_hat",
+      "name": "contact_distance_mm",
+      "title_zh": "接觸距離",
+      "definition": "接觸模型的參考距離，單位為 mm。"
+    }
+  ]
+}

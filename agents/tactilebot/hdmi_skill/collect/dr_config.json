@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "offset_mm": [
+    0.0,
+    1.5
+  ],
+  "tilt_deg": [
+    0.0,
+    1.5
+  ],
+  "mass_scale": [
+    0.8,
+    1.2
+  ],
+  "socket_xy_radius_mm": 2.0,
+  "socket_yaw_deg": 2.0,
+  "camera_rgb_sigma_dn": 3.0,
+  "camera_brightness_gain": [
+    0.9,
+    1.1
+  ],
+  "force_sigma_N": 0.02,
+  "torque_sigma_Nm": 0.0001,
+  "tactile_rgb_sigma_dn": 3.0,
+  "tactile_marker_sigma_px": 0.1,
+  "sample_hz": 60,
+  "camera_hz": 30,
+  "vision_accept_loss_max": 2,
+  "vision_xy_change_mm": 0.2,
+  "vision_yaw_change_deg": 0.3,
+  "slip_false_alarm_per_episode_max": 0.05
+}

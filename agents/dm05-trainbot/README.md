@@ -40,8 +40,12 @@ HTTP/WebSocket — **never SSH**:
   `oa-proxy` being up.
 - TLS: see "Pegasus transport, verified end-to-end" below — the CA-bundle path is
   preferred (verified TLS, no root needed), `insecure=True` is the fallback.
-- To switch networks on Linux, use `nmcli con up CJ86GJI4_5G` —
-  `agents/tools/common/wifi_switch.py` is netsh/PowerShell-only and does not work here.
+- Do **not** try to reach Pegasus by switching Wi-Fi networks (`nmcli con up CJ86GJI4_5G`) or by adding host
+  routes: from asus-4090 the SOCKS5 tunnel above is the only path (the jump host `gallop-lab-server` is on the lab
+  LAN, 192.168.32.x). A `ConnectTimeout` on `/pegasus/login` means the tunnel is down or `ALL_PROXY` /
+  `REQUESTS_CA_BUNDLE` are not exported — run `source agents/tools/common/pegasus_env.sh`.
+  `agents/tools/common/wifi_switch.py` is a Windows-laptop-era tool and is irrelevant for Pegasus.
+  See `agents/tools/common/README.md`, "Reaching Pegasus".
 - The tunnel's jump host (`gallop-lab-server`) is a single point of failure: its Wi-Fi
   driver kernel-panicked the host for 43 hours on 2026-08-31. Measured transfer speed is
   6.64 MB/s single-file. Every transfer must be resumable and every training run detached.
