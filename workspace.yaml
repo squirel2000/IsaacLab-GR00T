@@ -43,6 +43,10 @@ robodojo: engines/bench/RoboDojo
 common_tools: agents/tools/common
 
 # --- data plane (stable; not expected to move) ---
+# datasets/ -> /data/Datasets/IsaacLab-GR00T (SSD), artifacts/ -> /data/Artifacts/IsaacLab-GR00T (HDD)
 datasets: datasets
 artifacts: artifacts
 gr00t_checkpoints: artifacts/checkpoints/gr00t
+runs: artifacts/runs
+engine_data: datasets/engines
+engine_artifacts: artifacts/engines

@@ -21,6 +21,9 @@ source of truth: `CLAUDE.md` imports it, Codex loads it natively, and there is n
 - `engines/*` and `agents/agentbot` are separate repositories (gitlinks without `.gitmodules`). Do not change
   them, or their pinned commits, unless the Task Packet names them. Inside them, their own
   `AGENTS.md`/`CLAUDE.md` apply.
+- Storage: bulk data goes only under `datasets/` (training/eval data) or `artifacts/` (checkpoints,
+  outputs, `runs/<agent>/`), both symlinks to the data disks; see README "Shared storage conventions".
+  `agents/*/var/` is for small run state; never create a new large data folder inside an agent or engine.
 - Never commit datasets, checkpoints, `agents/*/var/`, local `config.yaml` files (may hold LAN credentials),
   `cookies.txt` or certificates/keys.
 - RLDX-1 weights are non-commercial only (`agents/rldx-trainbot/charter.md`).

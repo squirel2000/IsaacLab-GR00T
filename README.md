@@ -32,11 +32,27 @@ Each agent directory has a `README.md` (runbook), `charter.md` (role), and
 
 ## Shared storage conventions
 
+All bulk data lives under two roots; nothing large lives anywhere else in the tree.
+
 ```
-datasets/<dataset_name>/                    # LeRobot v2 datasets
-artifacts/checkpoints/gr00t/<run_name>/     # fine-tuned checkpoints (gr00t | starvla)
-artifacts/checkpoints/starvla/<run_name>/
+datasets/  -> /data/Datasets/IsaacLab-GR00T   (SATA SSD: random-read training data)
+  <dataset_name>/                    # LeRobot / hdf5 / jsonl datasets
+  engines/<engine>/                  # data an engine expects inside its own repo
+artifacts/ -> /data/Artifacts/IsaacLab-GR00T  (HDD: written once, read whole)
+  checkpoints/<family>/<run_name>/   # gr00t | starvla | fluxvla | opendm | ...
+  outputs/                           # exported results
+  runs/<agent>/<run>/                # bulk run outputs of an agent (videos, hdf5, episodes)
+  engines/<engine>/{output,logs}/    # outputs an engine writes inside its own repo
 ```
 
-Override the roots with `VLA_DATASETS_ROOT` and `VLA_CHECKPOINTS_ROOT`. Engine-internal
-demo data, sim assets, and rollout logs stay inside their owning repos.
+- `datasets/` and `artifacts/` are symlinks to the data disks; resolve them through
+  `workspace.yaml` (`datasets`, `artifacts`, `runs`, `engine_data`, `engine_artifacts`).
+- `agents/<agent>/var/` holds small run state only (logs, markers, small reports). Bulk outputs go to
+  `artifacts/runs/<agent>/`. Older bulk folders under `var/` were moved there and are symlinks now, so
+  recorded paths (registry evidence, reports) still resolve.
+- Engine repos are not edited: a data folder an engine hardcodes (e.g. `engines/sim/IsaacLab/output`) is a
+  symlink into `datasets/engines/` or `artifacts/engines/`.
+- A dataset or checkpoint in active use may be copied to the NVMe for speed; the copy on the data disk stays
+  the reference. Deployed checkpoints also need an off-machine backup.
+
+Override the roots with `VLA_DATASETS_ROOT` and `VLA_CHECKPOINTS_ROOT`.
