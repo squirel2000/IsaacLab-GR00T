@@ -33,7 +33,7 @@ def distance(corners, points):
 class ConfigTest(unittest.TestCase):
     def test_values(self):
         c = load("connector")
-        self.assertEqual((c["insertion_depth"], c["insert_peak"], c["unplug_peak"]), (9.91, 34.0, 12.9))
+        self.assertEqual((c["insertion_depth"], c["insert_peak"], c["unplug_peak"]), (6.8, 34.0, 12.9))
         self.assertEqual(load("success")["seat_max_gap"], 1.0)
 
 
@@ -68,7 +68,7 @@ class GeometryTest(unittest.TestCase):
             self.assertAlmostEqual(z.max(), 0.0)
             self.assertLess(z.min(), -self.c["insertion_depth"])
         f = socket_floor(self.c)
-        self.assertAlmostEqual(f.pos[2] + f.half[2], -9.91)
+        self.assertAlmostEqual(f.pos[2] + f.half[2], -6.8)
 
     def test_plug_fits_with_clearance_and_only_one_way_up(self):
         hole = profile(self.c, SOCKET)
@@ -81,8 +81,8 @@ class GeometryTest(unittest.TestCase):
             self.assertEqual(bool((plug & self.blocked(-5.0)).any()), flipped)
 
     def test_tilt_limit_is_above_what_fits(self):
-        self.assertAlmostEqual(max_tilt_deg(self.c, 9.91), 0.578, places=3)
-        self.assertLess(max_tilt_deg(self.c, 8.91), load("success")["seat_max_tilt"])
+        self.assertAlmostEqual(max_tilt_deg(self.c, 6.8), 0.843, places=3)
+        self.assertLess(max_tilt_deg(self.c, 5.8), load("success")["seat_max_tilt"])
 
 
 if __name__ == "__main__":

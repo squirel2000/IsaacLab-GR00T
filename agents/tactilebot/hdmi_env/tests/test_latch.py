@@ -26,7 +26,7 @@ def path(c, mm):
 class LatchTest(unittest.TestCase):
     def setUp(self):
         self.c = load("connector")
-        self.inward = [i * 0.01 for i in range(992)]
+        self.inward = [i * 0.01 for i in range(681)]
 
     def test_peaks_and_direction(self):
         f = path(self.c, self.inward + self.inward[::-1])
@@ -40,7 +40,7 @@ class LatchTest(unittest.TestCase):
         self.assertAlmostEqual(f.min(), -5.8, places=1)
 
     def test_seated_plug_holds_without_a_push(self):
-        f = path(self.c, self.inward + [9.90, 9.89, 9.88, 9.88, 9.88])
+        f = path(self.c, self.inward + [6.79, 6.78, 6.77, 6.77, 6.77])
         self.assertEqual(f[-1], f[-3])
         self.assertLess(abs(f[-1]), 34 * 0.7)
 

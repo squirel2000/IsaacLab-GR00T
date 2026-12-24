@@ -1,6 +1,7 @@
 """Turn the output of tools/g0.py into one result page (report.png) and one cross-section animation (insert.gif)."""
 import argparse
 import json
+import math
 import subprocess
 from pathlib import Path
 
@@ -20,15 +21,15 @@ def font(size: int):
 
 
 def curve(d: ImageDraw.ImageDraw, traces: dict, c: dict, x0=90, y0=120, w=760, h=520):
-    lo, hi = -30, 60
-    px = lambda depth: x0 + depth / 10 * w
+    lo, hi, deep = -30, 60, 2 * math.ceil(c["insertion_depth"] / 2)
+    px = lambda depth: x0 + depth / deep * w
     py = lambda force: y0 + (hi - force) / (hi - lo) * h
     d.text((x0, y0 - 80), "手的軸向力對插入深度", font=font(24), fill=INK)
     d.text((x0, y0 - 46), "正值是往內推，負值是往外拉（N）；橫軸是深度（mm）", font=font(17), fill=SOFT)
     for f in range(lo, hi + 1, 10):
         d.line((x0, py(f), x0 + w, py(f)), fill=GRID if f else "#c2c2c2", width=1)
         d.text((x0 - 12, py(f)), str(f), font=font(16), fill=SOFT, anchor="rm")
-    for z in range(0, 11, 2):
+    for z in range(0, deep + 1, 2):
         d.text((px(z), y0 + h + 10), str(z), font=font(16), fill=SOFT, anchor="mt")
     for force, name in ((c["insert_peak"], "插入設定值"), (-c["unplug_peak"], "拔出設定值")):
         for x in range(x0, x0 + w, 10):

@@ -314,7 +314,7 @@ def distance(corners, points):
 class ConfigTest(unittest.TestCase):
     def test_values(self):
         c = load("connector")
-        self.assertEqual((c["insertion_depth"], c["insert_peak"], c["unplug_peak"]), (9.91, 34.0, 12.9))
+        self.assertEqual((c["insertion_depth"], c["insert_peak"], c["unplug_peak"]), (6.8, 34.0, 12.9))
         self.assertEqual(load("success")["seat_max_gap"], 1.0)
 
 
@@ -349,7 +349,7 @@ class GeometryTest(unittest.TestCase):
             self.assertAlmostEqual(z.max(), 0.0)
             self.assertLess(z.min(), -self.c["insertion_depth"])
         f = socket_floor(self.c)
-        self.assertAlmostEqual(f.pos[2] + f.half[2], -9.91)
+        self.assertAlmostEqual(f.pos[2] + f.half[2], -6.8)
 
     def test_plug_fits_with_clearance_and_only_one_way_up(self):
         hole = profile(self.c, SOCKET)
@@ -362,8 +362,8 @@ class GeometryTest(unittest.TestCase):
             self.assertEqual(bool((plug & self.blocked(-5.0)).any()), flipped)
 
     def test_tilt_limit_is_above_what_fits(self):
-        self.assertAlmostEqual(max_tilt_deg(self.c, 9.91), 0.578, places=3)
-        self.assertLess(max_tilt_deg(self.c, 8.91), load("success")["seat_max_tilt"])
+        self.assertAlmostEqual(max_tilt_deg(self.c, 6.8), 0.843, places=3)
+        self.assertLess(max_tilt_deg(self.c, 5.8), load("success")["seat_max_tilt"])
 
 
 if __name__ == "__main__":
@@ -396,7 +396,7 @@ plug_shell_side_h: {v: 2.80, src: spec, ev: "HDMI Specification 1.3, Figure 4-2,
 plug_shell_step_w: {v: 11.65, src: spec, ev: "HDMI Specification 1.3, Figure 4-2, 11.65 0/-0.1"}
 plug_shell_step_h: {v: 1.30, src: spec, ev: "HDMI Specification 1.3, Figure 4-2, 1.3 min"}
 plug_shell_bottom_w: {v: 9.45, src: spec, ev: "HDMI Specification 1.3, Figure 4-2, 9.45 0/-0.1"}
-insertion_depth: {v: 9.91, src: human, ev: "old UniVTAC slot depth, confirmed 2026-12-24"}
+insertion_depth: {v: 6.80, src: spec, ev: "HDMI Specification 1.3, Figure 4-1, socket depth 6.8 +-0.2; chosen by the user on 2026-12-24"}
 lead_in: {v: 0.60, src: suggested, ev: "chamfer width at the mouth; no drawing value found"}
 insert_peak: {v: 34.0, src: measured, ev: "tactile progress report 1223 p.10: 20 manual cycles, mean; range 25.8-40.7"}
 unplug_peak: {v: 12.9, src: measured, ev: "tactile progress report 1223 p.10: 20 manual cycles, mean; range 12.0-13.5"}
@@ -592,7 +592,7 @@ def path(c, mm):
 class LatchTest(unittest.TestCase):
     def setUp(self):
         self.c = load("connector")
-        self.inward = [i * 0.01 for i in range(992)]
+        self.inward = [i * 0.01 for i in range(681)]
 
     def test_peaks_and_direction(self):
         f = path(self.c, self.inward + self.inward[::-1])
@@ -606,7 +606,7 @@ class LatchTest(unittest.TestCase):
         self.assertAlmostEqual(f.min(), -5.8, places=1)
 
     def test_seated_plug_holds_without_a_push(self):
-        f = path(self.c, self.inward + [9.90, 9.89, 9.88, 9.88, 9.88])
+        f = path(self.c, self.inward + [6.79, 6.78, 6.77, 6.77, 6.77])
         self.assertEqual(f[-1], f[-3])
         self.assertLess(abs(f[-1]), 34 * 0.7)
 
@@ -711,8 +711,9 @@ from dataclasses import replace
 from hdmi_env.config.load import load
 from hdmi_env.env.grading import PlugState, inserted, slipped, unplugged
 
-GOOD = PlugState(t=0, depth=9.9, lateral=0.05, tilt=0.3, push=1.0, in_hand=True, shift=0.02, turn=0.1)
-BAD = {"not seated": dict(depth=8.90), "half way": dict(depth=5.0), "tilted": dict(tilt=1.1), "off centre": dict(lateral=0.11),
+FULL = 6.8
+GOOD = PlugState(t=0, depth=6.79, lateral=0.05, tilt=0.3, push=1.0, in_hand=True, shift=0.02, turn=0.1)
+BAD = {"not seated": dict(depth=5.79), "half way": dict(depth=3.4), "tilted": dict(tilt=1.1), "off centre": dict(lateral=0.11),
        "still pushed": dict(push=3.0), "slipped": dict(shift=-0.31), "turned": dict(turn=1.1), "dropped": dict(in_hand=False),
        "pulled out": dict(depth=-6.0)}
 
@@ -726,23 +727,23 @@ class GradingTest(unittest.TestCase):
         self.lim = load("success")
 
     def test_seated(self):
-        self.assertTrue(inserted(hold(GOOD), self.lim, 9.91))
-        self.assertTrue(inserted(hold(replace(GOOD, depth=8.92)), self.lim, 9.91))
+        self.assertTrue(inserted(hold(GOOD), self.lim, FULL))
+        self.assertTrue(inserted(hold(replace(GOOD, depth=5.81)), self.lim, FULL))
 
     def test_known_failures(self):
         for name, change in BAD.items():
             with self.subTest(name):
-                self.assertFalse(inserted(hold(replace(GOOD, **change)), self.lim, 9.91))
+                self.assertFalse(inserted(hold(replace(GOOD, **change)), self.lim, FULL))
 
     def test_hold_must_be_unbroken(self):
         trace = hold(GOOD, 3.0)
-        trace[15] = replace(trace[15], depth=8.0)
-        self.assertFalse(inserted(trace[:31], self.lim, 9.91))
-        self.assertFalse(inserted(hold(GOOD, 1.9), self.lim, 9.91))
+        trace[15] = replace(trace[15], depth=5.0)
+        self.assertFalse(inserted(trace[:31], self.lim, FULL))
+        self.assertFalse(inserted(hold(GOOD, 1.9), self.lim, FULL))
 
     def test_force_limit_counts_for_the_whole_insertion(self):
-        trace = [replace(GOOD, t=-1, depth=4.0, push=44.2)] + hold(GOOD)
-        self.assertFalse(inserted(trace, self.lim, 9.91))
+        trace = [replace(GOOD, t=-1, depth=2.7, push=44.2)] + hold(GOOD)
+        self.assertFalse(inserted(trace, self.lim, FULL))
 
     def test_unplugged(self):
         out = replace(GOOD, depth=-5.0)
@@ -1314,6 +1315,7 @@ if __name__ == "__main__":
 """Turn the output of tools/g0.py into one result page (report.png) and one cross-section animation (insert.gif)."""
 import argparse
 import json
+import math
 import subprocess
 from pathlib import Path
 
@@ -1333,15 +1335,15 @@ def font(size: int):
 
 
 def curve(d: ImageDraw.ImageDraw, traces: dict, c: dict, x0=90, y0=120, w=760, h=520):
-    lo, hi = -30, 60
-    px = lambda depth: x0 + depth / 10 * w
+    lo, hi, deep = -30, 60, 2 * math.ceil(c["insertion_depth"] / 2)
+    px = lambda depth: x0 + depth / deep * w
     py = lambda force: y0 + (hi - force) / (hi - lo) * h
     d.text((x0, y0 - 80), "手的軸向力對插入深度", font=font(24), fill=INK)
     d.text((x0, y0 - 46), "正值是往內推，負值是往外拉（N）；橫軸是深度（mm）", font=font(17), fill=SOFT)
     for f in range(lo, hi + 1, 10):
         d.line((x0, py(f), x0 + w, py(f)), fill=GRID if f else "#c2c2c2", width=1)
         d.text((x0 - 12, py(f)), str(f), font=font(16), fill=SOFT, anchor="rm")
-    for z in range(0, 11, 2):
+    for z in range(0, deep + 1, 2):
         d.text((px(z), y0 + h + 10), str(z), font=font(16), fill=SOFT, anchor="mt")
     for force, name in ((c["insert_peak"], "插入設定值"), (-c["unplug_peak"], "拔出設定值")):
         for x in range(x0, x0 + w, 10):
@@ -1469,7 +1471,7 @@ print(round(r["insert_peak"], 1), round(r["seated"]["depth"], 2))
 EOF
 ```
 
-預期：印出約 `20.0 2.66`。推力上限只有 20 N 時插不到底，峰值也不在 34.0 ± 3.4 N 內，代表檢查有鑑別力。
+預期：印出約 `20.0 1.81`。推力上限只有 20 N 時插不到底，峰值也不在 34.0 ± 3.4 N 內，代表檢查有鑑別力。
 
 - [x] **Step 5: 寫 README**
 

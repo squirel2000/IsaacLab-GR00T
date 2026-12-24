@@ -11,7 +11,7 @@ plug_shell_side_h: {v: 2.80, src: spec, ev: "HDMI Specification 1.3, Figure 4-2,
 plug_shell_step_w: {v: 11.65, src: spec, ev: "HDMI Specification 1.3, Figure 4-2, 11.65 0/-0.1"}
 plug_shell_step_h: {v: 1.30, src: spec, ev: "HDMI Specification 1.3, Figure 4-2, 1.3 min"}
 plug_shell_bottom_w: {v: 9.45, src: spec, ev: "HDMI Specification 1.3, Figure 4-2, 9.45 0/-0.1"}
-insertion_depth: {v: 9.91, src: human, ev: "old UniVTAC slot depth, confirmed 2026-12-24"}
+insertion_depth: {v: 6.80, src: spec, ev: "HDMI Specification 1.3, Figure 4-1, socket depth 6.8 +-0.2; chosen by the user on 2026-12-24"}
 lead_in: {v: 0.60, src: suggested, ev: "chamfer width at the mouth; no drawing value found"}
 insert_peak: {v: 34.0, src: measured, ev: "tactile progress report 1223 p.10: 20 manual cycles, mean; range 25.8-40.7"}
 unplug_peak: {v: 12.9, src: measured, ev: "tactile progress report 1223 p.10: 20 manual cycles, mean; range 12.0-13.5"}
