@@ -1,0 +1,10 @@
+# Grading limits. Units: mm, deg, s, N. Decided by the user on 2026-12-24.
+seat_max_gap: {v: 1.0, src: human, ev: "2026-12-24"}
+seat_max_lateral: {v: 0.10, src: human, ev: "2026-12-24"}
+seat_max_tilt: {v: 1.0, src: human, ev: "2026-12-24"}
+seat_hold_s: {v: 2.0, src: human, ev: "2026-12-24"}
+seat_max_push: {v: 3.0, src: human, ev: "2026-12-24; lowest reliable contact force of the arm estimate"}
+insert_max_force: {v: 44.1, src: human, ev: "2026-12-24; connector specification"}
+unplug_min_clearance: {v: 5.0, src: human, ev: "2026-12-24"}
+slip_max_shift: {v: 0.3, src: human, ev: "2026-12-24; same limit as real-robot pre-test B"}
+slip_max_turn: {v: 1.0, src: human, ev: "2026-12-24; equals the tilt limit"}
