@@ -56,7 +56,7 @@ export NVIDIA_OMNIVERSE_PRODUCT_TELEMETRY_DISABLED=1 PY="$PWD/agents/tactilebot/
 
 ### Task 0: 分支與 worktree（2026-12-24 已由 asus-5070NB 的 session 完成 Step 1–2 和檔案複製，只剩 commit）
 
-- [ ] **Step 1: 確認整合結果**（在 asus-4090 的主 checkout）
+- [x] **Step 1: 確認整合結果**（在 asus-4090 的主 checkout）
 
 ```bash
 git -C ~/Gits/IsaacLab-GR00T log --oneline -3 develop && git -C ~/Gits/IsaacLab-GR00T ls-tree --name-only develop agents/shared/
@@ -70,13 +70,13 @@ git -C ~/Gits/IsaacLab-GR00T status --short
 
 使用者已於 2026-12-24 20:31 確認整合完成，`develop` 為 `ebd2dbb`，內容與 `feature/agentic_skill_2_policy` 相同。主 checkout 目前在 `feature/packing_isaaclab31`，那裡的未 commit 修改屬於別的工作，不要動。
 
-- [ ] **Step 2: 建立 worktree**
+- [x] **Step 2: 建立 worktree**
 
 ```bash
 git -C ~/Gits/IsaacLab-GR00T worktree add ~/Gits/IsaacLab-GR00T.worktrees/marvin-hdmi -b feature/marvin-hdmi develop
 ```
 
-- [ ] **Step 3: 放入 spec、計畫與三張圖，並 commit**
+- [x] **Step 3: 放入 spec、計畫與三張圖，並 commit**
 
 先從 asus-5070NB 複製 `docs/superpowers/` 下五個 `2026-12-24-marvin-hdmi-*` 檔案到 worktree 的相同位置，再執行：
 
@@ -101,7 +101,7 @@ git add docs/superpowers && git commit -m "docs: add Marvin HDMI environment spe
 - Consumes: 無
 - Produces: `doctor.gpu() -> tuple[int, str]`（可用顯存 MiB、驅動版本）；`doctor.problems(min_free_mib, installed, gpu, env) -> list[str]`；虛擬環境 `agents/tactilebot/var/hdmi_env/venv`
 
-- [ ] **Step 1: 新增路徑與忽略規則**
+- [x] **Step 1: 新增路徑與忽略規則**
 
 `workspace.yaml` 加兩行：
 
@@ -117,13 +117,13 @@ hdmi_env: agents/tactilebot/hdmi_env
 /engines/sim/IsaacLab-3.1/
 ```
 
-- [ ] **Step 2: 建立套件資料夾**
+- [x] **Step 2: 建立套件資料夾**
 
 ```bash
 cd agents/tactilebot && mkdir -p hdmi_env/{config,physics,env,tools,tests} && touch hdmi_env/__init__.py hdmi_env/{config,physics,env,tools,tests}/__init__.py
 ```
 
-- [ ] **Step 3: 建立安裝腳本並執行**（約 10 GB，第一次下載需數分鐘，請放背景執行）
+- [x] **Step 3: 建立安裝腳本並執行**（約 10 GB，第一次下載需數分鐘，請放背景執行）
 
 `agents/tactilebot/hdmi_env/setup_env.sh`：
 
@@ -150,7 +150,7 @@ chmod +x agents/tactilebot/hdmi_env/setup_env.sh && agents/tactilebot/hdmi_env/s
 
 預期：exit code 0，且 `engines/sim/IsaacLab-3.1` 的 `git status --short` 沒有輸出。
 
-- [ ] **Step 4: 寫會失敗的測試**
+- [x] **Step 4: 寫會失敗的測試**
 
 `agents/tactilebot/hdmi_env/tests/test_doctor.py`：
 
@@ -188,7 +188,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_doctor
 
 預期：FAIL，`No module named 'hdmi_env.tools.doctor'`
 
-- [ ] **Step 5: 實作**
+- [x] **Step 5: 實作**
 
 `agents/tactilebot/hdmi_env/tools/doctor.py`：
 
@@ -241,7 +241,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-- [ ] **Step 6: 執行，確認通過**
+- [x] **Step 6: 執行，確認通過**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_doctor
@@ -255,7 +255,7 @@ cd agents/tactilebot && $PY -m hdmi_env.tools.doctor
 
 預期：印出驅動版本、可用顯存與 `OK`。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add workspace.yaml .gitignore agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add Isaac Lab 3.1 setup and machine check"
@@ -274,7 +274,7 @@ git add workspace.yaml .gitignore agents/tactilebot/hdmi_env && git commit -m "f
 - Consumes: 無
 - Produces: `load(name: str) -> dict`；`Box(name, pos, half)`；`Hull(name, points)`；`socket_floor(c) -> Box`；`socket_walls(c) -> list[Hull]`；`plug_hulls(c, flipped=False) -> list[Hull]`；`profile(c, part) -> list[(x, y)]`，`part` 為 `SOCKET` 或 `PLUG`；`max_tilt_deg(c, depth_mm) -> float`；`WALL`。單位 mm
 
-- [ ] **Step 1: 寫會失敗的測試**
+- [x] **Step 1: 寫會失敗的測試**
 
 `agents/tactilebot/hdmi_env/tests/test_config_geometry.py`：
 
@@ -370,7 +370,7 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: 執行，確認失敗**
+- [x] **Step 2: 執行，確認失敗**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_config_geometry
@@ -378,7 +378,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_config_geometry
 
 預期：FAIL，`No module named 'hdmi_env.config.load'`
 
-- [ ] **Step 3: 實作**
+- [x] **Step 3: 實作**
 
 `agents/tactilebot/hdmi_env/config/connector.yaml`：
 
@@ -534,7 +534,7 @@ def max_tilt_deg(c: dict, depth_mm: float) -> float:
     return math.degrees(math.atan((c["socket_opening_h"] - c["plug_shell_h"]) / depth_mm))
 ```
 
-- [ ] **Step 4: 執行，確認通過**
+- [x] **Step 4: 執行，確認通過**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_config_geometry
@@ -543,7 +543,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_config_geometry
 預期：`Ran 6 tests`、`OK`
 
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add connector dimensions and collision shapes"
@@ -559,7 +559,7 @@ git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add connect
 - Consumes: `load("connector")`
 - Produces: Warp struct `Latch`；`make_latch(c, device=None, stiffness=1e6) -> Latch`；Warp func `latch_force(latch, depth, step, held) -> float`（單位 m、N，正值為往外）
 
-- [ ] **Step 1: 寫會失敗的測試**
+- [x] **Step 1: 寫會失敗的測試**
 
 `agents/tactilebot/hdmi_env/tests/test_latch.py`：
 
@@ -615,7 +615,7 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: 執行，確認失敗**
+- [x] **Step 2: 執行，確認失敗**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_latch
@@ -623,7 +623,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_latch
 
 預期：FAIL，`No module named 'hdmi_env.physics.latch'`
 
-- [ ] **Step 3: 實作**
+- [x] **Step 3: 實作**
 
 `agents/tactilebot/hdmi_env/physics/latch.py`：
 
@@ -675,7 +675,7 @@ def latch_force(latch: Latch, depth: wp.float32, step: wp.float32, held: wp.floa
     return wp.clamp(held + latch.stiffness * step, -r * latch.peak_out, r * latch.peak_in)
 ```
 
-- [ ] **Step 4: 執行，確認通過**
+- [x] **Step 4: 執行，確認通過**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_latch
@@ -684,7 +684,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_latch
 預期：`Ran 3 tests`、`OK`
 
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add latch force over depth"
@@ -700,7 +700,7 @@ git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add latch f
 - Consumes: `load("success")`
 - Produces: `PlugState(t, depth, lateral, tilt, push, in_hand, shift, turn)`；`slipped(s, lim) -> bool`；`inserted(trace, lim, full_depth) -> bool`；`unplugged(s, lim) -> bool`。G1 之後的環境用它評分
 
-- [ ] **Step 1: 寫會失敗的測試**
+- [x] **Step 1: 寫會失敗的測試**
 
 `agents/tactilebot/hdmi_env/tests/test_grading.py`：
 
@@ -756,7 +756,7 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: 執行，確認失敗**
+- [x] **Step 2: 執行，確認失敗**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grading
@@ -764,7 +764,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grading
 
 預期：FAIL，`No module named 'hdmi_env.env.grading'`
 
-- [ ] **Step 3: 實作**
+- [x] **Step 3: 實作**
 
 `agents/tactilebot/hdmi_env/env/grading.py`：
 
@@ -813,7 +813,7 @@ def unplugged(s: PlugState, lim: dict) -> bool:
     return s.depth <= -lim["unplug_min_clearance"] and not slipped(s, lim)
 ```
 
-- [ ] **Step 4: 執行，確認通過**
+- [x] **Step 4: 執行，確認通過**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grading
@@ -822,7 +822,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grading
 預期：`Ran 5 tests`、`OK`
 
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add insertion and unplug grading"
@@ -838,7 +838,7 @@ git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add inserti
 - Consumes: Task 2 的 `Hull`、`socket_floor`、`socket_walls`、`plug_hulls`；Task 3 的 `Latch`、`make_latch`、`latch_force`
 - Produces: `G0Cfg(dt, offset_mm, tilt_deg, flipped, ...)`；`run(c, g, device=None) -> dict`，鍵為 `cfg`、`seated`（`depth`、`lateral`、`tilt`、`latch`、`push`）、`insert_peak`、`unplug_peak`、`latch_in`、`latch_out`、`penetration_mm`、`out`、`trace`
 
-- [ ] **Step 1: 寫會失敗的測試**
+- [x] **Step 1: 寫會失敗的測試**
 
 `agents/tactilebot/hdmi_env/tests/test_socket.py`：
 
@@ -889,7 +889,7 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: 執行，確認失敗**
+- [x] **Step 2: 執行，確認失敗**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_socket
@@ -897,7 +897,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_socket
 
 預期：FAIL，`No module named 'hdmi_env.physics.g0_scene'`
 
-- [ ] **Step 3: 實作**
+- [x] **Step 3: 實作**
 
 `agents/tactilebot/hdmi_env/physics/g0_scene.py`：
 
@@ -1067,7 +1067,7 @@ def run(c: dict, g: G0Cfg, device=None) -> dict:
                 penetration_mm=float(m[5] * 1e3), out=trace[-1]["depth"] < -5.0, trace=trace)
 ```
 
-- [ ] **Step 4: 執行，確認通過**
+- [x] **Step 4: 執行，確認通過**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_socket
@@ -1076,7 +1076,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_socket
 預期：`Ran 4 tests`、`OK`（約 30 秒，需要 GPU）
 
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add plug and socket contact scene"
@@ -1092,7 +1092,7 @@ git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add plug an
 - Consumes: 無
 - Produces: `GripCfg(grip_n, friction, pull_n, hold_s, dt, impratio)`；`needed_friction(pull_n, grip_n) -> float`；`hold(g, device=None) -> dict`，鍵為 `shift_mm`、`creep_mm_10s`、`slipped`、`needed_friction`
 
-- [ ] **Step 1: 寫會失敗的測試**
+- [x] **Step 1: 寫會失敗的測試**
 
 `agents/tactilebot/hdmi_env/tests/test_grip.py`：
 
@@ -1122,7 +1122,7 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: 執行，確認失敗**
+- [x] **Step 2: 執行，確認失敗**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grip
@@ -1130,7 +1130,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grip
 
 預期：FAIL，`No module named 'hdmi_env.physics.grip'`
 
-- [ ] **Step 3: 實作**
+- [x] **Step 3: 實作**
 
 `agents/tactilebot/hdmi_env/physics/grip.py`：
 
@@ -1217,7 +1217,7 @@ def hold(g: GripCfg, device=None) -> dict:
                 slipped=lost, needed_friction=needed_friction(g.pull_n, g.grip_n))
 ```
 
-- [ ] **Step 4: 執行，確認通過**
+- [x] **Step 4: 執行，確認通過**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grip
@@ -1226,7 +1226,7 @@ cd agents/tactilebot && $PY -m unittest hdmi_env.tests.test_grip
 預期：`Ran 2 tests`、`OK`（約 15 秒，需要 GPU）
 
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add grip slip model"
@@ -1243,7 +1243,7 @@ git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add grip sl
 - Consumes: `doctor.gpu`、`load`、`run`、`G0Cfg`、`hold`、`GripCfg`、`profile`、`socket_walls`
 - Produces: `python -m hdmi_env.tools.g0 --out <folder>` 寫出 `result.json`、`traces.json`，全部通過時 exit code 0；`python -m hdmi_env.tools.report <folder>` 寫出 `report.png`、`insert.gif`
 
-- [ ] **Step 1: 實作閘門與結果圖**
+- [x] **Step 1: 實作閘門與結果圖**
 
 `agents/tactilebot/hdmi_env/tools/g0.py`：
 
@@ -1442,7 +1442,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 2: 執行閘門**（筆電約 75 秒）
+- [x] **Step 2: 執行閘門**（筆電約 75 秒）
 
 ```bash
 cd agents/tactilebot && $PY -m hdmi_env.tools.g0 --out var/hdmi_env/runs/g0
@@ -1450,7 +1450,7 @@ cd agents/tactilebot && $PY -m hdmi_env.tools.g0 --out var/hdmi_env/runs/g0
 
 預期：9 行 `PASS`，exit code 0。任何一行 `FAIL` 就停下來回報數值，不改標準。
 
-- [ ] **Step 3: 產生並檢視結果圖**
+- [x] **Step 3: 產生並檢視結果圖**
 
 ```bash
 cd agents/tactilebot && $PY -m hdmi_env.tools.report var/hdmi_env/runs/g0
@@ -1458,7 +1458,7 @@ cd agents/tactilebot && $PY -m hdmi_env.tools.report var/hdmi_env/runs/g0
 
 打開 `report.png` 與 `insert.gif`：對準的曲線峰值落在 34.0 與 12.9 N 的虛線上；動畫中藍色插頭沒有進入灰色壁面；截面圖含斜角，上下顛倒時有紅色重疊。
 
-- [ ] **Step 4: 確認閘門抓得到錯誤**
+- [x] **Step 4: 確認閘門抓得到錯誤**
 
 ```bash
 cd agents/tactilebot && $PY - <<'EOF'
@@ -1471,7 +1471,7 @@ EOF
 
 預期：印出約 `20.0 2.66`。推力上限只有 20 N 時插不到底，峰值也不在 34.0 ± 3.4 N 內，代表檢查有鑑別力。
 
-- [ ] **Step 5: 寫 README**
+- [x] **Step 5: 寫 README**
 
 `agents/tactilebot/hdmi_env/README.md`：
 
@@ -1497,7 +1497,7 @@ $PY -m hdmi_env.tools.report var/hdmi_env/runs/g0
 - 夾持的摩擦係數 1.0 是假設值，等實機前置測試 B 段的結果。
 ````
 
-- [ ] **Step 6: 執行全部測試**
+- [x] **Step 6: 執行全部測試**
 
 ```bash
 cd agents/tactilebot && $PY -m unittest discover -s hdmi_env/tests -t .
@@ -1505,7 +1505,7 @@ cd agents/tactilebot && $PY -m unittest discover -s hdmi_env/tests -t .
 
 預期：`Ran 22 tests`、`OK`
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add agents/tactilebot/hdmi_env && git commit -m "feat(hdmi_env): add G0 gate, report and README"
