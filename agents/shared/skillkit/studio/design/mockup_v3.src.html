@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skill Studio v3 mockup: S0-S7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*V2CSS*/
+/* ---- v3: analysis views ---- */
+.rail{grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.app3{display:grid;grid-template-columns:minmax(0,1fr) 0;min-height:0;overflow:hidden}
+.app3.cm{grid-template-columns:minmax(0,1fr) 372px}
+.app3>.scroll{min-height:0}
+.src-row{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
+.srcf{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:6px;background:var(--raised);border:1px solid var(--line);font:11.5px var(--mono);color:var(--ink2)}
+.srcf svg{width:13px;height:13px;color:var(--ink3)}
+.g2{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}
+.g2b{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stack>*+*{margin-top:14px}
+.li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.li:last-child{border-bottom:0}
+.li .ki{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--raised);color:var(--ink3)}
+.li b{display:block;font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li small{color:var(--ink3);font-size:12px}
+.li.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.lgrp{padding:8px 14px 4px;font-size:12px;color:var(--ink3);background:var(--raised);border-bottom:1px solid var(--line)}
+.body{padding:14px 16px}
+.body p{margin:0 0 10px;color:var(--ink2)}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 12px;font-size:13px}
+.kv>span:nth-child(odd){color:var(--ink3)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-weight:500;color:var(--ink3);font-size:12px;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--raised)}
+.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.hl td{background:var(--accent-soft)}
+.ok{color:var(--pass)}.bad{color:var(--fail)}.hum{color:var(--human)}.mut{color:var(--ink3)}
+.ok svg,.bad svg,.hum svg,.mut svg{width:14px;height:14px;vertical-align:-2px}
+.shot{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--sunk)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:8px 10px;font-size:12.5px;color:var(--ink2);background:var(--panel);border-top:1px solid var(--line)}
+.shot .tag{position:absolute;left:8px;top:8px;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;background:rgba(10,14,18,.78);color:#fff;font:11.5px var(--mono)}
+.shot .tag.f{background:var(--fail);color:#fff}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.svgw{overflow-x:auto}
+.svgw svg{display:block}
+.fig text{font-family:var(--font)}
+.fig text.lb{paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.note{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--raised);border:1px solid var(--line);font-size:13px;color:var(--ink2)}
+.note>svg{flex:none;margin-top:1px;color:var(--ink3)}
+.note.priv{background:var(--human-soft);border-color:transparent}
+.note.priv>svg{color:var(--human)}
+.dirs .dir{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.dirs .dir:last-child{border-bottom:0}
+.dir .dn{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--raised);color:var(--ink2)}
+.dir b{font-weight:600}
+.dir p{margin:3px 0 0;color:var(--ink2);font-size:13px}
+.dir .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.who{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:11px;font-size:11.5px;font-weight:500;background:var(--raised);border:1px solid var(--line);color:var(--ink2)}
+.who svg{width:12px;height:12px}
+.who.h{background:var(--human-soft);border-color:transparent;color:var(--human)}
+.mx td.c{text-align:center;font-variant-numeric:tabular-nums}
+.cell{display:inline-block;min-width:46px;padding:3px 8px;border-radius:6px;font-weight:600;font-size:12.5px}
+.cell.ok{background:var(--pass-soft)}.cell.bad{background:var(--fail-soft)}.cell.mid{background:var(--human-soft);color:var(--human)}
+.axis{display:grid;grid-template-columns:64px minmax(0,1fr) 200px;gap:10px;align-items:center;font-size:12.5px;padding:3px 0}
+.axis .bar{position:relative;height:14px;background:var(--raised);border-radius:4px}
+.axis .bar i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--ink3)}
+.axis .bar i.s{background:var(--accent)}
+.axis .bar::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--line2)}
+.grp-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:10px;overflow:hidden}
+.grp-card>.gh{display:flex;align-items:center;gap:10px;padding:11px 14px}
+.grp-card>.gh b{font-weight:600}
+.grp-card>.gh .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.grp-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.seeds{display:flex;gap:5px;flex-wrap:wrap}
+.seed{font:12px var(--mono);padding:2px 7px;border-radius:6px;background:var(--raised);border:1px solid var(--line)}
+.seed.f{border-color:var(--fail);color:var(--fail)}
+.trace{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:12px var(--mono)}
+.trace span{padding:2px 7px;border-radius:6px;background:var(--raised);border:1px solid var(--line)}
+.trace span.bad{border-color:var(--fail);background:var(--fail-soft);color:var(--fail)}
+.trace span.ok{border-color:var(--pass);background:var(--pass-soft);color:var(--pass)}
+.trace svg{width:12px;height:12px;color:var(--ink3)}
+.steps3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.st3{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--raised)}
+.st3 .sl{font-size:11.5px;color:var(--ink3);display:flex;align-items:center;gap:6px}
+.st3 .sl svg{width:13px;height:13px}
+.st3 b{display:block;margin-top:3px;font-weight:600;font-size:13.5px}
+.st3 p{margin:3px 0 0;font-size:12.5px;color:var(--ink2)}
+.st3.cur{border-color:var(--accent);background:var(--accent-soft)}
+.wl{display:grid;grid-template-columns:170px 90px minmax(0,1fr) 70px;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.wl:last-child{border-bottom:0}
+.wl .wb{position:relative;height:16px;border-radius:4px;background:var(--raised)}
+.wl .wb i{position:absolute;top:3px;bottom:3px;border-radius:3px;background:var(--pass)}
+.wl .wb i.lo{background:var(--human)}
+.wl .wb b.pt{position:absolute;top:1px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.wl .wb em{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--ink2)}
+.gates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.gates>div{display:flex;gap:9px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.gates>div:nth-child(odd){border-right:1px solid var(--line)}
+.gates b{display:block;font-weight:500}
+.gates small{color:var(--ink3)}
+/* comment drawer */
+.cmt{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.cmt .chd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.cmt .chd b{font-weight:600}
+.cmt .chd .r{margin-left:auto;display:flex;gap:6px}
+.cmt .cbody{flex:1;overflow:auto;padding:12px 14px}
+.anch{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.anch span{font:11.5px var(--mono);padding:2px 7px;border-radius:6px;background:var(--accent-soft);color:var(--ink)}
+.msg{display:grid;grid-template-columns:28px minmax(0,1fr);gap:9px;margin-bottom:12px}
+.msg .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;background:var(--raised);border:1px solid var(--line);color:var(--ink2)}
+.msg .av.ai{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.msg .mh{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3)}
+.msg .mh b{color:var(--ink);font-weight:600;font-size:12.5px}
+.msg .mb{margin-top:3px;padding:9px 11px;border-radius:10px;background:var(--raised);border:1px solid var(--line);font-size:13px}
+.msg.dirm .mb{background:var(--human-soft);border-color:transparent}
+.msg .mb .flt{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:12px}
+.prop{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line2)}
+.prop b{font:12px var(--mono);flex:1;min-width:0}
+.prop .r .btn{flex:none}
+.demo{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:var(--ink3)}
+.prop .r{margin-left:auto;display:flex;gap:6px}
+.sys{display:flex;align-items:center;gap:7px;margin:0 0 12px 37px;font-size:12px;color:var(--ink3)}
+.sys svg{width:13px;height:13px}
+.compose{border-top:1px solid var(--line);padding:12px 14px;background:var(--panel)}
+.compose .seg{margin-bottom:8px;width:max-content}
+.compose textarea{width:100%;height:74px;resize:none;border:1px solid var(--line2);border-radius:9px;background:var(--raised);color:var(--ink);padding:9px 10px;font:13px/1.4 var(--font)}
+.compose .cf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--ink3)}
+.compose .cf>span{flex:1 1 100%}
+.compose .cf .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.compose .cf>svg{display:none}
+.compose select{height:30px;border:1px solid var(--line2);border-radius:7px;background:var(--raised);color:var(--ink);font:12.5px var(--font);padding:0 6px}
+.flt.warn{color:var(--human)}
+.flt.okf{color:var(--pass)}
+/* S0, S1 */
+.mt{margin-top:14px}
+.g2e{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.gateb{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--human-soft);margin-bottom:12px}
+.gateb>svg{flex:none;width:22px;height:22px;color:var(--human)}
+.gateb>div{flex:1;min-width:0}
+.gateb b{display:block;font-weight:600}
+.gateb span{font-size:13px;color:var(--ink2)}
+.gateb .btn{flex:none}
+.tiles8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.t8{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12.5px}
+.t8>svg{width:18px;height:18px;color:var(--ink3)}
+.t8.w>svg{color:var(--human)}
+.t8 b{display:block;margin:4px 0 1px;font-weight:600;font-size:13px;line-height:1.25}
+.finds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.finds>div{display:flex;gap:9px;padding:12px 14px;border-top:1px solid var(--line)}
+.finds svg{flex:none;color:var(--human);margin-top:2px}
+.finds b{font-weight:600}
+.finds p{margin:2px 0 5px;font-size:13px;color:var(--ink2)}
+.finds code{font-size:12px;color:var(--ink3);overflow-wrap:anywhere}
+.body h3{margin:0 0 6px;font-size:13px;font-weight:600}
+.jl{display:grid;grid-template-columns:22px minmax(0,1fr) 84px 78px;gap:8px;align-items:center;padding:4px 0;font-size:12.5px;white-space:nowrap}
+.jb{position:relative;height:12px;border-radius:3px;background:var(--raised);border:1px solid var(--line)}
+.jb i{position:absolute;top:1px;bottom:1px;border-radius:2px;background:var(--accent)}
+.jb em{position:absolute;top:-4px;bottom:-4px;width:4px;border-radius:2px;background:var(--human)}
+.k2{grid-template-columns:86px minmax(0,1fr);font-size:12.5px;gap:3px 8px;margin:6px 0 9px}
+.flow5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.f5{border-left:1px solid var(--line)}
+.f5:first-child{border-left:0}
+.f5 img{display:block;width:100%}
+.fb{padding:10px 12px;font-size:12.5px}
+.fb>b{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
+.fb>b i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.fb small{color:var(--ink3);font-size:12px}
+.fb ol{margin:8px 0;padding-left:17px;color:var(--ink2)}
+.fb li b{font-weight:500;color:var(--ink)}
+.fb p{margin:2px 0 0;color:var(--ink2)}
+.readout{display:flex;gap:9px;margin-top:12px;font-size:13px;color:var(--ink)}
+.readout svg{flex:none;margin-top:2px;color:var(--human)}
+.how{margin-top:10px;font-size:13px}
+.how summary{cursor:pointer;color:var(--ink3)}
+.how .kv{margin-top:8px;grid-template-columns:96px minmax(0,1fr)}
+.cm .tiles8{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cm .flow5{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* S0 demo annotation and measured values */
+.tabs0{display:flex;gap:4px;margin:0 0 14px;padding:3px;width:max-content;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
+.tabs0 a{display:flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:7px;color:var(--ink2);text-decoration:none;font-size:13.5px;font-weight:500}
+.tabs0 a.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.tabs0 a i{font-style:normal;font-size:12px;color:var(--human)}
+.tabs0 a i.ok{color:var(--pass)}
+.an-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.an-top>.card{display:flex;flex-direction:column}
+.ancams{display:grid;grid-template-columns:minmax(0,1fr) 31%;gap:8px;padding:12px;flex:none;align-items:start}
+.spr::before{content:"";display:block;padding-top:75%}
+.spr{position:relative;border-radius:8px;overflow:hidden;background-size:700% 600%;background-color:var(--sunk)}
+.spr .tag{position:absolute;left:8px;top:8px;height:22px;padding:0 8px;display:inline-flex;align-items:center;border-radius:6px;background:rgba(10,14,18,.78);color:#fff;font-size:11.5px}
+.camside{display:flex;flex-direction:column;gap:8px}
+.now{flex:1;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--raised);font-size:13px}
+.now b{display:block;font-size:15px;font-weight:600}
+.now small{display:block;color:var(--ink3);font-size:12px;margin-top:6px}
+.ctl{display:flex;align-items:center;gap:8px;padding:0 12px 12px;margin-top:auto}
+.ctl .tc{font:14px var(--mono);margin:0 6px;white-space:nowrap}
+.ctl .r{margin-left:auto;display:flex;gap:8px}
+.ed{padding:14px 16px;display:flex;flex-direction:column;gap:14px;flex:1}
+.ed label{display:block;font-size:12.5px;color:var(--ink3);margin-bottom:5px}
+.ed textarea,.ed input{border:1px solid var(--line2);border-radius:8px;background:var(--raised);color:var(--ink);font:14px/1.45 var(--font)}
+.ed textarea{width:100%;height:62px;resize:none;padding:8px 10px}
+.ed input{width:74px;height:32px;padding:0 8px;text-align:right}
+.ed textarea:focus,.ed input:focus,.btn:focus-visible,.tabs0 a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.stp{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.stp:first-of-type{border-top:0}
+.stp .num{color:var(--ink3);font-size:12px}
+.stp .who{white-space:nowrap}
+.cnd{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.res{display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px}
+.res svg{flex:none;margin-top:2px}
+.res button{border:1px solid var(--line2);background:var(--panel);color:var(--fail);border-radius:6px;font:12px var(--mono);padding:2px 7px;margin:4px 5px 0 0;cursor:pointer}
+.vague{padding:11px 12px;border-radius:10px;background:var(--human-soft);font-size:13px}
+.vague b{font-weight:600}
+.vague .opt{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.edf{display:flex;align-items:center;gap:8px;margin-top:auto}
+.edf .r{margin-left:auto;display:flex;gap:8px}
+.tl{padding:12px 16px 14px;user-select:none}
+.tr{display:grid;grid-template-columns:96px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px;align-items:center}
+.tr>span:first-child{font-size:12.5px;color:var(--ink2);text-align:right}
+.trk{position:relative;align-self:stretch}
+.ax{height:20px}
+.ax .trk span{position:absolute;transform:translateX(-50%);font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.phs{height:38px}.sts{height:34px;margin-top:4px}.ans{height:58px;margin-top:6px}.sig{height:38px;margin-top:6px}
+.pb,.sb{position:absolute;top:0;bottom:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;color:var(--panel);background:var(--c);overflow:hidden;white-space:nowrap;cursor:pointer}
+.sb{background:color-mix(in srgb,var(--c) 24%,var(--panel));color:var(--ink);font-weight:500;font-size:12px;border-radius:5px}
+.pb.sel{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c)}
+.pb svg{width:14px;height:14px}
+.hd{position:absolute;top:-4px;bottom:-42px;width:14px;margin-left:-7px;cursor:ew-resize;z-index:3;touch-action:none}
+.hd::after{content:"";position:absolute;left:5px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--ink)}
+.hd.st{top:-1px;bottom:-1px}
+.hd.st::after{left:6px;width:2px;background:var(--ink2)}
+.hd.dr::after{background:var(--human)}
+.hd:hover::after,.hd:focus-visible::after{background:var(--accent)}
+.gh{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ink3);z-index:2;pointer-events:none}
+.am{position:absolute;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--ink2);white-space:nowrap;cursor:pointer}
+.am::before{content:"";width:9px;height:9px;border-radius:2px;transform:rotate(45deg);background:var(--accent);margin:3px 0 1px}
+.am.lo::before{margin-bottom:19px}
+.am.u::before{background:var(--human)}
+.sig svg{position:absolute;inset:0;width:100%;height:100%}
+.sig .trk{border-bottom:1px solid var(--line)}
+.wrapt{position:relative}
+.ph{position:absolute;top:18px;bottom:0;left:108px;right:0;pointer-events:none}
+.ph i{position:absolute;top:0;bottom:0;border-left:2px solid var(--accent);z-index:4}
+.ph i::before{content:"";position:absolute;left:-7px;top:-5px;width:12px;height:9px;border-radius:3px;background:var(--accent)}
+.legend0{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:12.5px;color:var(--ink3)}
+.legend0 span{display:inline-flex;align-items:center;gap:6px}
+.legend0 i{width:4px;height:14px;border-radius:2px;background:var(--human)}
+.legend0 i.g{width:0;border-left:2px dashed var(--ink3);background:none}
+.vrow{cursor:pointer}
+.vrow.sel td{background:var(--accent-soft)}
+.dotp{position:relative;height:18px;min-width:150px}
+.dotp i{position:absolute;top:4px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--ink2);opacity:.28}
+.dotp i.f{background:var(--fail);opacity:1;top:3px;width:8px;height:8px;margin-left:-4px}
+.dotp em{position:absolute;top:-2px;bottom:-2px;border-left:2px dashed var(--human)}
+.sz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:14px;align-items:start}
+.val td{vertical-align:middle!important}
+.val td b{font-weight:600}
+.val td small{display:block;color:var(--ink3);font-size:12px}
+.val .gr td{background:var(--raised);font-weight:600;font-size:12.5px;padding:7px 10px}
+.val s{color:var(--ink3)}
+.app3.cm .an-top,.app3.cm .sz{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1150px){.an-top,.sz{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1280px){.g2b{grid-template-columns:minmax(0,1fr)}.steps3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mk" data-ic="route"></div><div><b>Skill Studio</b><span data-t="brandsub"></span></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="grow"></div>
+    <div class="adapter">
+      <div class="h"><span data-ic="plug"></span><span>Packing</span></div>
+      <p>Isaac Lab 3.0, OpenArm O6</p>
+      <div class="live"><i class="dot"></i><span data-t="connected"></span></div>
+    </div>
+  </aside>
+  <div class="mainwrap">
+    <header class="top">
+      <div class="crumb" id="crumb"></div>
+      <div class="search"><span data-ic="search"></span><span data-t="search"></span><kbd>Ctrl K</kbd></div>
+      <div class="seg" id="lang"><button data-l="en">EN</button><button data-l="zh">中文</button></div>
+      <button class="ibtn" id="theme" title="Theme"></button>
+      <button class="ibtn" id="cmtbtn" title="Comments"><span data-ic="msg"></span><span class="badge">2</span></button>
+      <div class="avatar">TW</div>
+    </header>
+    <nav class="rail" id="rail"></nav>
+    <main class="screen" id="screen"></main>
+  </div>
+</div>
+<script>
+{
+/*DATA*/
+/*V2ICONS*/
+Object.assign(IC,{
+msg:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
+compass:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+graph:'<circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.2 6h9.6M6.2 8l4.7 8M17.8 8l-4.7 8"/>',
+book:'<path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.5 1.5 0 0 0-1.5-1.5H4zM20 4.5h-6a2 2 0 0 0-2 2V20a1.5 1.5 0 0 1 1.5-1.5H20z"/>',
+stethoscope:'<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/>',
+award:'<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5L7 21l5-2.5 5 2.5-1.5-7.5"/>',
+ruler:'<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+arrowr:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+target:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>'
+});
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${IC[n]||''}</svg>`;
+const qs=new URLSearchParams(location.search);
+let lang=qs.get('lang')||'en',theme=qs.get('theme')||'dark',cmOpen=qs.get('comments')?qs.get('comments')!=='0':!/annotate|objects/.test(location.hash);
+const L=(en,zh)=>lang=='zh'?zh:en;
+const T={en:{brandsub:'Agentic skill lifecycle',connected:'Adapter connected',search:'Search skills, seeds, runs',
+n_overview:'Overview',n_life:'Lifecycle',n_eps:'Episodes',n_runs:'Runs',n_cmt:'Comments',n_props:'Proposals',n_reg:'Registry'},
+zh:{brandsub:'Agentic 技能生命週期',connected:'轉接器已連線',search:'搜尋技能、seed、run',
+n_overview:'總覽',n_life:'生命週期',n_eps:'Episodes',n_runs:'執行',n_cmt:'留言',n_props:'提案',n_reg:'登錄'}};
+const t=k=>(T[lang]||T.en)[k]||T.en[k]||k;
+const src=(...f)=>`<div class="src-row">${f.map(x=>`<span class="srcf">${ic('file')}${x}</span>`).join('')}</div>`;
+const head=(h,p,acts='')=>`<div class="head"><div><h1>${h}</h1><p>${p}</p></div><div class="acts">${acts}</div></div>`;
+const card=(h,sub,inner,r='')=>`<div class="card"><div class="ch"><h2>${h}</h2>${sub?`<span class="sub">${sub}</span>`:''}<div class="r">${r}</div></div>${inner}</div>`;
+function wilson(k,n,z=1.96){if(!n)return[0,0];const p=k/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return[Math.max(0,c-h),Math.min(1,c+h)]}
+
+/* lifecycle rail: S0-S8 */
+const STF=()=>[['S0',L('Intake','接收'),'human','pencil'],['S1',L('Preflight','預檢'),'lock','shield'],['S2',L('Ground','落地'),'pass','book'],
+['S3',L('Compose','組裝'),'pass','graph'],['S4',L('CPU check','CPU 檢查'),'pass','cpu'],['S5',L('Rehearse','預演'),'pass','compass'],
+['S6',L('Diagnose','診斷'),'human','stethoscope'],['S7',L('Admit','准入'),'pass','award'],['S8',L('Register','登錄'),'none','archive']];
+const SCR={S0:'annotate',S1:'preflight',S2:'lib',S3:'graph',S4:'checks',S5:'rehearse',S6:'diagnose',S7:'admit'};
+function rail(cur){return STF().map(([k,n,s,i])=>{const w={pass:L('passed','通過'),human:L('needs you','待你處理'),none:L('not started','未開始'),lock:L('locked','鎖定')}[s];
+ const h=SCR[k]?`#${SCR[k]}`:'#';return `<a class="stn ${s} ${k==cur?'cur':''}" href="${h}"><span class="ic">${ic(i,'s')}</span><span class="tx"><b><i>${k}</i>${n}</b><span>${w}</span></span></a>`}).join('')}
+
+/* ---------- S0 Intake ---------- */
+const SEC=()=>({robot:[L('Robot','機器人'),'cpu'],sensors:[L('Sensors','感測器'),'camera'],objects:[L('Objects','物件'),'box'],flow:[L('Flow','流程'),'route'],phases:[L('Phases','階段'),'layers'],success:[L('Success','成功條件'),'target'],budget:[L('Budget','預算'),'clock'],questions:[L('Questions','待答問題'),'msg']});
+const PH=['--ph1','--ph2','--ph3','--ph4','--ph5'];
+const DEMO=[[0,2.6],[2.8,3.6],[3.8,5.4],[5.6,6.2],[6.2,8]];
+function topView(){ // world frame, 1 m = 640 px; robot looks to the right (+x), +y is up
+ const S=640,X=x=>54+(x+.05)*S,Y=y=>186-y*S,W=480,H=446,T=.5964,R=(x0,x1,y0,y1,a)=>`<rect x="${X(x0)}" y="${Y(y1)}" width="${(x1-x0)*S}" height="${(y1-y0)*S}" ${a}/>`;
+ const dots=(a,c)=>a.map(p=>`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="2.2" fill="${c}" opacity=".6"/>`).join('');
+ return `<svg class="fig" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${L('Workspace from above with sampled start positions','工作區俯視圖與起始位置')}">
+ <defs><clipPath id="tv"><rect x="0" y="16" width="${W}" height="${H-40}"/></clipPath></defs>
+ <g clip-path="url(#tv)">${R(.1314,.5886,-.5,.5,'fill="var(--raised)" stroke="var(--line2)"')}</g>
+ ${R(.12,.34,-.34,-.1,'fill="none" stroke="var(--ph2)" stroke-dasharray="5 4" stroke-width="1.5"')}
+ ${dots(D.s0.pouch,'var(--ph2)')}
+ ${R(.2375,.3625,-.0825,.0425,'fill="none" stroke="var(--ph4)" stroke-width="2"')}${dots(D.s0.tray,'var(--ph4)')}
+ <circle cx="${X(0)}" cy="${Y(0)}" r="13" fill="var(--panel)" stroke="var(--ink2)" stroke-width="2"/>
+ <path d="M${X(.061)} ${Y(.06)} l16 -8 v16z" fill="var(--accent)"/>
+ <text class="lb" x="${X(0)}" y="${Y(0)+31}" text-anchor="middle" font-size="12" fill="var(--ink2)">${L('robot','機器人')}</text>
+ <text class="lb" x="${X(.061)-4}" y="${Y(.06)-14}" text-anchor="middle" font-size="12" fill="var(--accent)">${L('head camera','頭部相機')}</text>
+ <text class="lb" x="${X(.3)}" y="${Y(.0425)-9}" text-anchor="middle" font-size="12.5" fill="var(--ph4)">${L('tray 125 mm, moved ±20 / ±40 mm','托盤 125 mm，移動 ±20／±40 mm')}</text>
+ <text class="lb" x="${X(.23)}" y="${Y(-.34)+18}" text-anchor="middle" font-size="12.5" fill="var(--ph2)">${L('pouch starts: 220 × 240 mm region','袋子起始區：220 × 240 mm')}</text>
+ <path d="M24 ${H-14} h34 M24 ${H-14} v-34" stroke="var(--ink3)" stroke-width="1.5" fill="none"/><text x="62" y="${H-10}" font-size="12" fill="var(--ink3)">+x</text><text x="16" y="${H-54}" font-size="12" fill="var(--ink3)">+y</text>
+ <path d="M${W-88} ${H-14} h64" stroke="var(--ink2)" stroke-width="2"/><text x="${W-56}" y="${H-20}" text-anchor="middle" font-size="12" fill="var(--ink2)">10 cm</text></svg>`}
+function sideView(){ // x-z plane, 1 m = 330 px; camera 0.061, 1.148; pitch 55 deg; vertical field of view 67.8 deg
+ const S=330,X=x=>70+x*S,Z=z=>424-z*S,W=480,H=440,cx=.061,cz=1.148,tz=.5964,ray=a=>{const r=a*Math.PI/180;return cx+(cz-tz)/Math.tan(r)};
+ const near=ray(88.9),mid=ray(55),far=1.2,fz=cz-(far-cx)*Math.tan(21.1*Math.PI/180);
+ return `<svg class="fig" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${L('Side view: camera height, pitch and field of view','側視圖：相機高度、俯角與視野')}">
+ <path d="M${X(cx)} ${Z(cz)} L${X(near)} ${Z(tz)} H${X(far)} V${Z(fz)}Z" fill="var(--accent)" opacity=".13"/>
+ <path d="M${X(cx)} ${Z(cz)} L${X(near)} ${Z(tz)} M${X(cx)} ${Z(cz)} L${X(far)} ${Z(fz)}" stroke="var(--accent)" opacity=".6"/>
+ <path d="M${X(cx)} ${Z(cz)} L${X(mid)} ${Z(tz)}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 4"/>
+ <rect x="${X(.1314)}" y="${Z(tz)}" width="${(.5886-.1314)*S}" height="9" fill="var(--ink3)"/>
+ <path d="M${X(.17)} ${Z(tz)+9} V${Z(0)} M${X(.55)} ${Z(tz)+9} V${Z(0)}" stroke="var(--line2)" stroke-width="5"/>
+ <path d="M10 ${Z(0)} H${W-10}" stroke="var(--line2)" stroke-width="2"/>
+ <rect x="${X(-.05)}" y="${Z(1.08)}" width="${.1*S}" height="${1.08*S}" rx="7" fill="var(--raised)" stroke="var(--ink3)"/>
+ <rect x="${X(.2375)}" y="${Z(tz+.02)}" width="${.125*S}" height="${.02*S}" fill="var(--ph4)"/>
+ <circle cx="${X(cx)}" cy="${Z(cz)}" r="8" fill="var(--accent)"/>
+ <text class="lb" x="${X(cx)+14}" y="${Z(cz)-10}" font-size="12.5" font-weight="600" fill="var(--ink)">${L('left lens, 1.148 m high','左鏡頭，高 1.148 m')}</text>
+ <text class="lb" x="${X(.62)}" y="${Z(.93)-24}" font-size="12.5" fill="var(--ink2)">${L('pitch 55° down','俯角 55°')}</text><text class="lb" x="${X(.62)}" y="${Z(.93)-7}" font-size="12.5" fill="var(--ink2)">${L('field 83.7° × 67.8°','視野 83.7° × 67.8°')}</text>
+ <text class="lb" x="${X(.63)}" y="${Z(tz)+22}" font-size="12.5" fill="var(--ink2)">${L('table top 0.596 m','桌面 0.596 m')}</text>
+ <text class="lb" x="${X(.2)}" y="${Z(.33)}" font-size="12.5" fill="var(--ink2)">${L('camera to pouch','相機到袋子')}</text><text class="lb" x="${X(.2)}" y="${Z(.33)+17}" font-size="12.5" font-weight="600" fill="var(--ink)">0.59–0.73 m</text></svg>`}
+function limitsSvg(){
+ const row=(j,i)=>{const[a,b]=j.lim,[u,v]=j.use,p=x=>Math.max(0,Math.min(100,(x-a)/(b-a)*100)),hl=u-a<.5,hh=b-v<.5;
+ return `<div class="jl"><code>j${i%7+1}</code><span class="jb"><i style="left:${p(u)}%;right:${100-p(v)}%"></i>${hl?'<em style="left:0"></em>':''}${hh?'<em style="right:0"></em>':''}</span><span class="num ${hl||hh?'hum':'mut'}">${u.toFixed(0)} … ${v.toFixed(0)}°</span><span class="num mut">[${a.toFixed(0)}, ${b.toFixed(0)}]</span></div>`};
+ return `<div class="g2e"><div><h3>${L('Right arm, does the task','右手臂，執行任務')}</h3>${D.s0.joints.slice(7).map(row).join('')}</div><div><h3>${L('Left arm, not used by the task','左手臂，任務未使用')}</h3>${D.s0.joints.slice(0,7).map(row).join('')}</div></div>`}
+function intake(){
+ const r=D.s0.ready,sec=SEC(),cam=(img,ch,dev,sim,rows,st)=>`<figure class="shot" style="margin:0"><img src="assets/${img}" alt="${ch}"><span class="tag">${ic('camera','s')}${ch}</span><figcaption><b>${dev}</b><div class="kv k2">${rows.map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join('')}</div><span class="pill human">${st}</span></figcaption></figure>`;
+ const find=[[L('The demonstration files are not on this disk','示範檔不在這台機器上'),L('The task card names datasets/demos/packing/SL1_HR; the folder does not exist. Phase boundaries cannot be checked against the video until it is restored.','任務卡指向 datasets/demos/packing/SL1_HR，但資料夾不存在。補回之前，無法用影片核對階段邊界。'),'task_card > demo.sources[0].path'],
+ [L('Pouch placement range is too small in the card','卡片的袋子擺放範圍太小'),L('Card: ±30 mm around the demo spot (suggested). Scene: x 0.12–0.34 m, y −0.34 to −0.10 m, yaw ±0.5 rad.','卡片：示範位置 ±30 mm（建議值）。場景：x 0.12–0.34 m、y −0.34 到 −0.10 m、yaw ±0.5 rad。'),'task_card > dr.items[1].range'],
+ [L('The tray moves, the card says it is fixed','托盤會移動，卡片卻寫固定'),L('The scene moves it ±20 mm in x and ±40 mm in y at every reset.','場景每次重置都會移動托盤：x ±20 mm、y ±40 mm。'),'task_card > dr.not_randomized[0]'],
+ [L('The right arm reaches its limits in five joints','右手臂有五個關節碰到極限'),L('j1, j2, j4, j6 and j7 end within 0.5° of a limit in the collected episodes. Check reach before adding poses.','在收集的 episode 中，j1、j2、j4、j6、j7 離極限不到 0.5°。增加新姿勢前先檢查可達性。'),'embodiment > arms[1].joint_limits_rad']];
+ return `<section class="col scroll pad">${head(L('S0 Intake: what the task is and what the robot can see and reach','S0 接收：任務內容，以及機器人看得到、搆得到的範圍'),L('Drawings are computed from the cards and the collected episodes, so a wrong number shows up as a wrong picture.','圖由卡片與收集的 episode 計算而來，數字填錯時會直接反映在圖上。'),`<button class="btn pri" disabled>${ic('lock','s')}${L('Continue to S1','前往 S1')}</button>`)}
+ ${tabs0('intake')}
+ ${src('task_card.yaml','sensor_manifest.yaml','embodiments/openarm_o6.yaml','packing_scene_0_env_cfg.py','m4_collect/collect/run/episodes')}
+ <div class="gateb">${ic('lock')}<div><b>${L(`Nothing is missing. ${r.confirm} values wait for your confirmation.`,`沒有缺漏，還有 ${r.confirm} 個值待你確認。`)}</b><span>${L('S1 opens when each one is accepted or changed.','逐一接受或修改後，S1 才會開放。')}</span></div><button class="btn">${L('Review the first one','檢查第一個')}</button></div>
+ <div class="tiles8">${r.sections.filter(s=>sec[s.id]).map(s=>`<div class="t8 ${s.confirm?'w':''}">${ic(sec[s.id][1])}<b>${sec[s.id][0]}</b><span class="${s.confirm?'hum':'ok'}">${s.confirm?`${s.confirm} ${L('to confirm','待確認')}`:L('done','完成')}</span></div>`).join('')}</div>
+ ${card(L('Check these first','先看這幾項'),L('differences between the cards and the files they describe','卡片與實際檔案不一致之處'),`<div class="finds">${find.map(([h,p,f])=>`<div>${ic('alert','s')}<span><b>${h}</b><p>${p}</p><code>${f}</code></span></div>`).join('')}</div>`,`<span class="pill human">4</span>`)}
+ <div class="g2e mt">${card(L('Workspace from above','工作區俯視'),L(`${D.s0.pouch.length} episode starts`,`${D.s0.pouch.length} 集的起始位置`),`<div class="body">${topView()}</div>`)}${card(L('Head camera from the side','頭部相機側視'),L('pose and field from the card','位姿與視野取自卡片'),`<div class="body">${sideView()}</div>`)}</div>
+ <div class="mt">${card(L('Joint limits and the range used','關節極限與實際使用範圍'),L(`band = range over ${D.s0.pouch.length} successful episodes; amber = within 0.5° of a limit`,`色帶＝${D.s0.pouch.length} 集成功 episode 的範圍；琥珀色＝離極限不到 0.5°`),`<div class="body">${limitsSvg()}</div>`)}</div>
+ <div class="mt">${card(L('Cameras','相機'),L('simulation images; calibrate again on the robot','模擬影像；實機需重新校正'),`<div class="body g3">${cam('cam_head.jpg','head_cam','ZED 2i','zed_left',[[L('sim lens','模擬鏡頭'),L('zed_left only','只用 zed_left')],['fx / HFOV','357 px / 83.7°'],[L('depth','深度'),'0.3–20 m'],[L('may become','可能更換'),'RealSense D435i']],L('confirm','待確認'))}${cam('cam_wrist_R.jpg','wrist_R','RealSense D405','right_wrist',[[L('mount','安裝'),'right_link7'],['fx / HFOV','320 px / 90°'],[L('depth','深度'),'0.07–0.5 m'],[L('on robot','實機'),L('confirm model','確認型號')]],L('confirm','待確認'))}${cam('cam_wrist_L.jpg','wrist_L','RealSense D405','left_wrist',[[L('mount','安裝'),'left_link7'],['fx / HFOV','320 px / 90°'],[L('depth','深度'),'0.07–0.5 m'],[L('used now','目前使用'),L('no phase','沒有階段用到')]],L('confirm','待確認'))}</div>`)}</div>
+ <div class="mt">${card(L('Flow: five phases','流程：五個階段'),L('frames from simulated episode 0, seed 30000; the demo video is missing','畫面取自模擬 episode 0，seed 30000；示範影片缺檔'),`<div class="flow5">${D.s0.phases.map((p,i)=>`<div class="f5" style="--c:var(${PH[i]})"><img src="assets/v3_phase_${p.id}.jpg" alt="${p.id}"><div class="fb"><b><i></i>${p.id}</b><small>${L('demo','示範')} ${(DEMO[i][1]-DEMO[i][0]).toFixed(1)} s, ${L('limit','上限')} ${p.timeout} s</small><ol>${p.steps.map(s=>`<li><b>${s[0]}</b> ${s[1]} <b>${s[2]=='none'?'':s[2]}</b></li>`).join('')}</ol><small>${L('done when','完成條件')}</small><p>${p.post}</p></div></div>`).join('')}</div>`)}</div></section>`}
+
+/* ---------- S1 Preflight ---------- */
+const CK=()=>({predicate_liveness:[L('Predicate liveness','判斷式會成立'),'checkc'],camera_consistency:[L('Camera consistency','相機一致性'),'camera'],dr_coverage:[L('DR coverage','DR 涵蓋範圍'),'layers'],reset_distribution:[L('Reset distribution','重置分布'),'route'],time_scale:[L('Time scale','時間尺度'),'clock'],visibility:[L('Visibility','可見度'),'eye'],physics_vs_spec:[L('Physics vs spec','物理與規格'),'ruler'],conventions:[L('Conventions','座標慣例'),'compass']});
+function timeSvg(){
+ const W=760,H=196,X=s=>120+s*15.6,to=D.s0.phases.map(p=>p.timeout);let a=0,s='';
+ const bar=(y,v,o)=>{let c=0;return v.map((d,i)=>{const x=X(c);c+=d;return `<rect x="${x}" y="${y}" width="${d*15.6-2}" height="26" rx="3" fill="var(${PH[i]})" opacity="${o}"/>${d>2.9?`<text x="${x+d*7.8-1}" y="${y+17.5}" text-anchor="middle" font-size="12" font-weight="600" fill="#0e1216">${d}</text>`:''}`}).join('')};
+ s+=`<text x="110" y="42" text-anchor="end" font-size="12.5" fill="var(--ink)">${L('demo','示範')}</text>${bar(24,[2.7,1,1.8,.7,1.8],.9)}<text x="${X(8)+8}" y="42" font-size="12.5" fill="var(--ink2)">8.0 s</text>`;
+ s+=`<text x="110" y="86" text-anchor="end" font-size="12.5" fill="var(--ink)">${L('phase limits','階段上限')}</text>${bar(68,to,1)}<text x="${X(28)-8}" y="112" text-anchor="end" font-size="12.5" fill="var(--ink2)">${L('sum 28 s','合計 28 s')}</text>`;
+ s+=`<text x="110" y="142" text-anchor="end" font-size="12.5" fill="var(--ink)">${L('measured','實測')}</text>${D.s0.secs.map((v,i)=>`<circle cx="${X(v).toFixed(1)}" cy="${138+(i*37)%19-9}" r="2.4" fill="${v>30?'var(--fail)':'var(--ink2)'}" opacity=".55"/>`).join('')}<text x="${X(37.5)}" y="122" text-anchor="middle" font-size="12.5" fill="var(--fail)">37.5 s</text>`;
+ s+=`<path d="M${X(30)} 20 V160" stroke="var(--fail)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${X(30)+6}" y="30" font-size="12.5" fill="var(--fail)">${L('episode length 30 s','episode 長度 30 s')}</text>`;
+ [0,10,20,30,40].forEach(v=>s+=`<text x="${X(v)}" y="184" text-anchor="middle" font-size="12" fill="var(--ink3)">${v}${v==40?' s':''}</text>`);
+ return `<svg class="fig" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${L('Demo, phase limits and measured durations against the episode length','示範、階段上限與實測時間對比 episode 長度')}">${s}</svg>`}
+function predSvg(){
+ const W=760,H=190,X=t=>150+t*70;let s='';
+ D.s0.phases.forEach((p,i)=>{const y=14+i*30,[a,b]=DEMO[i];s+=`<text x="140" y="${y+15}" text-anchor="end" font-size="12.5" fill="var(--ink)">${p.id}</text><rect x="${X(0)}" y="${y+9}" width="560" height="2" fill="var(--line)"/><rect x="${X(a)}" y="${y}" width="${(b-a)*70}" height="20" rx="3" fill="var(${PH[i]})" opacity=".45"/><path d="M${X(b)} ${y-3} v26" stroke="var(${PH[i]})" stroke-width="3"/><text class="lb" x="${i>2?X(a)-8:X(b)+9}" y="${y+15}" text-anchor="${i>2?'end':'start'}" font-size="12.5" fill="var(--ink2)">${L('must be true by','最晚成立')} ${b.toFixed(1)} s</text>`});
+ [0,2,4,6,8].forEach(v=>s+=`<text x="${X(v)}" y="182" text-anchor="middle" font-size="12" fill="var(--ink3)">${v}${v==8?' s':''}</text>`);
+ return `<svg class="fig" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${L('When each phase condition must become true','每個階段條件應成立的時間')}">${s}</svg>`}
+function axesSvg(){
+ return `<svg class="fig" viewBox="0 0 360 240" width="100%" role="img" aria-label="${L('Right hand axes','右手座標軸')}"><defs>${[['ax','--fail'],['ay','--pass'],['az','--ph1']].map(([i,c])=>`<marker id="${i}" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,.6 L7.4,4 L0,7.4Z" fill="var(${c})"/></marker>`).join('')}</defs>
+ <g fill="var(--raised)" stroke="var(--ink3)" stroke-width="1.5"><rect x="118" y="112" width="84" height="88" rx="16"/>${[0,1,2,3].map(i=>`<rect x="${120+i*21}" y="${[62,48,42,54][i]}" width="17" height="${[66,80,86,74][i]}" rx="8"/>`).join('')}<path d="M202 170 q36 -8 44 -44 q-16 -8 -24 8 q-6 14 -20 16z"/></g>
+ <circle cx="160" cy="176" r="4" fill="var(--ink)"/>
+ <path d="M160 176 V22" stroke="var(--ph1)" stroke-width="3" marker-end="url(#az)"/><path d="M160 176 H288" stroke="var(--pass)" stroke-width="3" marker-end="url(#ay)"/><circle cx="160" cy="176" r="9" fill="none" stroke="var(--fail)" stroke-width="3"/>
+ <text class="lb" x="170" y="24" font-size="13" fill="var(--ph1)">${L('+z fingers','+z 手指方向')}</text><text class="lb" x="258" y="200" font-size="13" fill="var(--pass)">${L('+y index side','+y 食指側')}</text><text class="lb" x="146" y="222" text-anchor="middle" font-size="13" fill="var(--fail)">${L('+x out of the palm, toward you','+x 掌心朝外，指向你')}</text></svg>`}
+function preflight(){
+ const c=Object.fromEntries(D.s1.checks.map(x=>[x.id,x])),n=CK(),st=D.s1.state,todo=Object.fromEntries(st.sections.map(x=>[x.id,x]));
+ const box=(id,what,fig,read)=>card(n[id][0],what,`<div class="body">${fig}<div class="readout">${read}</div><details class="how"><summary>${L('How it is tested, and why','測試方式與原因')}</summary><div class="kv"><span>${L('test','測試')}</span><span>${c[id].method}</span><span>${L('pass if','通過條件')}</span><span>${c[id].pass_if}${c[id].src=='suggested'?` <b class="hum">${L('threshold to confirm','門檻待確認')}</b>`:''}</span><span>${L('learned from','來自教訓')}</span><span>${c[id].learned.replace(/`/g,'')}</span></div></details></div>`,`<span class="pill mute">${L('not run','未執行')}</span>`);
+ const tb=(h,rows)=>`<table class="tbl"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+ const warn=x=>`${ic('alert','s')}<span>${x}</span>`,info=x=>`${ic('eye','s')}<span>${x}</span>`,hm=x=>`<b class="hum">${x}</b>`;
+ const need={reach:[1,0],pinch:[1,0],carry:[1,1],release:[0,0],retreat:[0,0]};
+ return `<section class="col scroll pad">${head(L('S1 Preflight: is the setup fit to test in?','S1 預檢：這個環境適合拿來測試嗎？'),L('Eight checks run before any skill is written. The drawings show what the inputs already predict; a check passes only after it has run.','寫技能之前先跑八項檢查。圖呈現輸入值已能預測的結果；檢查要實際跑過才算通過。'),`<button class="btn pri" disabled>${ic('lock','s')}${L('Continue to S2','前往 S2')}</button>`)}
+ ${src('s1_preflight.yaml','task_card.yaml','packing_scene_0_env_cfg.py','m4_collect/collect/run/episodes')}
+ <div class="gateb">${ic('lock')}<div><b>${L(`${st.todo} of 8 checks have not run. ${st.confirm} thresholds wait for your confirmation.`,`8 項檢查中有 ${st.todo} 項未執行，${st.confirm} 個門檻待你確認。`)}</b><span>${L('All inputs are filled. The drawings already point to two problems: DR coverage and time scale.','輸入值都已填好。從圖中已看出兩個問題：DR 涵蓋範圍與時間尺度。')}</span></div><button class="btn">${L('Confirm thresholds','確認門檻')}</button></div>
+ <div class="tiles8">${D.s1.checks.map(x=>`<div class="t8 ${todo[x.id].confirm||x.id=='dr_coverage'?'w':''}">${ic(n[x.id][1])}<b>${n[x.id][0]}</b><span class="${x.id=='dr_coverage'||todo[x.id].confirm?'hum':'mut'}">${x.id=='dr_coverage'?L('card differs','卡片不一致'):todo[x.id].confirm?L('confirm threshold','門檻待確認'):L('ready to run','可執行')}</span></div>`).join('')}</div>
+ ${box('time_scale',L('30 s against the phase limits and 303 measured episodes','30 s 對比階段上限與 303 集實測'),timeSvg(),warn(L('The 28 s of phase limits leave 2 s of margin, and one of 303 episodes ran 37.5 s. The Packing runtime ignores this time-out; any other runner would cut that episode.','階段上限合計 28 s，只剩 2 s 餘裕；303 集中有 1 集跑了 37.5 s。Packing 執行程式不理會這個逾時，換成其他執行程式就會被中斷。')))}
+ <div class="mt">${box('dr_coverage',L('what the card says against what the scene samples','卡片寫的範圍對比場景實際抽樣'),tb([L('Quantity','項目'),L('Card','卡片'),L('Scene or script','場景或腳本'),''],[[L('pouch position','袋子位置'),'±30 mm',hm('220 × 240 mm'),hm(L('card too small','卡片太小'))],[L('pouch yaw','袋子 yaw'),L('not listed','未列'),hm('±0.5 rad'),hm(L('missing','缺漏'))],[L('tray position','托盤位置'),L('fixed','固定'),hm('±20 / ±40 mm'),hm(L('card is wrong','卡片有誤'))],[L('pick pose error','捏取位姿誤差'),'±15 mm, ±10°',L('40/40 at that range','此範圍 40/40'),`<span class="ok">${L('covered','已涵蓋')}</span>`],[L('head camera','頭部相機'),'±5 mm, ±1°',L('position spread 3 mm (1 SD)','位置散布 3 mm（1 SD）'),L('check the angle','角度待查')]]),warn(L('Correct the three card values before this check runs; otherwise it tests a smaller range than the episodes use.','執行前先修正卡片的三個值，否則測到的範圍會比 episode 實際使用的小。')))}</div>
+ <div class="mt">${box('visibility',L('which phase needs which object on the head camera','哪個階段需要頭部相機看到哪個物件'),`<div class="g2e"><div>${tb([L('Phase','階段'),L('pouch','袋子'),L('tray','托盤')],D.s0.phases.map(p=>[p.id,...need[p.id].map(v=>v?`<b>${L('needed','需要')}</b>`:'<span class="mut">—</span>')]))}</div><figure class="shot" style="margin:0"><img src="assets/v3_phase_carry.jpg" alt=""><span class="tag">carry</span><figcaption>${L('The forearm covers the pouch and part of the tray.','前臂遮住袋子與部分托盤。')}</figcaption></figure></div>`,info(L('Calculated for 303 first looks without occlusion: the pouch covers about 1,270–2,210 px, one pixel is 1.4–1.7 mm. The occlusion rate per phase is what this check still has to measure.','以 303 集第一眼、無遮擋計算：袋子約佔 1,270–2,210 px，每像素 1.4–1.7 mm。各階段的遮擋率仍待此檢查量測。')))}</div>
+ <div class="mt">${box('predicate_liveness',L('phase conditions on the demo timeline','各階段條件在示範時間軸上的位置'),predSvg(),warn(L('Needs the demonstration, which is missing on this disk. A scripted episode can stand in for it.','需要示範資料，但這台機器上缺檔；可改用腳本 episode 代替。')))}</div>
+ <div class="g2e mt">${box('conventions',L('right hand, measured','右手，已量測'),axesSvg(),info(L('Quaternions are xyzw in Isaac Lab 3.0 and wxyz in 2.3.2. Left hand axes are not measured.','四元數在 Isaac Lab 3.0 為 xyzw，在 2.3.2 為 wxyz。左手座標軸尚未量測。')))}
+ ${box('camera_consistency',L('values to compare with a render','要與渲染結果比對的值'),tb([L('Camera','相機'),'fx',L('Source','來源'),L('Pose','位姿')],[['zed_left','357.05',L('capture','擷取檔'),L('measured','已量測')],['right_wrist','320.0',L('config','設定'),hm(L('order unverified','順序未驗證'))],['left_wrist','320.0',L('config','設定'),hm(L('order unverified','順序未驗證'))]]),warn(L('The wrist quaternion is read as xyzw and has not been compared with a render.','手腕四元數以 xyzw 解讀，尚未與渲染畫面比對。')))}</div>
+ <div class="g2e mt">${box('reset_distribution',L('state right after reset','重置後的狀態'),tb([L('Item','項目'),L('Expected','預期')],[['R_thumb_cmc_yaw','1.05 rad'],[L('pouch height over the table','袋子離桌高度'),L('4.25 mm at spawn','生成時 4.25 mm')],[L('hand to pouch contact','手與袋子接觸'),L('none','無')]]),info(L('A reset without the thumb value knocked bottles over in Pour-Water.','Pour-Water 曾因重置時漏設拇指角度而撞倒瓶子。')))}
+ ${box('physics_vs_spec',L('object values and their sources','物件數值與來源'),tb([L('Item','項目'),L('Value','數值'),L('Source','來源')],[[L('pouch size','袋子尺寸'),'60 × 70 × 7.5 mm',L('script','腳本')],[L('pouch mass','袋子質量'),hm('0.02 kg'),hm(L('guess, weigh it','猜測，請秤重'))],[L('grip force limit','握力上限'),hm(L('empty','未填')),hm(L('needs the O6 datasheet','需要 O6 規格書'))]]),info(L('Friction stays fixed. It is never tuned to raise success.','摩擦係數固定，不會為了提高成功率而調整。')))}</div></section>`}
+
+/* ---------- S2 Library ---------- */
+const LIB=[['perception',[['perception.pouch_sam3.v2','admitted','eye'],['perception.pouch_sam3.v1','retired','eye']]],
+['pick',[['pick.pouch.m2_qlatch.v2','admitted','hand',1],['pick.pouch.m2_qlatch.v1','retired','hand']]],
+['place',[['place.tray.v1','admitted','box',1]]],
+['verifier',[['verifier.pouch_lift.v1','admitted','shield'],['verifier.pouch_carry.v1','admitted','shield'],['verifier.pouch_in_tray.v1','admitted','shield']]],
+['recover',[['regrasp / repick / recover_drop','admitted','route']]]];
+function flowSvg(){
+ // side view of pick.pouch.m2_qlatch: approach 12 cm, pre-target 1 cm open, descend + close, dwell, leave 8 cm
+ const W=700,H=280,y0=200,s=12; // 1 cm = 12 px
+ const P=[[70,y0-12*s,'1',L('approach','接近'),L('12 cm above target','目標上方 12 cm'),'--ph1',70,y0-12*s-30,'middle'],
+ [250,y0-1*s,'2',L('pre-target, open','預備點，張開'),L('1 cm above, t 0.31','上方 1 cm，t 0.31'),'--ph1',236,y0-1*s-34,'end'],
+ [330,y0+2,'3',L('descend + close','下降並閉合'),L('30-step ramp t 0.31→0.56','30 步 t 0.31→0.56'),'--ph2',330,y0+44,'middle'],
+ [420,y0+2,'4',L('dwell','停留'),L('pinch settles','捏合穩定'),'--ph2',434,y0-34,'start'],
+ [520,y0-8*s,'5',L('leave','抬起'),L('8 cm up → place.tray','上升 8 cm → place.tray'),'--ph3',520,y0-8*s-30,'middle']];
+ let d=`M${P.map(p=>p[0]+' '+p[1]).join(' L')}`;
+ return `<svg class="fig" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${L('Side view of the pick motion','捏取動作側視圖')}">
+ <defs><marker id="fa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,.6 L7.4,4 L0,7.4Z" fill="var(--ink3)"/></marker></defs>
+ <line x1="20" x2="${W-20}" y1="${y0+12}" y2="${y0+12}" stroke="var(--line2)" stroke-width="2"/>
+ <text x="24" y="${y0+30}" font-size="11.5" fill="var(--ink3)">${L('table','桌面')}</text>
+ <rect x="300" y="${y0+3}" width="150" height="9" rx="3" fill="var(--ph4)" opacity=".85"/>
+ <text x="460" y="${y0+30}" font-size="11.5" fill="var(--ink3)">${L('pouch 7.5 mm','袋子 7.5 mm')}</text>
+ <line x1="620" x2="620" y1="${y0-12*s}" y2="${y0+12}" stroke="var(--line2)" stroke-dasharray="3 3"/>
+ <text x="626" y="${y0-12*s+4}" font-size="11" fill="var(--ink3)">12 cm</text><text x="626" y="${y0-8*s+4}" font-size="11" fill="var(--ink3)">8 cm</text><text x="626" y="${y0-1*s+4}" font-size="11" fill="var(--ink3)">1 cm</text>
+ <path d="${d}" fill="none" stroke="var(--ink2)" stroke-width="2" marker-end="url(#fa)"/>
+ ${P.map(([x,y,n,a,b,c,lx,ly,an])=>`<circle cx="${x}" cy="${y}" r="11" fill="var(${c})"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#0e1216">${n}</text>
+ <text class="lb" x="${lx}" y="${ly}" text-anchor="${an}" font-size="12.5" font-weight="600" fill="var(--ink)">${a}</text>
+ <text class="lb" x="${lx}" y="${ly+15}" text-anchor="${an}" font-size="11.5" fill="var(--ink3)">${b}</text>`).join('')}
+ </svg>`}
+function lib(){
+ const list=LIB.map(([g,xs])=>`<div class="lgrp">${g}</div>`+xs.map(([id,st,i,on])=>`<a class="li ${id=='pick.pouch.m2_qlatch.v2'?'on':''}" href="#lib"><span class="ki">${ic(i,'s')}</span><span><b>${id}</b><small>${st}${on?' · '+L('contract: draft','契約：草稿'):''}</small></span><span class="pill ${st=='admitted'?'pass':'mute'}">${st=='admitted'?ic('checkc','s'):''}${st}</span></a>`).join('')).join('');
+ const ev=[['packing_m2_3d','2100–2139','40/40','dev'],['packing_r7',L('2060–2099 (stress)','2060–2099（壓力）'),'34/40','dev'],['packing_r9','2060–2099','40/40','dev'],['packing_r10_nominal','3020–3039','20/20','dev'],['packing_m3b_admission '+L('(via graph v2)','（經 graph v2）'),'9000–9049','50/50','admission']];
+ return `<section class="col scroll pad">${head(L('S2 Ground: what each library skill does, measured','S2 落地：函式庫每個技能做什麼、量過多少'),
+ L('Each skill shows its job, a schematic built from its Flow steps, the camera view at its decision node, verified tolerances and the evidence runs.','每個技能顯示用途、由 Flow 步驟畫出的示意圖、決策 node 當下的相機畫面、驗證過的容差與證據 run。'))}
+ ${src('registry/registry.json','registry/cards/pick.pouch.m2_qlatch.md','commons/capability/measurements/meas-0001.json','run/episodes/*_cam/NN_node.npz')}
+ <div class="g2"><div class="card">${list}</div><div class="stack">
+ ${card('pick.pouch.m2_qlatch.v2',L('pick · scripted · deployable','pick · 腳本 · 可部署'),`<div class="body">
+ <p>${L('Pinch a flat soft pouch between index tip and thumb and lift it 8 cm. Success: the pouch rises with the hand (lift ≥ 20 mm) and stays in the pinch through the carry. The deciding quantity is the index-tip height at close onset: ≤ 14 mm above the table pinches, 16–27 mm closes over the pouch.','用食指尖與拇指捏起平放的軟袋並抬高 8 cm。成功：袋子隨手上升（≥ 20 mm）且搬運中不脫出。關鍵量是閉合開始時食指尖離桌高度：≤ 14 mm 捏得到，16–27 mm 會闔在袋子上方。')}</p>
+ <div class="svgw">${flowSvg()}</div>
+ <div class="shots" style="margin-top:10px">
+ <figure class="shot" style="margin:0"><img src="assets/v3_plan_3600.jpg" alt=""><span class="tag">${ic('camera','s')} plan · seed 3600</span><figcaption>${L('Head camera at the plan node: SAM3 mask + depth give the pouch frame.','plan node 的頭部相機：SAM3 遮罩＋深度得出袋子座標。')}</figcaption></figure>
+ <figure class="shot" style="margin:0"><img src="assets/v3_hold_3600.jpg" alt=""><span class="tag">${ic('camera','s')} hold_check · seed 3600</span><figcaption>${L('After the lift: the hold check reads the pouch rising with the hand.','抬起後：夾持檢查看到袋子隨手上升。')}</figcaption></figure>
+ </div></div>`,`<span class="pill pass">${ic('checkc','s')}admitted</span>`)}
+ <div class="g2b">${card(L('Verified tolerance','驗證過的容差'),'',`<table class="tbl"><tr><th>${L('Pose error','位姿誤差')}</th><th class="n">${L('Result','結果')}</th><th>${L('Run','Run')}</th></tr>
+ <tr><td>${L('planar ±15 mm, yaw ±10°','平面 ±15 mm、yaw ±10°')}</td><td class="n ok">40/40</td><td><code>packing_r9</code></td></tr>
+ <tr><td>${L('hand frame half range','手座標半範圍')}</td><td class="n ok">40/40</td><td><code>packing_r8</code></td></tr>
+ <tr><td>${L('full range ±15 mm, dz −6..+12','全範圍 ±15 mm、dz −6..+12')}</td><td class="n hum">34/40</td><td><code>packing_r7</code></td></tr></table>`)}
+ ${card(L('Common failures and fixes','常見失敗與修法'),'',`<div class="dirs">
+ <div class="dir"><span class="dn">1</span><div><b>${L('Pinch slips after closing','閉合後滑脫')}</b><p>${L('t ≤ 0.53 under pose error → t 0.56; 11/11 recovered, 0 regressions.','位姿誤差下 t ≤ 0.53 → 改 t 0.56；11/11 救回、0 回歸。')}</p></div><code class="mut">r6</code></div>
+ <div class="dir"><span class="dn">2</span><div><b>${L('Clean miss','完全捏空')}</b><p>${L('Start > 14 mm above the table. Keep the start inside the window.','起始點高於桌面 14 mm 以上。保持在窗口內。')}</p></div><code class="mut">r7</code></div></div>`)}</div>
+ ${card(L('Evidence runs','證據 run'),'',`<table class="tbl"><tr><th>Run</th><th>${L('Seeds','Seeds')}</th><th class="n">${L('Pass','通過')}</th><th>Split</th></tr>${ev.map(([r,s,p,sp])=>`<tr><td><code>${r}</code></td><td>${s}</td><td class="n">${p}</td><td><span class="pill ${sp=='admission'?'pass':'mute'}">${sp}</span></td></tr>`).join('')}</table>`)}
+ ${card(L('Capability it depends on','依賴的能力量測'),'meas-0001',`<div class="body"><div class="kv"><span>${L('library','函式庫')}</span><span>SAM3 'bag' mask + depth + planar PCA</span><span>${L('metric','指標')}</span><span>${L('plan pouch pose error','plan 階段袋子位姿誤差')}</span><span>${L('result','結果')}</span><span><b>median 6.4 mm · max 13.2 mm</b> · <span class="ok">${ic('checkc')} accept</span></span><span>${L('budget','預算')}</span><span>${L('planar ±15 mm (the verified pick tolerance)','平面 ±15 mm（上方驗證過的 pick 容差）')}</span></div></div>`)}
+ </div></div></section>`}
+
+/* ---------- S3 Graph ---------- */
+const POS=(()=>{const P={},m=['plan','pick','hold_check','carry','place','home','tray_gate','end'];m.forEach((k,i)=>P[k]=[70+i*155,80]);
+P.regrasp=[P.hold_check[0],215];P.recover_drop=[P.carry[0],215];P.repick=[P.tray_gate[0],215];return P})();
+function graphSvg(sel){
+ const tr=D.graph.traversals,N=D.graph.n_episodes,W=1240,H=330,bw=112,bh=40;
+ const cnt=e=>tr[`${e.src}:${e.on}>${e.dst=='end'?'END':e.dst}`]||0;
+ const box=(id)=>{const[x,y]=POS[id],n=D.graph.nodes.find(n=>n.id==id),rec=n.op=='recover',end=n.op=='end';
+  return `<g><rect x="${x-bw/2}" y="${y-bh/2}" width="${bw}" height="${bh}" rx="9" fill="${id==sel?'var(--accent-soft)':rec?'var(--human-soft)':end?'var(--pass-soft)':'var(--raised)'}" stroke="${id==sel?'var(--accent)':rec?'var(--human)':end?'var(--pass)':'var(--line2)'}" stroke-width="${id==sel?2:1.3}"/>
+  <text x="${x}" y="${y+4.5}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${id}</text></g>`};
+ const wd=c=>1.2+Math.min(3,c/N*3);
+ let out='';
+ const main=['plan','pick','hold_check','carry','place','home','tray_gate','end'];
+ for(let i=0;i<main.length-1;i++){const a=main[i],b=main[i+1],e=D.graph.edges.find(e=>e.src==a&&e.dst==b);const[x1,y]=POS[a],[x2]=POS[b];const c=cnt(e);
+  out+=`<path d="M${x1+bw/2} ${y} H${x2-bw/2-4}" stroke="var(--ink3)" stroke-width="${wd(c)}" fill="none" marker-end="url(#ga)"/>
+  <text x="${(x1+x2)/2}" y="${y-28}" text-anchor="middle" font-size="11.5" fill="var(--ink2)">${e.on}</text><text x="${(x1+x2)/2}" y="${y+33}" text-anchor="middle" font-size="11" fill="var(--ink3)">${c}</text>${e.verifier?`<circle cx="${(x1+x2)/2}" cy="${y-10}" r="0"/>`:''}`}
+ const down=[['hold_check','missed','regrasp'],['carry','dropped','recover_drop'],['tray_gate','outside','repick']];
+ down.forEach(([a,on,b])=>{const e=D.graph.edges.find(e=>e.src==a&&e.on==on);const[x,y1]=POS[a],[,y2]=POS[b];const c=cnt(e);
+  out+=`<path d="M${x} ${y1+bh/2} V${y2-bh/2-4}" stroke="var(--human)" stroke-width="${wd(c)}" fill="none" marker-end="url(#gh)"/><text x="${x+8}" y="${(y1+y2)/2+2}" font-size="11.5" fill="var(--human)">${on} · ${c}</text>`});
+ // retry bus back to pick
+ const bus=285;['regrasp','recover_drop','repick'].forEach(id=>{const[x,y]=POS[id];out+=`<path d="M${x-bw/2+14} ${y+bh/2} V${bus}" stroke="var(--human)" stroke-width="1.3" fill="none" stroke-dasharray="4 3"/>`});
+ const[px,py]=POS.pick;out+=`<path d="M${POS.repick[0]-bw/2+14} ${bus} H${px+10} Q${px} ${bus} ${px} ${bus-10} V${py+bh/2+4}" stroke="var(--human)" stroke-width="1.6" fill="none" stroke-dasharray="4 3" marker-end="url(#gh)"/>
+ <text x="${px+8}" y="${bus-8}" font-size="11.5" fill="var(--human)">retry · ${(tr['regrasp:retry>pick']||0)+(tr['repick:retry>pick']||0)+(tr['recover_drop:retry>pick']||0)}</text>`;
+ // recover_drop in_tray -> home
+ const[rx,ry]=POS.recover_drop,[hx,hy]=POS.home;out+=`<path d="M${rx+bw/2} ${ry} H${hx-10} Q${hx} ${ry} ${hx} ${ry-10} V${hy+bh/2+4}" stroke="var(--human)" stroke-width="1.3" fill="none" marker-end="url(#gh)"/><text x="${(rx+hx)/2+10}" y="${ry-6}" font-size="11.5" fill="var(--human)">in_tray</text>`;
+ // terminal badges
+ const term=[['plan','lost → end_lost',tr['plan:lost>END']||0],['regrasp','exhausted / lost → end_*',0],['recover_drop','exhausted / lost → end_*',0],['repick','lost → end_lost',tr['repick:lost>END']||0]];
+ term.forEach(([id,txt,c])=>{const[x,y]=POS[id];const yy=id=='plan'?y+52:y+36;out+=`<text x="${id=='plan'?x:x-bw/2+24}" y="${yy}" text-anchor="${id=='plan'?'middle':'start'}" font-size="11" fill="${c?'var(--fail)':'var(--ink3)'}">${txt}${c?` · ${c}`:''}</text>`});
+ return `<svg class="fig" viewBox="0 0 ${W} ${H}" width="100%" style="min-width:760px" role="img" aria-label="${L('Execution graph v2 with traversal counts','執行圖 v2 與經過次數')}">
+ <defs><marker id="ga" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,.6 L7.4,4 L0,7.4Z" fill="var(--ink3)"/></marker>
+ <marker id="gh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,.6 L7.4,4 L0,7.4Z" fill="var(--human)"/></marker></defs>
+ ${out}${Object.keys(POS).map(box).join('')}</svg>`}
+function graph(){
+ const n=D.graph.nodes.find(n=>n.id=='hold_check');
+ return `<section class="col scroll pad">${head(L('S3 Compose: execution graph graph.collect.packing.v2','S3 組裝：執行圖 graph.collect.packing.v2'),
+ L('Nodes, outcomes and the edge of every outcome. Line width and numbers = how often each edge ran in the last round (32 episodes, fault injection included). Click a node for its contract and inputs.','node、結果與每個結果的邊。線寬與數字＝上一輪（32 集，含故障注入）每條邊跑了幾次。點 node 看契約與輸入。'),
+ `<span class="pill pass">${ic('checkc','s')}check_graph: 0 ${L('issues','問題')}</span><span class="pill pass">${ic('shield','s')}leak-check: ${L('clean','乾淨')}</span>`)}
+ ${src('registry/graph_collect_packing_v2.json','m3_skills/pouch_rounds/analysis.json','graph/exec_graph.py:29 check_graph')}
+ ${card(L('Behaviour graph','行為圖'),L('13 nodes · 21 edges · recovery nodes in amber','13 個 node · 21 條邊 · 琥珀色為復原 node'),`<div class="body svgw">${graphSvg('hold_check')}</div>`)}
+ <div class="g2b" style="margin-top:14px">${card('hold_check',L('verifier node','驗證 node'),`<div class="body"><p>${L('Decides whether the pouch rose with the hand after the lift. It reads deploy channels only: finger joint readback (proprio) and the head camera mask; the simulator lift value stays in _diag for the auditor.','判斷抬起後袋子是否隨手上升。只讀可部署通道：手指關節回讀（proprio）與頭部相機遮罩；模擬器的抬升量只留在 _diag 給稽核。')}</p>
+ <div class="kv"><span>components</span><span>${n.component.map(c=>`<code>${c}</code>`).join(' ')}</span><span>outcomes</span><span>held → carry · missed → regrasp</span><span>${L('last round','上一輪')}</span><span>held 35 · missed 3 · <span class="hum">${L('1 wrong decision (3720: read held, rise 0.0 mm; tray gate caught it)','1 次判斷錯（3720：讀成 held，實際上升 0.0 mm；托盤檢查救回）')}</span></span></div></div>`)}
+ ${card(L('Static checks','靜態檢查'),'',`<table class="tbl"><tr><td>${ic('checkc','s')} ${L('every outcome has an edge','每個結果都有邊')}</td><td class="n ok">21/21</td></tr><tr><td>${ic('checkc','s')} ${L('node inputs trace to deploy-allowed channels','node 輸入都來自可部署通道')}</td><td class="n ok">${L('yes','是')}</td></tr><tr><td>${ic('alert','s')} ${L('recovery budget (retries per episode)','復原預算（每集重試次數）')}</td><td class="n hum">${L('not declared','未宣告')}</td></tr></table>`)}</div></section>`}
+
+/* ---------- S4 CPU checks ---------- */
+const CHECKSF=()=>[['place_design_check','M2.3c',L('pouch slips over the tray wall','袋子過托盤牆時滑脫'),'pass'],['place_clearance_check','M2.3b',L('low place approach','放置接近太低'),'pass'],['pacing_check','M2.3c',L('wrist stall on joint limits','手腕卡在關節極限'),'pass'],
+['pick_tolerance/offline_check','M2.2',L('pinch slip under pose error','位姿誤差下捏合滑脫'),'pass'],['reach_check','R10',L('collector path hits joint1 limit','路徑撞 joint1 下限'),'pass'],['miss_check','R14',L('injected pick miss','注入捏空'),'pass'],['relook_check','R14',L('first look lost','第一眼找不到'),'pass']];
+function dots(){
+ const rows=[['as_run',L('as run (M2.3b)','原設計（M2.3b）')],['clearance','clearance'],['paced','paced'],['carry','carry'],['all','all']];
+ const W=760,H=40+rows.length*42,x0=190,x1=W-20,mx=100,X=v=>x0+Math.max(0,Math.min(mx,v))/mx*(x1-x0);
+ let s='';rows.forEach(([k,lab],i)=>{const y=40+i*42,v=D.design['real60/'+k];const vs=Object.entries(v);
+  s+=`<text x="${x0-12}" y="${y+4}" text-anchor="end" font-size="12.5" fill="var(--ink)" ${k=='all'?'font-weight="600"':''}>${lab}</text><line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;
+  vs.forEach(([seed,c],j)=>{const hot=['2017','2025','2005'].includes(seed);const jit=((j*37)%11-5);s+=`<circle cx="${X(c)}" cy="${y+jit}" r="${hot?4.5:3}" fill="${c<=9?'var(--fail)':k=='all'?'var(--accent)':'var(--ink3)'}" ${hot?'stroke="var(--ink)" stroke-width="1.2"':''} opacity="${hot?1:.75}"/>`});
+  const mn=Math.min(...vs.map(x=>x[1]));s+=`<text x="${x1}" y="${y-10}" text-anchor="end" font-size="11" fill="var(--ink3)">min ${mn.toFixed(1)} mm</text>`});
+ s+=`<line x1="${X(9)}" x2="${X(9)}" y1="22" y2="${H-8}" stroke="var(--fail)" stroke-dasharray="4 3"/><text x="${X(9)+5}" y="20" font-size="11.5" fill="var(--fail)">${L('9 mm: slip signature','9 mm：滑脫特徵')}</text>`;
+ [0,25,50,75,100].forEach(v=>s+=`<text x="${X(v)}" y="${H}" text-anchor="middle" font-size="11" fill="var(--ink3)">${v}</text>`);
+ return `<svg class="fig" viewBox="0 0 ${W} ${H+6}" width="100%" role="img" aria-label="${L('Pouch height over the wall per design, 60 layouts','各設計 60 個佈局的過牆高度')}">${s}</svg>`}
+function checks(){
+ const r=D.design_rows,a=r['real60/as_run'],b=r['real60/all'];
+ return `<section class="col scroll pad">${head(L('S4 Offline CPU check: reproduce the failure, then clear the design','S4 離線 CPU 檢查：先重現失敗，再驗新設計'),
+ L('No simulator run before a check reproduces the previous failure with the same seeds and clears the new design. Each check lists what it reproduces, the designs it compares and the verdict.','在檢查用同樣 seed 重現上次失敗、並驗過新設計之前，不跑模擬。每個檢查列出它重現什麼、比較哪些設計與結論。'))}
+ ${src('m2_sim_prior/failure_analysis/place_design_check.py','place_design_check.json')}
+ <div class="g2"><div class="card">${CHECKSF().map(([n,r,w,s],i)=>`<a class="li ${i==0?'on':''}" href="#checks"><span class="ki">${ic('cpu','s')}</span><span><b>${n}</b><small>${r} · ${w}</small></span><span class="ok">${ic('checkc')}</span></a>`).join('')}</div>
+ <div class="stack">${card('place_design_check','M2.3c · '+L('60 real layouts + 300 sampled','60 個實際佈局＋300 個抽樣'),`<div class="body">
+ <div class="steps3"><div class="st3"><span class="sl">${ic('alert')}${L('Failure','失敗')}</span><b>${L('Pouch slips over the wall','袋子過牆時滑脫')}</b><p>${L('crossed the 20 mm wall ≤ 9 mm above it (M2.3b)','以 ≤ 9 mm 越過 20 mm 牆（M2.3b）')}</p></div>
+ <div class="st3"><span class="sl">${ic('target')}${L('Reproduced','重現')}</span><b>2 / 3 seeds</b><p>${L(`2025 crosses at ${a['2025'].cross_mm} mm, 2017 lags ${a['2017'].entry_lag_mm} mm. 2005 stays at ${a['2005'].cross_mm} mm, above the 9 mm line.`,`2025 過牆 ${a['2025'].cross_mm} mm，2017 延遲 ${a['2017'].entry_lag_mm} mm。2005 為 ${a['2005'].cross_mm} mm，高於 9 mm。`)}</p></div>
+ <div class="st3"><span class="sl">${ic('layers')}${L('Designs','設計')}</span><b>4</b><p>clearance · paced · carry · all</p></div>
+ <div class="st3 cur"><span class="sl">${ic('checkc')}${L('Verdict','結論')}</span><b>all</b><p>${L('0/59 below 9 mm, min 43.0 mm; 2003 has no value; 2017 still lags 118.6 mm','0/59 低於 9 mm，最低 43.0 mm；2003 無值；2017 仍延遲 118.6 mm')}</p></div></div>
+ <div class="svgw" style="margin-top:12px">${dots()}</div>
+ <p class="mut" style="font-size:12.5px;margin-top:6px">${L('Pouch-centre height over the wall top while in the tray zone; one dot per layout; ringed = the failed seed 2017 and the two worst placements of M2.3b.','袋子中心在托盤區內離牆頂的最低高度；每點一個佈局；外圈＝M2.3b 失敗的 2017 與放置最差的兩個 seed。')}</p></div>`)}
+ ${card(L('Per-seed reproduction','逐 seed 重現'),'',`<table class="tbl"><tr><th>seed</th><th class="n">${L('cross, as run','過牆高度（原）')}</th><th class="n">${L('cross, all','過牆高度（all）')}</th><th class="n">${L('entry lag, as run','進入延遲（原）')}</th><th class="n">${L('entry lag, all','進入延遲（all）')}</th><th>${L('seen in simulation','模擬中的現象')}</th></tr>
+ ${['2025','2017','2005'].map(s=>`<tr><td><code>${s}</code></td><td class="n ${a[s].cross_mm<=9?'bad':''}">${a[s].cross_mm}</td><td class="n ok">${b[s].cross_mm}</td><td class="n ${a[s].entry_lag_mm>100?'bad':''}">${a[s].entry_lag_mm}</td><td class="n">${b[s].entry_lag_mm}</td><td>${s=='2017'?L('wrist stall on j4/j6, sweep','手腕卡 j4/j6 後甩動'):L('slip in the tray zone','托盤區滑脫')} <span class="mut">· ${L('no clip recorded','此輪未錄片段')}</span></td></tr>`).join('')}</table>`)}
+ <div class="note">${ic('alert')}<span>${L('A check with no reproduction row is shown as "not reproduced" and blocks the simulator run. CPU checks have no images; the failure clip of the reproduced seed is linked when the round recorded one.','沒有重現列的檢查會標「未重現」並擋住模擬。CPU 檢查本身沒有影像；若該輪有錄下重現 seed 的失敗片段，會在這裡連結。')}</span></div>
+ </div></div></section>`}
+
+/* ---------- S5 Rehearse ---------- */
+function rehearse(){
+ const kinds=['nominal','F1 pick miss','F2 drop over the table','F3 drop over the tray','F4 place miss'];
+ const cell=(task,k)=>{const rs=D.rounds.filter(r=>r.task==task&&r.kind==k),ok=rs.filter(r=>r.success).length;return `<span class="cell ${ok==rs.length?'ok':ok==0?'bad':'mid'}">${ok}/${rs.length}</span>`};
+ const ax=D.sweep.axes,keys=Object.keys(ax);
+ const dirs=[['none',L('Close further: pinch t 0.53 → 0.56','閉合更深：pinch t 0.53 → 0.56'),L('Sweep: dclose is the strongest axis (success by tercile 3/13 → 8/13 → 12/14, p 0.002; droll next, p 0.025). R7: 11/11 slips recovered, 0 regressions.','掃描：dclose 影響最大（三分位成功 3/13 → 8/13 → 12/14，p 0.002；其次 droll，p 0.025）。R7：11/11 滑脫救回、0 回歸。'),'adopted','r6–r7'],
+ ['none',L('Place transport: clearance + paced + carry','放置搬運：clearance + paced + carry'),L('CPU check first (S4): 0 of 59 layouts below the 9 mm slip line.','先過 S4 CPU 檢查：59 個佈局 0 個低於 9 mm 滑脫線。'),'adopted','M2.3c'],
+ ['none',L('A bag larger than the other is never that bag','比另一個大的袋子不會是那個袋子'),L('Perception v2: 9 of 2,339 cached views change, all fixes; Q-Latch 0 changes.','感知 v2：2,339 個快取畫面變 9 個，全部是修正；Q-Latch 0 變動。'),'adopted','R14'],
+ ['none',L('First look lost → go home and look again','第一眼找不到 → 回 home 再看一次'),L('relook: 178/178 covered first looks found from home (CPU). Round 2: 3701 succeeds.','relook：178/178 被遮住的第一眼回 home 後都找到（CPU）。第 2 輪：3701 成功。'),'adopted','R14'],
+ ['none',L('Remember the tray when it is hidden','托盤被擋住時沿用記憶'),L('Offline 4 FIX / 0 BREAK; 0.0 mm drift over 100 episodes.','離線 4 FIX／0 BREAK；100 集漂移 0.0 mm。'),'adopted','R16'],
+ ['none',L('Two bags stacked by an injected place miss','注入放偏造成兩袋疊在一起'),L('SAM3 merges them into one instance (95.4 × 107.8 mm). Known limit of the injected fault; not fixed.','SAM3 把兩袋併成一個（95.4 × 107.8 mm）。注入故障的已知極限，不修。'),'limit','R14']];
+ return `<section class="col scroll pad">${head(L('S5 Rehearse: explore and recovery','S5 預演：探索與復原'),
+ L('Sweeps map where the skill works; fault injection checks that every recovery edge recovers. Each direction found is kept with who proposed it, its evidence and whether it was adopted.','掃描畫出技能能成功的範圍；故障注入確認每條復原邊真的救得回來。每個找到的方向都記下誰提的、證據、是否採用。'))}
+ ${src('m2_sim_prior/pick_tolerance/analysis.json','m3_skills/pouch_rounds/analysis.json','faults_task{1,2}.json','docs/milestones/packing/PLAN.md')}
+ <div class="g2b"><div class="stack">${card(L('Explore: pick tolerance sweep','探索：pick 容差掃描'),`${D.sweep.n} ${L('episodes, Latin hypercube','集，拉丁超立方')} · ${D.sweep.success}/${D.sweep.n} ${L('success','成功')}`,`<div class="body">
+ <p>${L('Failure classes','失敗類型')}: no_lift ${D.sweep.classes.no_lift} · drop ${D.sweep.classes.drop} · off_tray ${D.sweep.classes.off_tray}. ${L('Bar = rank-biserial effect on success; accent = p < 0.05.','長條＝對成功的 rank-biserial 效果；紫色＝p < 0.05。')}</p>
+ ${keys.map(k=>{const v=ax[k].rb,w=Math.abs(v)*50;return `<div class="axis"><code>${k}</code><span class="bar"><i class="${ax[k].p<0.05?'s':''}" style="${v<0?`right:50%`:`left:50%`};width:${w}%"></i></span><span class="mut num">${v.toFixed(2)} · p ${ax[k].p.toFixed(3)} · ${ax[k].terciles.join(' ')}</span></div>`}).join('')}</div>`)}
+ ${card(L('Recovery: fault injection, round 1','復原：故障注入，第 1 輪'),L('graph v2 · 2 per fault per pouch','graph v2 · 每種故障每種袋子 2 集'),`<table class="tbl mx"><tr><th>${L('Fault','故障')}</th><th class="c">SATA cable</th><th class="c">${L('tie bag','束帶袋')}</th><th>${L('Recovered by','由誰救回')}</th></tr>
+ ${kinds.map(k=>`<tr><td>${k}</td><td class="c">${cell(1,k)}</td><td class="c">${cell(2,k)}</td><td class="mut">${{nominal:'—','F1 pick miss':'hold_check → regrasp','F2 drop over the table':'tray_gate → repick','F3 drop over the tray':L('lands in tray','落入托盤'),'F4 place miss':'tray_gate → repick (lost)'}[k]}</td></tr>`).join('')}</table>`)}</div>
+ ${card(L('Directions found','找到的方向'),L('from PLAN.md and cards; the app records the proposer from now on','取自 PLAN.md 與卡片；之後由 app 記錄提出者'),`<div class="dirs">${dirs.map(([w,h,p,s,r],i)=>`<div class="dir"><span class="dn">${i+1}</span><div><b>${h}</b><p>${p}</p><div class="meta"><span class="who ${w=='human'?'h':''}">${ic(w=='human'?'user':w=='agent'?'sparkle':'dash')}${w=='human'?L('human direction','人給的方向'):w=='agent'?'agent':L('proposer not recorded','未記錄提出者')}</span><span class="pill ${s=='adopted'?'pass':'mute'}" style="height:22px">${s=='adopted'?L('adopted','已採用'):L('known limit','已知極限')}</span></div></div><code class="mut">${r}</code></div>`).join('')}</div>`)}</div></section>`}
+
+/* ---------- S6 Diagnose ---------- */
+function diagnose(){
+ const fail=D.rounds.filter(r=>!r.success),wrong=D.rounds.filter(r=>r.success&&r.wrong_decisions.length);
+ const grp=[['g2',L('First look lost: the right hand covers the bag after reset','第一眼找不到：重置後右手蓋住袋子'),['3701'],'plan','on'],
+ ['g1',L('Repick lost: a bag beside the Q-Latch is discarded as the Q-Latch','重新撿起找不到：Q-Latch 旁的袋子被當成 Q-Latch 排除'),['3650','3651','3750'],'tray_gate → repick',''],
+ ['g3',L('Wrong decision, caught by the tray gate','判斷錯，但托盤檢查救回'),wrong.map(r=>String(r.seed)),'carry / hold_check','']];
+ const r3701=D.rounds.find(r=>r.seed==3701);
+ return `<section class="col scroll pad">${head(L('S6 Diagnose: round 1 of pouch rounds','S6 診斷：袋子回合第 1 輪'),
+ L('Failures grouped by signature; each group names its root phase, the evidence (camera frames, node trace, simulator values for the auditor only), the one change proposed and what the next round showed.','失敗依特徵分組；每組標出根因 phase、證據（相機畫面、node 軌跡、只給稽核的模擬值）、提出的單一修改與下一輪結果。'),
+ `<span class="pill mute">SATA 14/16</span><span class="pill mute">${L('tie bag','束帶袋')} 14/16</span>`)}
+ ${src('m3_skills/pouch_rounds/SUMMARY.md','analysis.json','report/figs/r14_3701_plan.png','relook_check.py')}
+ <div class="stats" style="margin-bottom:14px"><div class="stat"><b>${D.rounds.length-fail.length}/${D.rounds.length}</b><span>${L('episodes succeeded','集成功')}</span></div><div class="stat"><b class="bad">${fail.length}</b><span>${L('failed','失敗')}</span></div><div class="stat"><b class="hum">${wrong.length}</b><span>${L('wrong decisions recovered','判斷錯但救回')}</span></div><div class="stat"><b>3</b><span>${L('signatures','種特徵')}</span></div></div>
+ ${grp.map(([id,h,seeds,root,on])=>`<div class="grp-card ${on}"><div class="gh">${ic(on?'chevd':'chevr','s')}<b>${h}</b><div class="r"><span class="seeds">${seeds.map(s=>`<span class="seed ${id!='g3'?'f':''}">${s}</span>`).join('')}</span><span class="pill ${id=='g3'?'human':'fail'}">${L('root','根因')}: ${root}</span></div></div>
+ ${on?`<div class="body" style="border-top:1px solid var(--line)">
+ <div class="shots"><figure class="shot" style="margin:0"><img src="assets/v3_r14_3701_plan.jpg" alt=""><span class="tag f">${ic('camera','s')} plan · 3701 · ${L('round 1','第 1 輪')}</span><figcaption>${L('First look: only a 37.9 × 61.6 mm piece is segmented (blue); the partial-view rule rejects it → lost.','第一眼：只分割出 37.9 × 61.6 mm 一塊（藍）；部分可見規則不通過 → 找不到。')}</figcaption></figure>
+ <figure class="shot" style="margin:0"><img src="assets/v3_r14_3701_relook.jpg" alt=""><span class="tag">${ic('camera','s')} relook · 3701 · ${L('round 2','第 2 輪')}</span><figcaption>${L('After the fix: back at home pose the bag is fully visible and found.','修正後：回到 home 姿勢，袋子完整可見並被找到。')}</figcaption></figure></div>
+ <div style="margin-top:12px" class="trace">${r3701.path.map(p=>`<span class="${p.endsWith('lost')?'bad':''}">${p}</span>`).join(ic('arrowr'))}<span class="mut" style="border:0;background:none">${L('steps','步')} ${r3701.steps}</span></div>
+ <div class="note priv" style="margin-top:10px">${ic('lock')}<span><b>${L('Simulator values, auditor only (never read by skill code):','模擬值，僅稽核可見（技能程式不讀）：')}</b> ${L('right wrist at y = −0.228 m after reset, 9 cm inward of home, right over the near-right bag.','重置後右手腕 y = −0.228 m，比 home 往內 9 cm，正好在右前方袋子上方。')}</span></div>
+ <div class="steps3" style="margin-top:12px"><div class="st3"><span class="sl">${ic('target')}${L('Root phase','根因 phase')}</span><b>plan (first look)</b><p>${L('occlusion by the reset pose','重置姿勢造成遮擋')}</p></div>
+ <div class="st3"><span class="sl">${ic('stethoscope')}${L('Judgment','判斷')}</span><b>${L('hand occlusion, not perception','手遮擋，不是感知錯')}</b><p>${L('the reset pose leaves the wrist over a near-right bag','重置姿勢讓手腕停在右前方袋子上方')}</p></div>
+ <div class="st3 cur"><span class="sl">${ic('pencil')}${L('One change','單一修改')}</span><b>relook</b><p>${L('plan lost → home → look again','plan lost → 回 home → 再看')}</p></div>
+ <div class="st3"><span class="sl">${ic('checkc')}${L('Next round','下一輪')}</span><b class="ok">3701 ${L('success','成功')}</b><p>${L('CPU first: 178/178 found from home','先過 CPU：178/178 回 home 後找到')}</p></div></div>
+ </div>`:''}</div>`).join('')}
+ </section>`}
+
+/* ---------- S7 Admit ---------- */
+function admit(){
+ const R=[['Q-Latch','packing_m3b_admission','9000–9049',50,50,48/50],['SATA cable · r1','packing_pouch_admission','9100–9149',49,50,.96],['SATA cable · r2','packing_pouch_admission_r2','9150–9199',49,50,.96],
+ [L('tie bag','束帶袋')+' · r1','packing_pouch_admission','9200–9249',49,50,.96],[L('tie bag','束帶袋')+' · r2','packing_pouch_admission_r2','9250–9299',50,50,.96],[L('tie bag','束帶袋')+' · r3','packing_pouch_admission_r3','9400–9449',50,50,.96]];
+ const X=v=>`${(v-.8)/.2*100}%`;
+ return `<section class="col scroll pad">${head(L('S7 Admit: fresh seeds, frozen code, deploy observations','S7 准入：新 seed、凍結程式、部署觀測'),
+ L('Success alone is not enough: the Wilson 95 % lower bound, every decision right, paired N-world check, and the checks not run yet are listed as open.','只看成功率不夠：Wilson 95 % 下界、每個判斷都對、N-world 配對檢查；還沒跑的檢查列為未完成。'))}
+ ${src('registry/registry.json evidence','m3_skills/pouch_admission*/','infra_multiworld/graph/n4/compare.json')}
+ ${card(L('Admission runs','准入 run'),L('axis 80–100 %; bar = 95 % Wilson interval, tick = observed rate, dashed = gate (≥ 48/50 per pouch)','軸 80–100 %；長條＝95 % Wilson 區間，刻度＝實際成功率，虛線＝門檻（每種袋子 ≥ 48/50）'),`${R.map(([n,run,s,k,N,g])=>{const[lo,hi]=wilson(k,N);return `<div class="wl"><b>${n}</b><span class="num">${k}/${N}</span><span class="wb"><i class="${k/N<g?'lo':''}" style="left:${X(Math.max(.8,lo))};right:${100-((hi-.8)/.2*100)}%"></i><b class="pt" style="left:${X(k/N)}"></b><em style="left:${X(g)}"></em></span><span class="num">LB ${lo.toFixed(3)}</span></div>`}).join('')}`)}
+ <div class="g2b" style="margin-top:14px">${card(L('Admission checks','准入檢查'),'',`<div class="gates">
+ <div>${ic('checkc','s')}<span><b>${L('Fresh seeds','新 seed')}</b><small>${L('never used for tuning','未用於調參')}</small></span></div>
+ <div>${ic('checkc','s')}<span><b>${L('Frozen code and config','程式與設定凍結')}</b><small>frozen.md5</small></span></div>
+ <div>${ic('checkc','s')}<span><b>${L('DR on, deploy observations only','DR 開、只用部署觀測')}</b><small>run_meta.json</small></span></div>
+ <div>${ic('checkc','s')}<span><b>${L('N-world paired check','N-world 配對檢查')}</b><small>149/150 · 0 ${L('discordant','不一致')}</small></span></div>
+ <div class="hum">${ic('alert','s')}<span><b>${L('Every decision right','每個判斷都對')}</b><small>${L('r1 failed (one wrong decision per failure); r2 SATA met; tie bag met in r3','r1 未過（每個失敗各有一個判斷錯）；r2 SATA 達成；束帶袋 r3 達成')}</small></span></div>
+ <div class="mut">${ic('dash','s')}<span><b>${L('Sensor-noise replay','感測雜訊重播')}</b><small>${L('not run','未執行')}</small></span></div>
+ <div class="mut">${ic('dash','s')}<span><b>${L('Channel ablation','通道消融')}</b><small>${L('not run','未執行')}</small></span></div>
+ <div class="mut">${ic('dash','s')}<span><b>${L('Paired regression vs parent','與父版本配對回歸')}</b><small>${L('prose only in PLAN; no discordant-pair table','只有 PLAN 文字；沒有不一致配對表')}</small></span></div></div>`)}
+ ${card(L('Evidence on a failed seed','失敗 seed 的證據'),'',`<div class="shots"><figure class="shot" style="margin:0"><img src="assets/v3_r14_3650_tray_gate.jpg" alt=""><span class="tag f">${ic('camera','s')} tray_gate · 3650</span><figcaption>${L('Example from pouch rounds r1, seed 3650: SATA (blue) discarded as the Q-Latch (orange). Admission failures attach the same way.','範例取自袋子回合 r1 seed 3650：SATA（藍）被當成 Q-Latch（橘）排除。准入失敗以同樣方式附上。')}</figcaption></figure>
+ <div class="note" style="align-self:start">${ic('film')}<span>${L('Each failed admission seed links its episode (cameras + state/action plots) and the clip of the failing node.','每個准入失敗的 seed 連到它的 episode（相機＋狀態／動作曲線）與失敗 node 的片段。')}</span></div></div>`)}</div></section>`}
+
+
+/* ---------- S0 step 1: demo annotation ---------- */
+const FPS=30,A=D.ann,esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tabs0=k=>`<nav class="tabs0">${[['annotate',L('Annotate the demo','標註示範'),AN.ok.filter(Boolean).length+'/5'],['objects',L('Objects and environment','物件與環境'),L('4 differ','4 項不同')],['intake',L('Drawings','圖示')],['intake',L('Fill in','填寫')]].map(([h,n,c],i)=>`<a href="#${h}" class="${h==k&&i<3?'on':''}">${n}${c?`<i class="${c=='5/5'?'ok':''}">${c}</i>`:''}</a>`).join('')}</nav>`;
+const AN={cut:[...A.demo.cut],ai:[...A.demo.cut],of:[0,0,1,1,2,2,2,3,4,4],sel:2,at:A.demo.mark[2],ok:[1,1,0,0,0],play:0,th:[14,20,40,60.5,.2],vague:1,
+ marks:A.demo.mark.map((f,i)=>({f,i})),text:{}};
+const PN=()=>[L('Reach','靠近'),L('Pinch','捏取'),L('Carry','搬運'),L('Release','放下'),L('Retreat','退回')];
+const SN=()=>[[L('Approach','接近'),L('R arm + hand','右臂＋手'),L('move above the pouch','移到袋子上方')],[L('Descend','下降'),L('R arm','右臂'),L('lower to the pouch edge','下降到袋子邊緣')],
+ [L('Close','閉合'),L('R thumb + index','右拇指＋食指'),L('close on the pouch edge','捏住袋子邊緣')],[L('Lift','提起'),L('R arm','右臂'),L('lift the pouch off the table','把袋子提離桌面')],
+ [L('Raise','抬高'),L('R arm','右臂'),L('raise above the tray wall','抬到高過托盤壁')],[L('Transport','平移'),L('R arm','右臂'),L('carry over the tray','移到托盤上方')],[L('Lower','下降'),L('R arm','右臂'),L('lower into the tray','下降到托盤內')],
+ [L('Open','張開'),L('R thumb + index','右拇指＋食指'),L('open and let go','張開並放掉袋子')],[L('Clear','離開'),L('R arm','右臂'),L('move out of the camera view','移出頭部相機視野')],[L('Rest','回位'),L('R arm + hand','右臂＋手'),L('return to the rest pose','回到休息姿勢')]];
+const TX=()=>[L('Move the open right hand to the edge of the pouch, fingertips just above the table.','右手張開，移到袋子邊緣，指尖貼近桌面。'),L('Pinch the edge with thumb and index, then lift it off the table.','用拇指和食指捏住袋子邊緣，然後提離桌面。'),
+ L('Raise the pouch over the tray wall without touching it, then lower it inside.','把袋子抬高越過托盤壁，途中不碰到托盤，再下降到托盤裡。'),L('Put the pouch down nicely.','把袋子放好。'),L('Take the hand away so the camera can see the tray.','手移開，讓相機看得到托盤。')];
+const MN=()=>[L('Fingers start to close','手指開始閉合'),L('Pouch leaves the table','袋子離桌'),L('Crosses the tray edge','越過托盤邊緣'),L('Pouch released','袋子放開')];
+/* one measurable end condition per phase, evaluated on every collected episode */
+const CN=()=>[['tip','le','mm',L('Index fingertip height above the table when the fingers start to close','手指開始閉合時，食指指尖離桌高度')],['rise','ge','mm',L('Pouch height gained after the lift','提起後，袋子上升的高度')],
+ ['clear','ge','mm',L('Pouch centre above the tray rim when it crosses the edge','越過托盤邊緣時，袋子中心高出托盤壁')],['off','le','mm',L('Pouch centre to tray centre when the hand is open (larger of x and y)','手張開時，袋子中心到托盤中心的距離（x、y 取大者）')],['speed','le','rad/s',L('Fastest right-arm joint at the rest pose','回到休息姿勢時，右臂最快關節的速度')]];
+const EV=()=>[L('finger command starts to rise, 0.50 → 0.54 rad','手指角度開始上升，0.50 → 0.54 rad'),L('pouch is 20 mm above its start height','袋子高出起始位置 20 mm'),L('finger angle starts to fall below 0.85 rad','手指角度開始低於 0.85 rad'),L('finger angle is back to 0.56 rad','手指角度回到 0.56 rad'),L('arm is at the rest pose','手臂到達休息姿勢')];
+const bad=i=>{const[k,op]=CN()[i],h=AN.th[i];return A.cond[k].map((v,j)=>[v,A.seeds[j]]).filter(([v])=>op=='le'?v>h:v<h)};
+const sec=f=>(f/FPS).toFixed(1),pc=f=>f/A.demo.n*100;
+const span=p=>{const i=AN.of.indexOf(p),j=AN.of.lastIndexOf(p);return[AN.cut[i],AN.cut[j+1],i,j]};
+const phAt=f=>{for(let i=0;i<AN.of.length;i++)if(f<AN.cut[i+1])return i;return-1};
+const spr=(img)=>{const i=Math.min(41,Math.round(AN.at/FPS*2)),x=i%7,y=Math.floor(i/7);return `background-image:url(assets/${img});background-position:${x/6*100}% ${y/5*100}%`};
+function anPlayer(){const i=phAt(AN.at),s=SN()[AN.lab?.[i]??i];
+ return `<div class="ancams"><div class="spr" style="${spr('v3_demo_head.jpg')}"><span class="tag">${L('Head camera, simulation','頭部相機，模擬')}</span></div>
+ <div class="camside"><div class="spr" style="${spr('v3_demo_wrist_R.jpg')}"><span class="tag">${L('Right wrist','右腕')}</span></div>
+ <div class="now">${i<0?`<b>${L('After the task','任務結束後')}</b>`:`<b style="color:var(${PH[AN.of[i]]})">${PN()[AN.of[i]]}</b>${s?s[2]:''}`}<small>${L('Pouch height','袋子高度')} ${A.demo.height[Math.min(A.demo.height.length-1,Math.floor(AN.at/3))].toFixed(0)} mm<br>${L('Index finger','食指')} ${A.demo.close[Math.min(A.demo.close.length-1,Math.floor(AN.at/3))].toFixed(2)} rad</small></div></div></div>
+ <div class="ctl"><button class="btn sm" data-a="back" aria-label="${L('Back one frame','上一格')}">${ic('stepb','s')}</button><button class="btn sm" data-a="play">${ic(AN.play?'pause':'play','s')}${AN.play?L('Pause','暫停'):L('Play','播放')}</button><button class="btn sm" data-a="fwd" aria-label="${L('Forward one frame','下一格')}">${ic('stepf','s')}</button><span class="tc">${sec(AN.at)} s</span>
+ <div class="r"><button class="btn sm" data-a="anchor">${ic('bookmark','s')}${L('Add anchor','加上 anchor')}</button><button class="btn sm" data-a="split">${L('Split here','在此切分')}</button><button class="btn sm" data-a="merge">${L('Merge with next','與下一步合併')}</button></div></div>`}
+function anEditor(){const p=AN.sel,[a,b,i,j]=span(p),c=CN()[p],f=bad(p),n=A.seeds.length,vg=p==3&&AN.vague,names=SN();
+ return `<div class="ed"><div><label for="antext">${L('In your words: what happens here?','用你的話描述：這一段在做什麼？')}</label><textarea id="antext">${esc(AN.text[p]??TX()[p])}</textarea></div>
+ <div><label>${L('Steps drafted by AI from your text and the signals','AI 依你的描述與訊號拆出的步驟')}</label>${AN.of.map((q,x)=>[q,x]).filter(([q])=>q==p).map(([,x])=>{const s=names[AN.lab?AN.lab[x]:x];return `<div class="stp"><span class="num">${sec(AN.cut[x])}–${sec(AN.cut[x+1])} s</span>${s?`<span>${s[2]}</span><span class="who">${s[1]}</span>`:`<span class="hum">${L('New step: describe it above, then draft again','新步驟：在上方補充描述，再重新產生初稿')}</span><span></span>`}</div>`}).join('')}</div>
+ ${vg?`<div class="vague"><b>${L('“Nicely” cannot be measured.','「放好」無法量測。')}</b> ${L('Which result do you mean?','你指的是哪一種結果？')}<div class="opt"><button class="btn sm" data-a="pick">${L('Pouch centre inside the tray opening','袋子中心在托盤開口內')}</button><button class="btn sm" data-a="pick">${L('Whole pouch flat on the tray floor','整個袋子平放在托盤底')}</button><button class="btn sm" data-a="pick">${L('Only that the hand is open','只要手已張開')}</button></div></div>`
+ :`<div><label for="anth">${L('This part is done when','完成條件')}</label><div class="cnd"><span>${c[3]}</span><b>${c[1]=='le'?'≤':'≥'}</b><input id="anth" type="number" step="${p==4?.05:1}" value="${AN.th[p]}"><span>${c[2]}</span></div>
+ <div class="res" id="anres">${anRes(p)}</div>${p==2&&AN.text[2]==null?`<div class="res hum">${ic('alert','s')}<span>${L('Your text also says “without touching it”. No condition checks that yet: the episodes have no contact record.','你的描述還提到「途中不碰到托盤」，目前沒有條件檢查這一點：回合資料沒有接觸紀錄。')}</span></div>`:''}</div>`}
+ <div class="edf"><span class="mut" style="font-size:12.5px">${AN.ok[p]?L('Confirmed by you','你已確認'):L('AI draft','AI 初稿')}</span><div class="r"><button class="btn sm pri" data-a="ok" ${vg?'disabled':''}>${ic('check','s')}${AN.ok[p]?L('Confirmed','已確認'):L('Confirm this part','確認這一段')}</button></div></div></div>`}
+function anRes(p){const f=bad(p),n=A.seeds.length;return f.length?`<span class="bad">${ic('alert','s')}</span><span><b>${L(`Holds in ${n-f.length} of ${n} successful episodes.`,`${n} 個成功回合中，${n-f.length} 個成立。`)}</b> ${L('These succeeded without meeting it, so the limit may be too strict:','以下回合任務成功卻不符合，門檻可能太嚴：')}<br>${f.slice(0,6).map(([v,s])=>`<button title="${L('Open episode','打開回合')}">${s} · ${v.toFixed(p==4?2:1)}</button>`).join('')}${f.length>6?`<span class="mut"> +${f.length-6}</span>`:''}</span>`
+ :`<span class="ok">${ic('checkc','s')}</span><span><b>${L(`Holds in all ${n} successful episodes.`,`${n} 個成功回合全部成立。`)}</b></span>`}
+function anTimeline(){const N=A.demo.n,C=k=>`--c:var(${PH[k]})`,sig=(k,lo,hi)=>{const v=A.demo[k];return `<svg viewBox="0 0 ${v.length-1} 100" preserveAspectRatio="none"><polyline points="${v.map((y,x)=>`${x},${(96-(Math.max(lo,Math.min(hi,y))-lo)/(hi-lo)*92).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink2)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`};
+ const labs=SN(),width=(a,b)=>`left:${pc(a)}%;width:calc(${pc(b-a)}% - 2px)`;
+ const inner=AN.cut.map((f,i)=>i&&i<AN.cut.length?[f,i,i==AN.cut.length-1||AN.of[i]!=AN.of[i-1]]:0).filter(Boolean);
+ return `<div class="tl" id="antl"><div class="wrapt"><div class="ph"><i style="left:${pc(AN.at)}%"></i></div>
+ <div class="tr ax"><span>${L('seconds','秒')}</span><div class="trk">${Array.from({length:Math.floor(N/FPS/2)+1},(_,i)=>`<span style="left:${pc(i*2*FPS)}%">${i*2}</span>`).join('')}</div></div>
+ <div class="tr phs"><span>${L('Phase','階段')}</span><div class="trk" data-seek>${PN().map((n,p)=>{const[a,b]=span(p);return `<div class="pb ${p==AN.sel?'sel':''}" data-p="${p}" style="${C(p)};${width(a,b)}" title="${n} ${sec(a)}–${sec(b)} s">${pc(b-a)>5?`${AN.ok[p]?ic('check'):''}${n}`:''}</div>`}).join('')}
+ ${inner.filter(x=>x[2]).map(([f,i])=>`${AN.ai[i]!=f&&!AN.lab?`<span class="gh" style="left:${pc(AN.ai[i])}%"></span>`:''}<span class="hd ${AN.ok[AN.of[i-1]]?'':'dr'}" tabindex="0" role="slider" aria-label="${L('Boundary','邊界')} ${i}" aria-valuenow="${sec(f)}" data-c="${i}" style="left:${pc(f)}%"></span>`).join('')}</div></div>
+ <div class="tr sts"><span>${L('Step','步驟')}</span><div class="trk" data-seek>${AN.of.map((p,i)=>`<div class="sb" data-p="${p}" style="${C(p)};${width(AN.cut[i],AN.cut[i+1])}" title="${labs[AN.lab?.[i]??i]?.[2]||''}">${pc(AN.cut[i+1]-AN.cut[i])>4.6?(labs[AN.lab?.[i]??i]?.[0]||L('New step','新步驟')):''}</div>`).join('')}${inner.filter(x=>!x[2]).map(([f,i])=>`<span class="hd st" tabindex="0" data-c="${i}" style="left:${pc(f)}%"></span>`).join('')}</div></div>
+ <div class="tr ans"><span>Anchor</span><div class="trk">${[...AN.marks].sort((a,b)=>a.f-b.f).map((m,j,l)=>`<span class="am ${m.i==null?'u':''} ${j%2&&m.f-l[j-1].f<70?'lo':''}" data-f="${m.f}" style="left:${pc(m.f)}%">${m.i==null?esc(m.name):MN()[m.i]}</span>`).join('')}</div></div>
+ <div class="tr sig"><span>${L('Index finger','食指角度')}</span><div class="trk" data-seek>${sig('close',0,1)}</div></div>
+ <div class="tr sig"><span>${L('Arm speed','手臂速度')}</span><div class="trk" data-seek>${sig('speed',0,1.6)}</div></div>
+ <div class="tr sig"><span>${L('Pouch height','袋子高度')}</span><div class="trk" data-seek>${sig('height',0,110)}</div></div></div>
+ <div class="legend0"><span><i></i>${L('AI draft, drag to correct','AI 初稿，可拖拉修正')}</span><span><i style="background:var(--ink)"></i>${L('Confirmed','已確認')}</span><span><i class="g"></i>${L('Where the AI had put it','AI 原本的位置')}</span></div></div>`}
+function anTable(){return `<table class="tbl"><thead><tr><th>${L('Phase','階段')}</th><th>${L('End of the phase set by','結束點的依據')}</th><th>${L('Done when','完成條件')}</th><th>${L('All 303 episodes','303 個回合的量測值')}</th><th class="n">${L('Holds','成立')}</th></tr></thead><tbody>${CN().map(([k,op,u,n],p)=>{const f=bad(p),v=A.cond[k],lo=Math.min(...v,AN.th[p]),hi=Math.max(...v,AN.th[p]),X=x=>3+(x-lo)/(hi-lo||1)*94,F=new Set(f.map(x=>x[1])),vg=p==3&&AN.vague;
+ return `<tr class="vrow ${p==AN.sel?'sel':''}" data-p="${p}"><td><b style="color:var(${PH[p]})">${PN()[p]}</b></td><td>${EV()[p]}</td><td>${vg?`<span class="hum">${L('needs a measurable result','需要可量測的結果')}</span>`:`${n} ${op=='le'?'≤':'≥'} ${AN.th[p]} ${u}`}</td><td><div class="dotp">${vg?'':v.map((x,j)=>`<i class="${F.has(A.seeds[j])?'f':''}" style="left:${X(x)}%"></i>`).join('')+`<em style="left:${X(AN.th[p])}%"></em>`}</div></td><td class="n ${vg?'mut':f.length?'bad':'ok'}">${vg?'—':`${v.length-f.length}/${v.length}`}</td></tr>`}).join('')}</tbody></table>`}
+function annotate(){const left=AN.ok.filter(x=>!x).length;
+ return `<section class="col scroll pad" id="anroot">${head(L('S0 Intake: what happens in the demo, and when is each part done?','S0 接收：示範裡做了什麼，每一段怎樣算完成？'),L('The AI cuts the demo and drafts the text. You correct the times and the words. The task card is written only from what you confirm.','AI 先切段並寫初稿，你修正時間與文字。任務卡只會從你確認過的內容產生。'),`<button class="btn">${ic('sparkle','s')}${L('Draft again','重新產生初稿')}</button><button class="btn pri" ${left?'disabled':''}>${ic(left?'lock':'check','s')}${L('Write the task card','寫入任務卡')}</button>`)}
+ ${tabs0('annotate')}
+ <div class="gateb">${ic(left?'lock':'checkc')}<div><b>${left?L(`${left} of 5 phases wait for you.`,`5 個階段中，還有 ${left} 個待你確認。`):L('All phases are confirmed.','所有階段都已確認。')}</b><span>${L('Demo: simulated episode 0_30000, 21 s. S1 opens when every phase has a measurable end.','示範：模擬回合 0_30000，21 秒。每一段都有可量測的完成條件後，S1 才會開放。')}</span></div></div>
+ <div class="an-top">${card(L('Demo','示範影片'),'',`<div id="anpl" style="display:contents">${anPlayer()}</div>`)}${card(`<span id="anname">${PN()[AN.sel]}</span>`,`<span id="anspan">${span(AN.sel).slice(0,2).map(sec).join('–')} s</span>`,`<div id="aned" style="display:contents">${anEditor()}</div>`)}</div>
+ <div class="mt">${card(L('Timeline','時間軸'),L('drag a bar to move a boundary, click to jump to a frame','拖拉分隔線調整邊界，點一下跳到該格'),`<div id="antlw">${anTimeline()}</div>`)}</div>
+ <div class="mt">${card(L('Do the end conditions hold?','完成條件站得住嗎？'),L('tried on 303 successful simulated episodes: this shows a limit that is too strict, not one that is too loose','套到 303 個成功的模擬回合；只能看出門檻太嚴，看不出太鬆（虛線＝門檻）'),`<div id="antb" style="overflow-x:auto">${anTable()}</div>`)}</div></section>`}
+function anDraw(ed=1){const g=i=>document.getElementById(i);if(!g('anroot'))return;g('anpl').innerHTML=anPlayer();g('antlw').innerHTML=anTimeline();g('antb').innerHTML=anTable();g('anname').textContent=PN()[AN.sel];g('anspan').textContent=span(AN.sel).slice(0,2).map(sec).join('–')+' s';if(ed)g('aned').innerHTML=anEditor()}
+let anDrag=null,anTimer=0;
+const anMove=(i,f)=>{AN.cut[i]=Math.max(AN.cut[i-1]+3,Math.min((AN.cut[i+1]??A.demo.n)-(i+1<AN.cut.length?3:0),Math.round(f)));AN.at=Math.min(A.demo.n-1,AN.cut[i]);AN.ok[AN.of[i-1]]=0;if(AN.of[i]!=null)AN.ok[AN.of[i]]=0};
+const anX=e=>{const r=document.querySelector('#antl .phs .trk').getBoundingClientRect();return Math.max(0,Math.min(A.demo.n-1,(e.clientX-r.left)/r.width*A.demo.n))};
+addEventListener('pointerdown',e=>{if(!document.getElementById('anroot'))return;const h=e.target.closest('.hd'),tr=e.target.closest('[data-seek]');
+ if(h){anDrag=+h.dataset.c;e.preventDefault();return}
+ if(tr){const p=e.target.closest('[data-p]');if(p)AN.sel=+p.dataset.p;AN.at=Math.round(anX(e));anDrag='seek';anDraw()}});
+addEventListener('pointermove',e=>{if(anDrag==null)return;if(anDrag==='seek')AN.at=Math.round(anX(e));else{anMove(anDrag,anX(e));AN.sel=AN.of[anDrag-1]}anDraw(anDrag!=='seek')});
+addEventListener('pointerup',()=>{if(anDrag!=null&&anDrag!=='seek'){anDrag=null;render()}anDrag=null});
+addEventListener('keydown',e=>{const h=e.target.closest?.('.hd');if(h&&/Arrow(Left|Right)/.test(e.key)){const i=+h.dataset.c;anMove(i,AN.cut[i]+(e.key=='ArrowLeft'?-1:1));anDraw();document.querySelector(`.hd[data-c="${i}"]`)?.focus();e.preventDefault()}});
+addEventListener('input',e=>{if(e.target.id=='antext')AN.text[AN.sel]=e.target.value;if(e.target.id=='anth'){AN.th[AN.sel]=+e.target.value;AN.ok[AN.sel]=0;document.getElementById('anres').innerHTML=anRes(AN.sel);document.getElementById('antb').innerHTML=anTable()}});
+addEventListener('click',e=>{if(!document.getElementById('anroot'))return;const row=e.target.closest('.vrow'),am=e.target.closest('.am'),b=e.target.closest('[data-a]')?.dataset.a;
+ if(row){AN.sel=+row.dataset.p;AN.at=span(AN.sel)[1]-1;anDraw()}
+ if(am){AN.at=+am.dataset.f;anDraw(0)}
+ if(b=='back'||b=='fwd'){AN.at=Math.max(0,Math.min(A.demo.n-1,AN.at+(b=='back'?-1:1)));anDraw(0)}
+ if(b=='play'){AN.play=!AN.play;clearInterval(anTimer);if(AN.play)anTimer=setInterval(()=>{AN.at+=15;if(AN.at>=A.demo.n-1){AN.at=0;AN.play=0;clearInterval(anTimer)}anDraw(0)},500);anDraw(0)}
+ if(b=='anchor'){AN.marks.push({f:AN.at,name:L('New anchor','新 anchor')});anDraw(0)}
+ if(b=='split'){const i=phAt(AN.at);if(i>=0&&AN.at-AN.cut[i]>3&&AN.cut[i+1]-AN.at>3){AN.lab=AN.lab||AN.of.map((_,k)=>k);AN.cut.splice(i+1,0,AN.at);AN.of.splice(i,0,AN.of[i]);AN.lab.splice(i+1,0,99);AN.sel=AN.of[i];AN.ok[AN.sel]=0;render()}}
+ if(b=='merge'){const i=phAt(AN.at);if(i>=0&&AN.of[i+1]==AN.of[i]){AN.lab=AN.lab||AN.of.map((_,k)=>k);AN.cut.splice(i+1,1);AN.of.splice(i+1,1);AN.lab.splice(i+1,1);AN.sel=AN.of[i];AN.ok[AN.sel]=0;render()}}
+ if(b=='pick'){AN.vague=0;AN.text[3]=L('Open the fingers and leave the pouch inside the tray opening.','張開手指，讓袋子留在托盤開口內。');anDraw()}
+ if(b=='ok'){AN.ok[AN.sel]=1;const n=AN.ok.findIndex(x=>!x);if(n>=0){AN.sel=n;AN.at=span(n)[0]}render()}});
+
+/* ---------- S0 step 2: measured values ---------- */
+function sizeView(){const k=2.5,ox=36,oy=30,S=125*k,w=2*k,cx=ox+S/2,cy=oy+S/2;
+ return `<svg viewBox="0 0 390 400" class="fig" width="100%" role="img" aria-label="${L('Tray and pouch to scale','托盤與袋子等比例')}" style="max-width:440px;display:block;margin:auto"><rect x="${ox}" y="${oy}" width="${S}" height="${S}" fill="var(--ph4)" fill-opacity=".16" stroke="var(--ph4)" stroke-width="${w}"/>
+ <rect x="${cx-27*k}" y="${cy-44.5*k}" width="${54*k}" height="${89*k}" rx="4" fill="var(--ph2)" fill-opacity=".22" stroke="var(--ph2)" stroke-width="2"/><rect x="${cx-30*k}" y="${cy-35*k}" width="${60*k}" height="${70*k}" rx="4" fill="none" stroke="var(--ink2)" stroke-width="1.6" stroke-dasharray="6 4"/>
+ <text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ph2)">${L('Sim','模擬')} 54 × 89 mm</text><text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="13" fill="var(--ink2)">${L('Card','卡片')} 60 × 70 mm</text>
+ <text x="${cx}" y="20" text-anchor="middle" font-size="13" fill="var(--ph4)">${L('Tray 125 × 125 mm, wall 2 mm','托盤 125 × 125 mm，壁厚 2 mm')}</text><path d="M${ox} ${oy+S+22}h${20*k}" stroke="var(--ink2)" stroke-width="2"/><text x="${ox+20*k+8}" y="${oy+S+26}" font-size="12" fill="var(--ink3)">20 mm</text></svg>`}
+function objects(){
+ const G=[[L('M.2 pouch','M.2 袋子'),[
+  [L('Size','尺寸'),L('about 60 × 70 × 7.5 mm','約 60 × 70 × 7.5 mm'),'54 × 89 × 7.5 mm','M.2_Q-Latch.usd','d',L('Measure with a ruler','用尺量')],
+  [L('Mass','質量'),L('20 g, a guess','20 g，猜測值'),'4.2 g',L('M.2_Q-Latch.usd: density 900 kg/m³ × mesh volume','M.2_Q-Latch.usd：密度 900 kg/m³ × 網格體積'),'d',L('Weigh it','用秤量')],
+  [L('Start region','起始區'),L('±30 mm around the demo spot','示範位置 ±30 mm'),L('220 × 240 mm, yaw ±0.5 rad','220 × 240 mm，yaw ±0.5 rad'),'packing_scene_0_env_cfg.py','d',L('Decide with the operator','與操作者確認')]]],
+ [L('Tray','托盤'),[
+  [L('Size','尺寸'),'','125 × 125 × 20 mm',L('packing_scene_0_env_cfg.py, wall 2 mm','packing_scene_0_env_cfg.py，壁厚 2 mm'),'e',L('Measure with a ruler','用尺量')],
+  [L('Mass','質量'),'',L('has no effect','沒有影響'),L('kinematic: contact cannot move the tray','kinematic：碰撞不會推動托盤'),'e',L('Will it slide when touched?','碰到時會不會滑動？')],
+  [L('Position','位置'),L('fixed','固定'),'x ±20 mm, y ±40 mm','packing_scene_0_env_cfg.py','d',L('Fixed or moving?','固定還是會移動？')]]],
+ [L('Right hand','右手'),[
+  [L('Finger joint limit','手指關節出力上限'),'','30 N·m',L('openarm_with_hand.py; a solver limit, not the grip force','openarm_with_hand.py；這是模擬設定，不是握力'),'e',L('Grip force from the O6 data sheet','查 O6 規格書的握力')]]]];
+ const st={d:`<span class="pill human">${L('Differs','不同')}</span>`,e:`<span class="pill mute">${L('Was empty','原本沒填')}</span>`};
+ return `<section class="col scroll pad">${head(L('S0 Intake: sizes, masses and ranges come from the simulator','S0 接收：尺寸、質量與變異範圍直接取自模擬環境'),L('Studio reads the scene file and the object files. Real-robot values stay in their own column, because the simulator cannot know them.','Studio 讀取場景檔與物件檔。實機的值放在另一欄，因為模擬環境無法得知。'),`<button class="btn pri">${ic('check','s')}${L('Use all simulation values','全部採用模擬值')}</button>`)}
+ ${tabs0('objects')}
+ <div class="gateb">${ic('alert')}<div><b>${L('4 values in the card differ from the simulator, 3 were empty.','卡片有 4 個值與模擬環境不同，3 個原本沒填。')}</b><span>${L('Simulation tests need the simulation column only. The real-robot column must be filled before a real-robot run.','模擬測試只需要模擬值；上實機之前，必須補齊實機值。')}</span></div></div>
+ <div class="sz">${card(L('Tray and pouch to scale','托盤與袋子，等比例'),L('from above','俯視'),`<div class="body">${sizeView()}</div>`)}
+ ${card(L('Values','數值'),'',`<div style="overflow-x:auto"><table class="tbl val"><thead><tr><th>${L('Quantity','項目')}</th><th>${L('Card now','卡片目前')}</th><th>${L('Simulator','模擬環境')}</th><th>${L('Real robot','實機')}</th><th></th></tr></thead><tbody>${G.map(([g,rows])=>`<tr class="gr"><td colspan="5">${g}</td></tr>${rows.map(([n,c,v,f,k,r])=>`<tr><td>${n}</td><td>${c?(k=='d'?`<s>${c}</s>`:c):`<span class="mut">${L('not filled','未填')}</span>`}</td><td><b>${v}</b><small>${f}</small></td><td><span class="hum">${L('to measure','待量測')}</span><small>${r}</small></td><td>${st[k]}</td></tr>`).join('')}`).join('')}</tbody></table></div>`)}</div></section>`}
+
+/* ---------- comment drawer ---------- */
+function drawer(scr){
+ const anchor={annotate:['S0','carry','clearance'],objects:['S0','m2_pouch.mass'],diagnose:['S6','pouch_rounds r1','seed 3701','node plan'],rehearse:['S5','pick tolerance sweep'],graph:['S3','node hold_check'],checks:['S4','place_design_check'],lib:['S2','pick.pouch.m2_qlatch.v2'],admit:['S7','tie bag r1'],intake:['S0','dr.items[1]'],preflight:['S1','dr_coverage']}[scr]||[];
+ const thread=scr=='diagnose'?`<div class="demo">${ic('sparkle','s')}${L('Illustrative thread: shows the flow, not a recorded conversation','示意對話：呈現流程，不是實際紀錄')}</div>
+ <div class="msg dirm"><span class="av">TW</span><div><div class="mh"><b>TingYing</b><span class="who h" style="height:18px">${ic('compass')}${L('direction','方向')}</span><span>12-09 10:42</span></div><div class="mb">${L('Before giving up on a first look, go back to the home pose and look again. The right hand may be hiding the bag.','第一眼找不到先別放棄，回 home 姿勢再看一次；可能是右手擋住袋子。')}<div class="flt okf">${ic('checkc','s')}${L('No coordinates or simulator values: sent as a direction','沒有座標或模擬值：以「方向」送出')}</div></div></div></div>
+ <div class="sys">${ic('plug')}${L('Picked up by Claude (Studio MCP) · 10:43','Claude 已接手（Studio MCP）· 10:43')}</div>
+ <div class="msg"><span class="av ai">${ic('sparkle','s')}</span><div><div class="mh"><b>Claude</b><span>10:51</span></div><div class="mb">${L('Added a relook edge for the new pouches. CPU check relook_check.py: all 178 covered first looks are found from home (wrist ≥ 16.6 cm from the view ray). Q-Latch views unchanged.','為新袋子加 relook 邊。CPU 檢查 relook_check.py：178 個被遮住的第一眼回 home 後全部找到（手腕離視線 ≥ 16.6 cm）。Q-Latch 畫面不變。')}
+ <div class="prop">${ic('pr','s')}<b>P-0142 graph v2 · relook</b><div class="r"><button class="btn sm">${L('Diff','差異')}</button><button class="btn sm pri">${L('Apply','套用')}</button></div></div></div></div></div>
+ <div class="sys">${ic('checkc')}${L('Applied by TingYing · round 2: 3701 success','TingYing 已套用 · 第 2 輪：3701 成功')}</div>
+ <div class="msg dirm"><span class="av">TW</span><div><div class="mh"><b>TingYing</b><span class="who h" style="height:18px">${ic('compass')}${L('direction','方向')}</span><span>${L('draft','草稿')}</span></div><div class="mb">${L('Move the right hand 9 cm outward after reset.','重置後把右手往外移 9 cm。')}<div class="flt warn">${ic('alert','s')}${L('Contains an amount (9 cm). Give the direction; the agent chooses the amount and checks it offline.','含有數量（9 cm）。請給方向，數量由 agent 決定並先離線檢查。')}</div></div></div></div>`
+ :`<div class="note">${ic('msg')}<span>${L('No comments on this view yet. Select a skill, node, seed or check, then write a comment or a direction.','這個頁面還沒有留言。選一個技能、node、seed 或檢查，再寫留言或方向。')}</span></div>`;
+ return `<aside class="cmt"><div class="chd">${ic('msg')}<b>${L('Comments','留言')}</b><span class="pill human" style="height:22px">2 ${L('open','未結')}</span><div class="r"><button class="ibtn" style="width:30px;height:30px" onclick="document.getElementById('cmtbtn').click()">${ic('x','s')}</button></div></div>
+ <div class="cbody"><div class="anch">${anchor.map(a=>`<span>${a}</span>`).join('')}</div>${thread}</div>
+ <div class="compose"><div class="seg"><button class="${scr=='diagnose'?'':'on'}">${L('Comment','留言')}</button><button class="${scr=='diagnose'?'on':''}">${L('Direction','方向')}</button></div>
+ <textarea placeholder="${L('e.g. pinch from the long edge; retreat before re-approaching','例：改從長邊捏；先退開再接近')}"></textarea>
+ <div class="cf">${ic('shield','s')}<span>${L('Directions are filtered: no coordinates or simulator values','方向會過濾：不含座標或模擬值')}</span><div class="r"><select><option>Claude · Studio MCP</option><option>Codex · dual-agent fix round</option></select><button class="btn sm pri">${ic('send','s')}${L('Send','送出')}</button></div></div></div></aside>`}
+
+const SCREENS={annotate:['S0',annotate],objects:['S0',objects],intake:['S0',intake],preflight:['S1',preflight],lib:['S2',lib],graph:['S3',graph],checks:['S4',checks],rehearse:['S5',rehearse],diagnose:['S6',diagnose],admit:['S7',admit]};
+function render(){
+ document.documentElement.dataset.theme=theme;document.documentElement.lang=lang=='zh'?'zh-Hant':'en';
+ const k=SCREENS[location.hash.slice(1)]?location.hash.slice(1):'diagnose',[stage,f]=SCREENS[k];
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+ document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic));
+ const navs=[['n_overview','grid'],['n_life','route',1],['n_eps','film'],['n_runs','play'],['n_cmt','msg',0,2],['n_props','pr',0,1],['n_reg','archive']];
+ document.getElementById('nav').innerHTML=navs.map(([l,i,on,c])=>`<a href="#${k}" class="${on?'on':''}">${ic(i)}${t(l)}${c?`<span class="ct">${c}</span>`:''}</a>`).join('');
+ const cr=['Packing','openarm-o6-pack-m2-pouch',`${stage} ${STF().find(s=>s[0]==stage)[1]}`];
+ document.getElementById('crumb').innerHTML=cr.map((c,i)=>i==cr.length-1?`<b>${c}</b>`:`${c}${ic('chevr')}`).join('');
+ document.querySelectorAll('#lang button').forEach(b=>b.classList.toggle('on',b.dataset.l==lang));
+ document.getElementById('theme').innerHTML=ic(theme=='dark'?'sun':'moon');
+ document.getElementById('cmtbtn').classList.toggle('on',cmOpen);
+ document.getElementById('rail').innerHTML=rail(stage);
+ const sc=document.getElementById('screen');sc.className='screen';
+ sc.innerHTML=`<div class="app3 ${cmOpen?'cm':''}">${f()}${cmOpen?drawer(k):'<div></div>'}</div>`;
+}
+document.getElementById('lang').onclick=e=>{if(e.target.dataset.l){lang=e.target.dataset.l;render()}};
+document.getElementById('theme').onclick=()=>{theme=theme=='dark'?'light':'dark';render()};
+document.getElementById('cmtbtn').onclick=()=>{cmOpen=!cmOpen;render()};
+addEventListener('hashchange',render);
+render();
+}
+</script>
+</body>
+</html>

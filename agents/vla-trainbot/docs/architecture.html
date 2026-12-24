@@ -276,7 +276,7 @@ python agents/vla-trainbot/trainbot.py dashboard</code></pre><p>Dashboard opens 
           <tr><td><code>eval.local_episodes</code></td><td>Set the local full evaluation episode count.</td></tr>
           <tr><td><code>local.download_dir</code></td><td>Set the local archive download directory.</td></tr>
         </tbody></table>
-        <p class="subtle" style="margin:12px 0 0;font-size:.81rem">The standalone <code>finetune</code> passthrough uses <a href="../../tools/common/run_finetune.py"><code>run_finetune.py</code></a> configuration, not this pipeline YAML. For prerequisites and exact field values, see the <a href="../harness/RUNBOOK.md">runbook</a>.</p>
+        <p class="subtle" style="margin:12px 0 0;font-size:.81rem">The standalone <code>finetune</code> passthrough uses <a href="../../shared/tools/common/run_finetune.py"><code>run_finetune.py</code></a> configuration, not this pipeline YAML. For prerequisites and exact field values, see the <a href="../harness/RUNBOOK.md">runbook</a>.</p>
       </div>
     </div>
   </section>
@@ -292,7 +292,7 @@ python agents/vla-trainbot/trainbot.py dashboard</code></pre><p>Dashboard opens 
         <div class="tile lane pipeline"><strong>run ↓</strong><small>Start or resume the state machine below.</small><a class="source-link" href="../harness/core/pipeline_runner.py"><code>pipeline_runner.run_cli()</code></a></div>
         <div class="tile lane pipeline"><strong>status · stop</strong><small>Inspect state or stop the detached run.</small><a class="source-link" href="../harness/core/pipeline_runner.py"><code>pipeline_runner.run_cli()</code></a></div>
         <div class="tile lane observer"><strong>dashboard</strong><small>Local status view, plus a Stop action.</small><a class="source-link" href="../harness/web/dashboard.py"><code>dashboard.serve()</code></a></div>
-        <div class="tile lane tool"><strong>finetune</strong><small>Separate low-level tool.</small><a class="source-link" href="../../tools/common/run_finetune.py"><code>run_finetune.main()</code></a></div>
+        <div class="tile lane tool"><strong>finetune</strong><small>Separate low-level tool.</small><a class="source-link" href="../../shared/tools/common/run_finetune.py"><code>run_finetune.main()</code></a></div>
       </div>
       <p class="branch-note">Only the <code>run</code> route advances the pipeline below. <code>stop</code> and the dashboard Stop button can change a run’s state without advancing stages.</p>
 
@@ -370,7 +370,7 @@ python agents/vla-trainbot/trainbot.py dashboard</code></pre><p>Dashboard opens 
           <div><dt>status</dt><dd><a href="../harness/core/pipeline_runner.py"><code>show_status()</code></a> prints saved state without advancing it.</dd></div>
           <div><dt>stop</dt><dd><a href="../harness/core/pipeline_runner.py"><code>cmd_stop()</code></a> stops the detached run and marks its state.</dd></div>
           <div><dt>dashboard</dt><dd><a href="../harness/web/dashboard.py"><code>dashboard.serve()</code></a> presents status and exposes a Stop action.</dd></div>
-          <div><dt>finetune</dt><dd>Delegates to <a href="../../tools/common/run_finetune.py"><code>run_finetune.main()</code></a>.</dd></div>
+          <div><dt>finetune</dt><dd>Delegates to <a href="../../shared/tools/common/run_finetune.py"><code>run_finetune.main()</code></a>.</dd></div>
         </dl>
       </div>
       <div class="panel boundary-card">

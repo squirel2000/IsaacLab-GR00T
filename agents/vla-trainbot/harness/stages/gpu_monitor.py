@@ -1,9 +1,9 @@
 """GPU_WAIT stage: pick a GPU on the Pegasus (2x H100) box for this pipeline's training run.
 
-The selection logic itself is NOT here. It lives in `agents/tools/common/h100.py` so that every
+The selection logic itself is NOT here. It lives in `agents/shared/tools/common/h100.py` so that every
 model's harness — GR00T N1.5/N1.7, RLDX-1, and whatever comes next — shares one implementation
 of "which card is actually free", instead of each one re-learning it the hard way. See
-`agents/tools/common/README.md` for the rules that module encodes.
+`agents/shared/tools/common/README.md` for the rules that module encodes.
 
 What stays here is the part that is specific to *this* pipeline: its retry policy, its logger,
 its config shape, and recording the chosen GPU into pipeline state.

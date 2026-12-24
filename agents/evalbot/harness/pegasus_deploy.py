@@ -27,7 +27,7 @@ def _root() -> Path:
 
 
 ROOT = _root()
-sys.path.insert(0, str(ROOT / "agents" / "tools" / "common"))
+sys.path.insert(0, str(ROOT / "agents" / "shared" / "tools" / "common"))
 
 import pegasus  # noqa: E402
 

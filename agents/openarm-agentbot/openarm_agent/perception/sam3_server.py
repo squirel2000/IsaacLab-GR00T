@@ -7,6 +7,9 @@ Protocol: POST /call with {"method": "sam3.segment", "args": [], "kwargs": {"ima
 "text_prompt": str, "min_score": float}} -> {"ok": true, "result": {"found", "score", "box" (xyxy px),
 "n_candidates", "mask_shape", "mask_png_base64"}}. The highest-scoring instance is returned when its
 score is >= min_score. "health" returns {"ok": true, "result": {"ready": true}}.
+"sam3.segment_all" (Packing M3b: several similar bags on the table) returns every instance with score >= min_score,
+best first, at most max_instances: {"found", "n_candidates", "mask_shape", "instances": [{"score", "box",
+"mask_png_base64"}]}; the client picks one by geometry.
 
     <venv-sam3>/bin/python openarm_agent/perception/sam3_server.py --port 8114 [--checkpoint sam3.pt] [--prompts ...]
 """
@@ -74,6 +77,32 @@ class Segmenter:
 
         backbone.forward_text = cached_forward_text
 
+    def _infer(self, image_base64, text_prompt):
+        rgb = Image.open(io.BytesIO(base64.b64decode(image_base64))).convert("RGB")
+        with self.lock, torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
+            state = self.processor.set_image(rgb)
+            state = self.processor.set_text_prompt(text_prompt, state)
+            scores = state["scores"].float().cpu().numpy()
+            masks = state["masks"].cpu()
+            boxes = state["boxes"].float().cpu().numpy()
+            del state
+        torch.cuda.empty_cache()
+        return rgb, scores, masks, boxes
+
+    @staticmethod
+    def _png(mask, h, w):
+        buf = io.BytesIO()
+        Image.fromarray(mask.reshape(h, w).numpy().astype(np.uint8) * 255, mode="L").save(buf, format="PNG")
+        return base64.b64encode(buf.getvalue()).decode("ascii")
+
+    def segment_all(self, image_base64, text_prompt, min_score=0.1, max_instances=8):
+        rgb, scores, masks, boxes = self._infer(image_base64, text_prompt)
+        h, w = rgb.height, rgb.width
+        order = [int(i) for i in np.argsort(-scores) if scores[i] >= float(min_score)][: int(max_instances)]
+        inst = [{"score": float(scores[i]), "box": [float(v) for v in boxes[i]], "mask_png_base64": self._png(masks[i], h, w)}
+                for i in order]
+        return {"found": bool(inst), "n_candidates": int(len(scores)), "mask_shape": [h, w], "instances": inst}
+
     def segment(self, image_base64, text_prompt, min_score=0.2):
         rgb = Image.open(io.BytesIO(base64.b64decode(image_base64))).convert("RGB")
         with self.lock, torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
@@ -111,6 +140,8 @@ def make_handler(seg):
                 method = req.get("method")
                 if method == "sam3.segment":
                     body = {"ok": True, "result": seg.segment(*req.get("args", []), **req.get("kwargs", {}))}
+                elif method == "sam3.segment_all":
+                    body = {"ok": True, "result": seg.segment_all(*req.get("args", []), **req.get("kwargs", {}))}
                 elif method in (None, "health"):
                     body = {"ok": True, "result": {"ready": True}}
                 else:

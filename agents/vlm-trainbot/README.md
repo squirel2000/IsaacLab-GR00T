@@ -81,7 +81,7 @@ HF_HUB_OFFLINE=1 uv run python -m vlm_lora.gen_toolcall_data \
   --dataset-path "$DS" --out-dir "$TC" --num-episodes 100 --frames-per-episode 2
 
 # 2) Train + 3) merge: same modules as the VQA flow. Pick the GPU with h100.preflight(),
-#    do NOT hardcode a device (see agents/tools/common/README.md rule 1).
+#    do NOT hardcode a device (see agents/shared/tools/common/README.md rule 1).
 uv run python -m vlm_lora.train_vlm_lora \
   --dataset-path "$TC/data.train.jsonl" --image-root "$TC" \
   --output-dir artifacts/vlm_lora/cosmos_r2_toolcall_lora --max-steps 1500 --save-steps 500

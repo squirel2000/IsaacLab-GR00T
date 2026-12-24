@@ -7,6 +7,7 @@ from openarm_agent.registry.skill_registry import Registry
 @pytest.mark.parametrize(("value", "expected"), [
     ("4-6", {4, 5, 6}), ("-2--1", {-2, -1}), ([2, 2, 7], {2, 7}), ([], set()),
     ("6-4", None), ("36 seeds (REPORT.md)", None), ([1, True], None), ("2", None),
+    ("3420,3480", {3420, 3480}), ("1-2,5,7-8", {1, 2, 5, 7, 8}), ("1-2,x", None), ("1-2,", None),
 ])
 def test_parse_seeds(value, expected):
     assert parse_seeds(value) == expected

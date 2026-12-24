@@ -1,0 +1,116 @@
+{
+  "reach_target": [
+    {
+      "id": "checkpoint-1",
+      "label": "Policy checkpoint 1",
+      "split": "test",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "k": 2,
+      "n": 3,
+      "wilson_lb": 0.208,
+      "dr": false,
+      "passed": false,
+      "gate": 0.8,
+      "source": "results.json"
+    }
+  ],
+  "push_block": [
+    {
+      "id": "checkpoint-1",
+      "label": "Policy checkpoint 1",
+      "split": "test",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "k": 2,
+      "n": 3,
+      "wilson_lb": 0.208,
+      "dr": false,
+      "passed": false,
+      "gate": 0.8,
+      "source": "results.json"
+    }
+  ],
+  "open_drawer": [
+    {
+      "id": "checkpoint-1",
+      "label": "Policy checkpoint 1",
+      "split": "test",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "k": 2,
+      "n": 3,
+      "wilson_lb": 0.208,
+      "dr": false,
+      "passed": false,
+      "gate": 0.8,
+      "source": "results.json"
+    }
+  ],
+  "stack_cubes": [
+    {
+      "id": "checkpoint-1",
+      "label": "Policy checkpoint 1",
+      "split": "test",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "k": 2,
+      "n": 3,
+      "wilson_lb": 0.208,
+      "dr": false,
+      "passed": false,
+      "gate": 0.8,
+      "source": "results.json"
+    }
+  ],
+  "pour_cup": [
+    {
+      "id": "checkpoint-1",
+      "label": "Policy checkpoint 1",
+      "split": "test",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "k": 2,
+      "n": 3,
+      "wilson_lb": 0.208,
+      "dr": false,
+      "passed": false,
+      "gate": 0.8,
+      "source": "results.json"
+    }
+  ],
+  "insert_peg": [
+    {
+      "id": "checkpoint-1",
+      "label": "Policy checkpoint 1",
+      "split": "test",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "k": 2,
+      "n": 3,
+      "wilson_lb": 0.208,
+      "dr": false,
+      "passed": false,
+      "gate": 0.8,
+      "source": "results.json"
+    }
+  ]
+}

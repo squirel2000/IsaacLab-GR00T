@@ -16,7 +16,7 @@ Kind: place
 | pipeline.pour_water.v1 | admitted |
 | pipeline.pour_water.v2 | admitted |
 | pipeline.pour_water.v3 | admitted |
-| pipeline.pour_water.v4 | candidate |
+| pipeline.pour_water.v4 | admitted |
 
 **Edges**
 

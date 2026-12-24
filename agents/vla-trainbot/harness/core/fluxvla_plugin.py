@@ -43,7 +43,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parent))
-sys.path.insert(0, str(_HERE.parents[3] / "tools" / "common"))
+sys.path.insert(0, str(_HERE.parents[3] / "shared" / "tools" / "common"))
 from training_plugin import TrainingPlugin  # noqa: E402
 import dataset_fetch  # noqa: E402
 import pegasus as pg  # noqa: E402

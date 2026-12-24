@@ -14,7 +14,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "harness" / "core"))
 sys.path.insert(0, str(HERE.parent / "harness" / "stages"))
-sys.path.insert(0, str(HERE.parent.parent / "tools" / "common"))
+sys.path.insert(0, str(HERE.parent.parent / "shared" / "tools" / "common"))
 
 import importlib.util  # noqa: E402
 

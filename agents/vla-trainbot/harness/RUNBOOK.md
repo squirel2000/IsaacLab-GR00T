@@ -35,7 +35,7 @@ python agents/vla-trainbot/trainbot.py run --model gr00t_n17   # pick a model (g
 python agents/vla-trainbot/trainbot.py status               # print state and exit (no network)
 python agents/vla-trainbot/trainbot.py stop                 # terminate the detached training/eval run
 python agents/vla-trainbot/trainbot.py dashboard             # read-only live web UI at http://localhost:8770
-python agents/vla-trainbot/trainbot.py finetune […]          # fine-tune-only tool (agents/tools/common/run_finetune.py)
+python agents/vla-trainbot/trainbot.py finetune […]          # fine-tune-only tool (agents/shared/tools/common/run_finetune.py)
 ```
 
 `agents/vla-trainbot/trainbot.py` is a thin dispatcher — one shared implementation per
@@ -61,14 +61,14 @@ pitfalls" below).
 | LOCAL_EVAL | `local_eval` | asus-4090 | full-episode-count `run_eval.py`, foreground, non-headless by default so you can watch the sim |
 | REPORTING | `report_generator` | asus-4090 | offline HTML: loss curve + both eval stages' success rates |
 
-Pegasus has **no SSH** — access is via `agents/tools/common/pegasus.py`'s Jupyter
+Pegasus has **no SSH** — access is via `agents/shared/tools/common/pegasus.py`'s Jupyter
 HTTP/WebSocket transport, through the `oa-proxy` SOCKS5 tunnel:
 
 ```bash
 export ALL_PROXY=socks5h://127.0.0.1:1080
-.venv-pegasus/bin/python3 agents/tools/common/pegasus.py run \
+.venv-pegasus/bin/python3 agents/shared/tools/common/pegasus.py run \
   "nvidia-smi --query-gpu=index,utilization.gpu,memory.used --format=csv"
-.venv-pegasus/bin/python3 agents/tools/common/pegasus.py put ./local_file /remote/path
+.venv-pegasus/bin/python3 agents/shared/tools/common/pegasus.py put ./local_file /remote/path
 ```
 Always use `.venv-pegasus/bin/python3` (has `pysocks`) — the system `python3` fails on the
 SOCKS connection outright.

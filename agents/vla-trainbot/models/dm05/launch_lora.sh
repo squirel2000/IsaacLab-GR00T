@@ -14,7 +14,7 @@
 #   launch_lora.sh openarm_o6_pourwater ./user_checkpoints/pourwater_smoke_lora 10 1 10
 #
 # Runs wherever OpenDM + its Python env are installed (Pegasus today: /data/VLA/tingying/opendm).
-# Never SSH — dispatch this over agents/tools/common/pegasus.py, detached (setsid nohup ... &
+# Never SSH — dispatch this over agents/shared/tools/common/pegasus.py, detached (setsid nohup ... &
 # disown), because a 10-step smoke run takes minutes and a real LoRA run takes far longer; see
 # that module's own docs and this repo's Pegasus-dispatch convention (task 7's brief) for why a
 # synchronous wrapper call will falsely look like it hung or failed.

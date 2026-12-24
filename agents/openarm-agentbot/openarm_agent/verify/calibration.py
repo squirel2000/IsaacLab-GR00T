@@ -176,14 +176,16 @@ def tip_mug(api, backend, seed):
     """Calibration intervention only: horizontal mug, deterministic random world yaw."""
     import torch
     from scipy.spatial.transform import Rotation
+
+    from openarm_agent.runtime import quat
     obj = backend.env.scene['mug']
     pose = obj.data.root_state_w[:, :7].clone()
     yaw = float(np.random.default_rng(40_000 + seed).uniform(-180, 180))
     q0 = pose[0, 3:7].detach().cpu().numpy()
     q = (Rotation.from_euler('z', yaw, degrees=True) * Rotation.from_euler('x', 90, degrees=True)
-         * Rotation.from_quat(q0[[1, 2, 3, 0]])).as_quat()
+         * quat.to_rotation(q0))
     pose[0, 2] += .06  # settle under gravity rather than initialize through the tabletop
-    pose[0, 3:7] = torch.as_tensor(q[[3, 0, 1, 2]], dtype=pose.dtype, device=pose.device)
+    pose[0, 3:7] = torch.as_tensor(quat.from_rotation(q), dtype=pose.dtype, device=pose.device)
     obj.write_root_pose_to_sim(pose)
     obj.write_root_velocity_to_sim(torch.zeros((1, 6), dtype=pose.dtype, device=pose.device))
     for _ in range(90):

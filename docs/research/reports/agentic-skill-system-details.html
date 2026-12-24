@@ -352,11 +352,11 @@ dr:
 
 exits:
   sensor_requests:
-    - {signal: &quot;in-hand pouch presence during carry&quot;, why: &quot;the head camera sees the pouch in only 67 % of the last looks; drops under the forearm are invisible&quot;, fidelity_needed: &quot;F2: trained wrist-camera classifier with measured error (zero-shot SAM3 scores were inverted)&quot;}</pre><p class="note">完整檔案：<code>agents/skillkit/examples/packing_m2_pouch/task_card.yaml</code> 與 <code>sensor_manifest.yaml</code>。</p>
+    - {signal: &quot;in-hand pouch presence during carry&quot;, why: &quot;the head camera sees the pouch in only 67 % of the last looks; drops under the forearm are invisible&quot;, fidelity_needed: &quot;F2: trained wrist-camera classifier with measured error (zero-shot SAM3 scores were inverted)&quot;}</pre><p class="note">完整檔案：<code>agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml</code> 與 <code>sensor_manifest.yaml</code>。</p>
 <div class="two">
 <div>
-<pre class="kv">$ python agents/skillkit/tools/skillkit.py check \
-    agents/skillkit/examples/packing_m2_pouch
+<pre class="kv">$ python agents/shared/skillkit/tools/skillkit.py check \
+    agents/shared/skillkit/examples/packing_m2_pouch
 ERRORS: 0
 WARNINGS: 1
   - manifest.channels[0]: head_cam: proposed by an agent; a human must confirm the row
@@ -475,7 +475,7 @@ OPEN QUESTIONS (human): 13
 <div class="two">
 <div>
 <h3 style="margin-top:0">放在哪裡</h3>
-<pre class="tree">agents/commons/capability/      <span class="c"># workspace.yaml 鍵：commons</span>
+<pre class="tree">agents/shared/commons/capability/ <span class="c"># workspace.yaml 鍵：commons</span>
 ├── catalog/sam3.yaml           <span class="c"># 模型卡（團隊寫）</span>
 ├── benches/                    <span class="c"># bake-off 資料清單＋評分程式</span>
 ├── measurements/meas-0001.json <span class="c"># 一次量測一筆，只增不改</span>
@@ -512,7 +512,7 @@ agents/openarm-agentbot/openarm_agent/perception/
 </div>
 
 <h3 id="contract">契約也是 runtime 介面：執行時讀哪些欄</h3>
-<p>Contract 層不只給准入用。線上 runtime 執行時也讀它：預算多少、監看什麼、失敗屬於哪一類、復原後何時能續跑，所以這些欄位在 S3 就要填，S8 隨版本登錄。完整欄位與規則見 <code>agents/skillkit/references/skill_contract.md</code>，和《規範參考》的逐條對照見<a href="#ref-map">附錄</a>。</p>
+<p>Contract 層不只給准入用。線上 runtime 執行時也讀它：預算多少、監看什麼、失敗屬於哪一類、復原後何時能續跑，所以這些欄位在 S3 就要填，S8 隨版本登錄。完整欄位與規則見 <code>agents/shared/skillkit/references/skill_contract.md</code>，和《規範參考》的逐條對照見<a href="#ref-map">附錄</a>。</p>
 <div class="scroll">
 <table>
 <thead><tr><th>欄位</th><th>runtime 怎麼用</th><th>Packing 的例子</th></tr></thead>
@@ -628,10 +628,10 @@ agents/openarm-agentbot/openarm_agent/perception/
 <h2>§6　資料夾結構：方法、共用事實、任務入口、已准入技能各有一處</h2>
 <p>沿用 <code>workspace.yaml</code> 的三平面：<code>agents/</code> 放技能、登錄與規格，<code>engines/</code> 放第三方程式，<code>datasets/</code> 與 <code>artifacts/</code> 放資料。下圖中標 <span class="tag ok">新</span> 的是提議、尚未建立的位置；<code>skillkit/</code> 與 <code>commons/</code> 已建立，其餘本來就存在，不搬動任何既有檔案。每個任務入口沿用 Unitree RobotSkills 的「一個任務一個自足資料夾」<sup class="r"><a href="#ref-13">[13]</a></sup>，但技能本身仍以能力為單位放在 registry，兩者的比較見補充報告。</p>
 <div class="two">
-<pre class="tree"><span class="n">agents/skillkit/</span>                    <span class="c">方法：runbook、範本、檢查工具（不放任務資料）</span>
+<pre class="tree"><span class="n">agents/shared/skillkit/</span>             <span class="c">方法：runbook、範本、檢查工具（不放任務資料）</span>
 ├── SKILL.md  references/  templates/  tools/  examples/
 
-<span class="n">agents/commons/</span>                     <span class="c">跨任務共用的事實</span>
+<span class="n">agents/shared/commons/</span>              <span class="c">跨任務共用的事實</span>
 ├── embodiments/openarm_o6.yaml   <span class="c">Embodiment Card</span>
 ├── sensors/zed2i.yaml …          <span class="c">每個實體感測器的 Manifest 列</span>
 ├── capability/                   <span class="c">能力登錄（§4）</span>
@@ -688,7 +688,7 @@ agents/openarm-agentbot/openarm_agent/perception/
 </div>
 <div class="two">
 <div>
-<h3 style="margin-top:4px">交付的檔案（<code>agents/skillkit/</code>）</h3>
+<h3 style="margin-top:4px">交付的檔案（<code>agents/shared/skillkit/</code>）</h3>
 <pre class="tree">SKILL.md                    <span class="c">agent 入口（Agent Skills 格式，約 150 行）</span>
 references/lifecycle.md     <span class="c">每站的檢查清單與學到它的那次失敗</span>
 references/task_card.md     <span class="c">逐欄說明、各動詞家族的建議預設值</span>
@@ -701,10 +701,10 @@ tools/skillkit.py           <span class="c">new（建任務資料夾）、check�
 <div>
 <h3 style="margin-top:4px">用法</h3>
 <pre class="kv"><span class="c"># 1. 從範本建任務資料夾</span>
-python agents/skillkit/tools/skillkit.py new agents/openarm-agentbot \
+python agents/shared/skillkit/tools/skillkit.py new agents/openarm-agentbot \
     openarm-o6-pour-water --verb pour
 <span class="c"># 2. agent 看示範影片填 task_card.yaml，然後檢查</span>
-python agents/skillkit/tools/skillkit.py check \
+python agents/shared/skillkit/tools/skillkit.py check \
     agents/openarm-agentbot/tasks/openarm-o6-pour-water
 <span class="c"># → ERRORS 必須為 0；OPEN QUESTIONS 交給人回答後簽核</span></pre>
 <p class="note">Packing 範例的檢查結果與待確認問題，見 §2。</p>
@@ -712,11 +712,11 @@ python agents/skillkit/tools/skillkit.py check \
 <div class="scroll"><table>
 <thead><tr><th>需要</th><th>文件</th></tr></thead>
 <tbody>
-<tr><td>九站、關卡、硬規則（agent 入口）</td><td><code>agents/skillkit/SKILL.md</code>、<code>references/lifecycle.md</code></td></tr>
-<tr><td>每個節點要宣告什麼、怎麼檢查</td><td><code>agents/skillkit/references/skill_contract.md</code>（卡片的 <code>## Contract</code>）</td></tr>
+<tr><td>九站、關卡、硬規則（agent 入口）</td><td><code>agents/shared/skillkit/SKILL.md</code>、<code>references/lifecycle.md</code></td></tr>
+<tr><td>每個節點要宣告什麼、怎麼檢查</td><td><code>agents/shared/skillkit/references/skill_contract.md</code>（卡片的 <code>## Contract</code>）</td></tr>
 <tr><td>registry、卡片、seed、leak-check、部署的操作程序</td><td><code>agents/openarm-agentbot/docs/SKILL_LIBRARY_RUNBOOK.md</code></td></tr>
 <tr><td>S3–S7 的完整實例</td><td><code>agents/openarm-agentbot/docs/milestones/packing/SKILL_RECIPE.md</code></td></tr>
-<tr><td>跨任務事實：機器人、感測器、量測過的函式庫、狀態與失敗代碼</td><td><code>agents/commons/</code></td></tr>
+<tr><td>跨任務事實：機器人、感測器、量測過的函式庫、狀態與失敗代碼</td><td><code>agents/shared/commons/</code></td></tr>
 <tr><td>不是技能學習：Claude／Codex 開發流程</td><td><code>docs/agent/RUNBOOK.md</code></td></tr>
 </tbody></table></div>
 </div>
@@ -862,13 +862,13 @@ python agents/skillkit/tools/skillkit.py check \
 <table>
 <thead><tr><th>期</th><th>內容</th><th>出口條件</th><th>量級</th></tr></thead>
 <tbody>
-<tr><td class="k">P0</td><td><code>agents/skillkit</code> 已交付（SKILL.md、範本、checker、Packing 範例）；三個專案回填 Task Card 與 Manifest，HDMI 的 R1–R13 規則轉成 Manifest 列與動作上限</td><td>回溯重放能標出歷史晚發現項目的 80% 以上</td><td>S–M</td></tr>
+<tr><td class="k">P0</td><td><code>agents/shared/skillkit</code> 已交付（SKILL.md、範本、checker、Packing 範例）；三個專案回填 Task Card 與 Manifest，HDMI 的 R1–R13 規則轉成 Manifest 列與動作上限</td><td>回溯重放能標出歷史晚發現項目的 80% 以上</td><td>S–M</td></tr>
 <tr><td class="k">P1</td><td>S1 預檢 8 項強制化：沒有預檢紀錄就拒絕啟動模擬；逐技能回饋報告 renderer</td><td>缺預檢紀錄的模擬批次無法啟動</td><td>M</td></tr>
 <tr><td class="k">P2</td><td>可實現性防火牆：deploy_obs、來源 taint、獨立評分 process、雜訊重放、通道消融、typed 出口；特權轉感知的轉換關卡</td><td>重跑 v3 倒水與 HDMI v5.1 時，兩個已知違規都被標出</td><td>M</td></tr>
 <tr><td class="k">P3</td><td>能力登錄：模型卡、bake-off、量測紀錄；IK 與數學函式 parity 測試</td><td>已部署圖的每個感知與運動學節點都引用量測 ID</td><td>M</td></tr>
 <tr><td class="k">P4</td><td>技能卡 v2：Template／Binding／Contract、耦合邊、失敗碼與 R0–R10 恢復分類；外部庫釘選為最低優先層</td><td>新袋型或新杯型走 Binding 校準，4 輪內准入</td><td>M–L</td></tr>
 <tr><td class="k">P5</td><td>平行排練：Pour-Water 純狀態驗證、TiledCamera 加批次 GR00T server、分段快取；Packing 4 world 已完成配對驗證（150 集一致）</td><td>同一 manifest 上序列與批次的成功率 CI 重疊</td><td>M–L</td></tr>
-<tr><td class="k">P7</td><td>可攜技能包（D6）：契約 <code>applies_when</code>、環境介面卡（三個平台）、遷移入口、重現紀錄與成本欄；skill-lint 檢查可攜段無裸數字</td><td>Packing 的 pick 技能在第二個平台（實機或 Isaac Lab 4.5）以遷移入口重用並留下重現紀錄</td><td>M</td></tr>
+<tr><td class="k">P7</td><td>可攜技能包（D6，規範與檢查已寫入 skillkit）：契約 <code>applies_when</code>、環境介面卡（三個平台）、遷移入口、重現紀錄與成本欄；skill-lint 檢查可攜段無裸數字</td><td>Packing 的 pick 技能在第二個平台（實機或 Isaac Lab 4.5）以遷移入口重用並留下重現紀錄</td><td>M</td></tr>
 <tr><td class="k">P6</td><td>以契約做策略蒸餾：前置條件定 handoff 邊界，接觸 phase 留給技能或 residual</td><td>蒸餾後的策略在 handoff 範圍內達到技能准入水準</td><td>L</td></tr>
 </tbody>
 </table>
@@ -931,7 +931,7 @@ phases: {approach: reuse, grasp: adapt (closure 重新校準), lift: reuse, veri
 cost: {agent_wall_h: …, tokens_m: …, sim_h: …, rounds: 3}
 outcome: {fresh_seeds: 9400-9449, success: 50/50, wilson_lb: 0.93}
 new_failure_codes: []      evidence: var/runs/packing/tie_bag/r3/</pre>
-<p class="note">以上是草案；重現紀錄的結果欄取自束帶袋 r3 准入，成本欄目前沒有記錄，以 … 表示。實際欄位待 D6 確認後寫進 <code>agents/skillkit/references/skill_contract.md</code> 與範本。</p>
+<p class="note">以上是草案；重現紀錄的結果欄取自束帶袋 r3 准入，成本欄目前沒有記錄，以 … 表示。D6 已於 2026-12-21 寫入 skillkit：範本為 <code>agents/shared/skillkit/templates/env_interface.yaml</code> 與 <code>reproduction_record.yaml</code>，契約欄位見 <code>skill_contract.md</code> 第 6 節，以 <code>skillkit.py check-env</code>／<code>check-record</code> 檢查。</p>
 
 <h3>遷移入口：已有同族技能時的 S0</h3>
 <p>OpenSauce 的遷移有四步：檢查適用性（每條標成立、不成立、不確定）、規劃改寫（每個階段決定沿用、改寫或重做）、重綁參考程式、依回饋迭代（失敗先對照已記錄的失敗模式，套用修法，新失敗再診斷）。不成立的條件不會讓整段作廢，agent 會設計一個保留同樣意圖的替代做法。對我們而言，這是 S0 的第二個入口：已有同 verb 技能時，Task Card 改填適用性表與每個 phase 的決定，示範影片只用來確認 phase 順序沒變。之後的 S1–S8 不變。</p>
@@ -1044,7 +1044,7 @@ new_failure_codes: []      evidence: var/runs/packing/tie_bag/r3/</pre>
 </tbody>
 </table>
 </div>
-<p>本版改到的檔案：<code>agents/skillkit/references/skill_contract.md</code>（新）、<code>references/lifecycle.md</code>、<code>SKILL.md</code>、<code>templates/task_card.yaml</code>、<code>templates/round_report.md</code>，以及 <code>agents/commons/recovery_taxonomy.yaml</code>、<code>failures/_template.yaml</code>。九步流程本身沒有增減，只在 S3、S6、S7、S8 多了關卡項。依 12-15 的決策再改：<code>openarm-agentbot</code> 的 <code>registry/cards.py</code>、<code>tools/build_cards.py</code>、兩張 Packing 卡片與測試，<code>agents/commons/failures/pick.yaml</code>、<code>place.yaml</code>，以及上游回報草稿 <code>docs/upstream/vbd_kinematic_reset/</code>。</p>
+<p>本版改到的檔案：<code>agents/shared/skillkit/references/skill_contract.md</code>（新）、<code>references/lifecycle.md</code>、<code>SKILL.md</code>、<code>templates/task_card.yaml</code>、<code>templates/round_report.md</code>，以及 <code>agents/shared/commons/recovery_taxonomy.yaml</code>、<code>failures/_template.yaml</code>。九步流程本身沒有增減，只在 S3、S6、S7、S8 多了關卡項。依 12-15 的決策再改：<code>openarm-agentbot</code> 的 <code>registry/cards.py</code>、<code>tools/build_cards.py</code>、兩張 Packing 卡片與測試，<code>agents/shared/commons/failures/pick.yaml</code>、<code>place.yaml</code>，以及上游回報草稿 <code>docs/upstream/vbd_kinematic_reset/</code>。</p>
 
 <h3 id="decisions">決策：2026-12-15 依建議定案</h3>
 <div class="scroll">
@@ -1083,6 +1083,7 @@ new_failure_codes: []      evidence: var/runs/packing/tie_bag/r3/</pre>
 <li id="ref-16">Xiangyi Li, Yimin Liu, Wenbo Chen et al.. SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks. arXiv:2602.12670, 2026. <a href="https://arxiv.org/abs/2602.12670">https://arxiv.org/abs/2602.12670</a></li>
 <li id="ref-17">內部文件. Agentic skill library 規範參考：OpenArm＋LinkerHand O6 · PyRUA runtime 與離線技能演化（R1–R19）, 2026-12-14. <a href="https://claude.ai/artifact/Swin7M4Mx7Lgb8o6EDL9Pf">https://claude.ai/artifact/Swin7M4Mx7Lgb8o6EDL9Pf</a></li>
 <li id="ref-18">Peiyan Li, Tianyi Xia, Yunfan Lou et al.. From My Robot to Yours: Turning Local Experience into Transferable Robot Skills (OpenSauce). arXiv:2612.17072, 2026. <a href="https://arxiv.org/abs/2612.17072">https://arxiv.org/abs/2612.17072</a>；專案頁 <a href="https://robot-opensauce.github.io/">https://robot-opensauce.github.io/</a></li>
+<li id="ref-19">Rui Li, Zexin He, Chengkai Jin, Zhi Hou, Xingang Pan. AuroRUA: Training VLMs into Open-Source Robot-Use Agents with Reflective Fine-Tuning. arXiv:2612.31345, 2026. <a href="https://arxiv.org/abs/2612.31345">https://arxiv.org/abs/2612.31345</a>；專案頁 <a href="https://auro-rua.github.io/">https://auro-rua.github.io/</a></li>
 </ol>
 <p class="note">內部依據：Pour-Water、Insert-HDMI、Packing 的逐輪報告與 registry；三個專案的事件卡與研究筆記在 <code>docs/research/research_notes/</code>。補充報告另列 RSI、外部技能庫與 DexAgent 的完整文獻。</p>
 </div>

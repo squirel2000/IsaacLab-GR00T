@@ -1,0 +1,52 @@
+packing:
+  task_folders:
+    - agents/shared/skillkit/examples
+    - agents/openarm-agentbot/tasks
+  environment: agents/shared/commons/environments/isaaclab30_openarm_o6.yaml
+  task_slots:
+    openarm-o6-pack-m2-pouch: [pick.pouch.m2_qlatch, place.tray]
+  stage_evidence: {}
+  # Optional per-task analysis overrides (workspace-relative).
+  # analysis:
+  #   openarm-o6-pack-m2-pouch:
+  #     graph: agents/openarm-agentbot/registry/graph_collect_packing_v2.json
+  #     round: agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_rounds/analysis.json
+  #     checks:
+  #       - agents/openarm-agentbot/var/runs/packing/m2_sim_prior/failure_analysis
+  #       - agents/openarm-agentbot/var/runs/packing/m2_sim_prior/pick_tolerance
+  #       - agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_rounds
+  #     recorded_names: {hold_check: hold}
+  #     check_specs: {}  # map check ID to a workspace-relative JSON rule file
+  #     overlays: agents/openarm-agentbot/var/runs/openarm-o6-pack-m2-pouch/overlays/overlays.json
+  # Optional episode paths, relative to workspace root. Defaults resolve the agent workspace key.
+  # episodes:
+  #   task_id: openarm-o6-pack-m2-pouch
+  #   dataset: agents/openarm-agentbot/var/runs/packing/m4_collect/collect/dataset/packing0_agentic_m4
+  #   runs: agents/openarm-agentbot/var/runs/packing/m4_collect/collect/run/episodes
+toybench:
+  path: agents/shared/skillkit/studio/tests/fixtures/toybench
+prompt:
+  command: []
+  timeout: 300
+media:
+  ffmpeg: ffmpeg
+  ffprobe: ffprobe
+  ffmpeg_timeout: 300
+  ffprobe_timeout: 10
+
+# Optional per-task analysis paths under packing.analysis:
+# sweep: repository-relative tolerance analysis.json
+# round: repository-relative rehearsal analysis.json
+# compare: repository-relative paired comparison JSON
+# Setup values under packing.analysis.<task-id> (repository-relative):
+# scene: engines/sim/IsaacLab/asus_isaac/src/asus_lab/tasks/packing_scene_0/packing_scene_0_env_cfg.py
+# setup_episodes: agents/openarm-agentbot/var/runs/packing/m4_collect/collect/run/episodes
+# episode_prefix: "0_"
+# phase_nodes: {reach: plan, pinch: hold, carry: carry, retreat: home}
+
+# Optional USD asset reader. The command must provide an interpreter with pxr.
+# packing.usd (add under the packing mapping above):
+#   usd:
+#     command: [/path/to/python]
+#     env: {}
+#     timeout: 10

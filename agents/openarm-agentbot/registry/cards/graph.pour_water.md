@@ -8,7 +8,7 @@ Kind: graph
 | graph.pour_water.v1 | admitted | True | — | 4150-4199 |
 | graph.pour_water.v2 | admitted | True | — | 4200-4249 |
 | graph.pour_water.v3 | admitted | True | — | 4250-4299 |
-| graph.pour_water.v4 | candidate | True | — | — |
+| graph.pour_water.v4 | admitted | True | — | 4300-4349 |
 
 **Pipelines**
 
@@ -33,12 +33,12 @@ _TODO_
 
 ## Verified parameters
 <!-- card:gen:params -->
-Version: graph.pour_water.v3
+Version: graph.pour_water.v4
 
 | Section | Key | Value |
 | --- | --- | --- |
-| artifact | graph | "registry/graph_pour_water_v3.json" |
-| artifact | md5 | "e6374e97b6f7309736828b70660d97b7" |
+| artifact | graph | "registry/graph_pour_water_v4.json" |
+| artifact | md5 | "e27460196f464237e25620691df3e1ea" |
 <!-- /card:gen:params -->
 _TODO_
 
@@ -84,4 +84,5 @@ _TODO_
 
 | Run | Split | Seeds | Pass/n | Passed | Gate | Report |
 | --- | --- | --- | --- | --- | --- | --- |
+| r1216_v4_fresh | admission | "4300-4349" | 50/50 | True | >= 90 % on fresh seeds (M1 admission) | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
 <!-- /card:gen:evidence -->

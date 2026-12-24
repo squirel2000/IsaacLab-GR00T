@@ -189,6 +189,8 @@ $P -m openarm_agent skill-lint
 
 ### 4.1 Add a skill or policy (new slot)
 
+Reuse on another platform or object writes `registry/records/<slot>/<version>/<date>_<env>.yaml`, checked by `skillkit.py check-record`.
+
 1. **Offline first.** Write a CPU check (geometry, kinematics or force cap) that **reproduces the last failure first,
    then passes the new design**. For reach and clearance use `RoboAPI.move_hand(..., dry_run=True)` or
    `graph/edit/kinematics.py`. No simulator before it passes.
@@ -201,6 +203,9 @@ $P -m openarm_agent skill-lint
    Typical cost; every number cites `[ev:<run>]` or `(file: CONSTANT)`. An LLM may draft it, but `Review:` stays
    `draft` until a person has read it; then `Review: reviewed (<name>, <YYYY-MM-DD>)`. Model card:
    `registry/cards/place.mat.md` (failure mode → counts and evidence → fix → the rule it taught).
+   Then fill `## Contract` (one ```yaml block, schema `skillkit/contract@1`, fields in
+   `agents/shared/skillkit/references/skill_contract.md`; failure codes from `agents/shared/commons/failures/<verb>.yaml`).
+   Full template: `registry/cards/pick.pouch.m2_qlatch.md`. `skill-lint` checks it.
 5. **Dev runs.** Tune and diagnose on dev seeds; every result becomes evidence with `split: "dev"`.
 6. **Admission run.** Take an unused block from `seed-ledger` (section 5), DR on, ≥ 90 % (or the gate written in
    advance in `gate`). Evidence `split: "admission"`, `pins` = the whole BOM.
@@ -420,6 +425,13 @@ What each parameter means physically and where it was verified, e.g. "stops at 2
 Failure mode, counts and fix, each with [ev:<run>].
 ## Typical cost
 Env steps, wall time, LLM tokens, with [ev:<run>]; "not recorded" if unknown.
+## Contract
+Runtime interface: one ```yaml block (schema skillkit/contract@1): verb, agent_stepped, inputs / outputs, pre, post,
+outcomes -> status, budget (steps from rehearsal p99 x 1.5, with source), monitor, requires, binding, couples,
+coupled_with, symptoms (failure code, detect, resume_when), reports, tests, safety.
+Optional design-time applicability example inside the YAML block:
+applies_when:
+  - {id: pouch_visible, cond: "Pouch lies in the head camera view.", check: perception.pouch_sam3, src: spec, ev: "Task spec"}
 ## Evidence
 <!-- card:gen:evidence --> (generated: run | split | seeds | pass/n | passed | gate | report) <!-- /card:gen:evidence -->
 ```

@@ -1,0 +1,13 @@
+# Failure codes for one verb family (copy to failures/<verb>.yaml, e.g. pick.yaml).
+# This file names each code once, with its status and default recovery class, so every skill of the verb returns the
+# same code for the same failure. The skill-specific predicate (signals, numbers) and the resume precondition live in
+# the card's Contract `symptoms` rows, which reference these codes; skill-lint checks that every row's code is here.
+schema: skillkit/failure_signatures@3
+verb: <verb>
+codes:
+  - code: <VERB_SHORT_CODE>              # e.g. PICK_MISS
+    meaning: "<what went wrong, object-centric, e.g. the object did not rise with the hand>"
+    signals: [<sensor row id>]           # deploy-allowed rows from commons/sensors that can detect it
+    status: stalled                      # status enum from recovery_taxonomy.yaml
+    recovery: R2                         # default class from recovery_taxonomy.yaml; a contract row may override
+    seen_in: [<agent>/<task> <round>]    # where it was first observed

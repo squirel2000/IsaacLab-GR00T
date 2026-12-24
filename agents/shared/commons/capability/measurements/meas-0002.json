@@ -1,0 +1,21 @@
+{
+  "id": "meas-0002",
+  "date": "2026-12-10",
+  "library": "sam3",
+  "version": "openarm-agentbot develop (Packing S8 round 2, tray memory)",
+  "pipeline": "'orange tray' mask; the plan look's tray is reused when a view has no tray mask",
+  "key": {
+    "object": "packing_tray",
+    "sensor": "head_cam.rgb+head_cam.depth (sim render)",
+    "calibration": "sim",
+    "view": "head",
+    "lighting": "sim default",
+    "condition": "fixed fixture, views during carry and place",
+    "metric": "tray_pose_drift_mm"
+  },
+  "result": {"max": 0.0, "n_episodes": 100},
+  "verdict": "pass",
+  "threshold": null,
+  "notes": "the tray is a fixed fixture; memory changed 4 of 4,790 cached views, all fixes",
+  "evidence": "agents/openarm-agentbot/docs/milestones/packing/PLAN.md (S8 round-2 fixes)"
+}

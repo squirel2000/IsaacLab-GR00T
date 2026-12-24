@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "agents" / "tools" / "common"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "agents" / "shared" / "tools" / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness" / "core"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness" / "stages"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness" / "web"))

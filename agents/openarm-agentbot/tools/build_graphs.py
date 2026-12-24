@@ -9,6 +9,10 @@ graph.pour_water.v2   = v1 + approach_pick {clear_m: 0.03, component motion.appr
                         a proprio miss -> approach_pick_direct (back to idle, v1 straight line) -> vla_pick.
 graph.bench_approach.direct / .clear: approach_pick -> end (non-deployable), for the no-VLA bench. "clear_m" is in the
 approach args of both (null = the v1 straight path), so both record diag_gt at the handoff.
+graph.pour_water.v4   = v3 + pour_gate {pour_targets: perception, component perception.bottle_cyl.v1}, with
+                        policy.vla_n17_150k.v2 (retrained 150k weights) in place of v1.
+
+    python -m openarm_agent build-graphs --packing  # Packing M3a: graph.collect.packing.v1 (runtime/packing_graph.py)
 """
 import argparse
 import json
@@ -25,6 +29,7 @@ from openarm_agent.registry.skill_registry import Registry  # noqa: E402
 OUT = ROOT / "registry"
 APPROACH = "motion.approach_clear.v1"
 CLEAR_M = 0.03
+VLA_V1, VLA_V2 = "policy.vla_n17_150k.v1", "policy.vla_n17_150k.v2"
 
 
 def graph_v2():
@@ -49,6 +54,8 @@ def graph_v4():
     pour = next(n for n in g["nodes"] if n["id"] == "pour_gate")
     pour["args"]["pour_targets"] = "perception"
     pour["component"].append("perception.bottle_cyl.v1")
+    for n in g["nodes"]:  # retrained weights (2026-12-16): the v1 checkpoint was deleted 2026-12-04
+        n["component"] = [VLA_V2 if c == VLA_V1 else c for c in n["component"]]
     return g
 
 
@@ -78,7 +85,17 @@ def name(g):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="check against the registry and print Registry.impact")
+    ap.add_argument("--packing", action="store_true", help="write and check only the Packing graph")
     a = ap.parse_args()
+    if a.packing:
+        from openarm_agent.runtime.packing_graph import POUCH_SKILLS, graph_for
+
+        reg = Registry(OUT / "registry.json")
+        for g in (graph_for(p, v) for p in POUCH_SKILLS for v in (1, 2, 3)):
+            name(g).write_text(json.dumps(g, indent=1))
+            print(name(g).name, len(g["nodes"]), "nodes", len(g["edges"]), "edges;", check_graph(g) or "ok",
+                  "| registry BOM:", check_graph(g, reg) or "ok")
+        return
     graphs = [graph_v2(), bench("direct"), bench("clear"), graph_v4()]
     reg = Registry(OUT / "registry.json") if a.check else None
     for g in graphs:

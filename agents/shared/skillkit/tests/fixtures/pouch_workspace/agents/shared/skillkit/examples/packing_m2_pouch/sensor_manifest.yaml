@@ -1,0 +1,86 @@
+# Example Sensor Manifest for openarm-o6-pack-m2-pouch. Rows marked proposed were added by the agent and wait for a
+# human; the checker warns about them.
+schema: skillkit/sensor_manifest@1
+task: openarm-o6-pack-m2-pouch
+channels:
+  - id: head_cam
+    status: proposed
+    device: "head RGB-D camera, one lens used (ZED 2i per the M6 plan; may be replaced by a RealSense D435i)"
+    real: true
+    sim: true
+    model: Stereolabs ZED 2i
+    embodiment_cameras: [zed_left]   # rgb_image and depth_image both read zed_left_cam (base_openarm_env_cfg.py:247,255); zed_right is rendered but unused
+    depth: {has: true, range_m: [0.3, 20]}
+    src: suggested
+    conf: med
+    ev: "M6 plan and approved Studio v2 sensor mockup (approximate specification); confirm actual device and range"
+    native: "RGB 640x480 @ 30 Hz + depth (sim render)"
+    derived:
+      - {name: pouch_pose, via: "SAM3 'bag' mask + depth + planar PCA (perception.pouch_sam3.v1)", range: "table area in front of the robot", p95_err: "admission median 6.4 mm, max 13.2 mm", measurement: "packing_m3b_admission"}
+      - {name: tray_pose, via: "SAM3 'orange tray' mask, remembered when missing", range: "fixed fixture", p95_err: "0.0 mm drift over 100 episodes", measurement: "packing_r16_tray_memory"}
+    sim_model: "Isaac Lab head camera, intrinsics verified by render check"
+    noise: {sigma: "depth: ZED 2i datasheet error (< 1 % up to 3 m) to be injected", latency_ms: 33, rate_hz: 30, source: "datasheet (proposed; not yet injected in sim)"}
+    fidelity: F2
+    deploy_allowed: true
+    note: "Until the depth noise model is injected this row is F1 in practice; a human must confirm before signoff."
+  - id: proprio
+    status: confirmed
+    device: "OpenArm joint encoders and O6 finger joint readback"
+    real: true
+    sim: true
+    model: null
+    depth: null
+    native: "26 joint positions @ 30 Hz"
+    derived:
+      - {name: hand_joints, via: "finger and thumb joint positions", range: "joint limits", p95_err: "encoder resolution", measurement: null}
+      - {name: arm_joints, via: "arm joint positions", range: "joint limits", p95_err: "encoder resolution", measurement: null}
+    sim_model: "articulation joint state"
+    noise: {sigma: "encoder quantisation", latency_ms: 0, rate_hz: 30, source: "measured (commanded vs measured thumb gap used by deploy verifiers)"}
+    fidelity: F3
+    deploy_allowed: true
+  - id: wrist_R
+    status: proposed
+    device: "right wrist camera"
+    real: true
+    sim: true
+    model: Intel RealSense D405
+    embodiment_cameras: [right_wrist]
+    depth: {has: true, range_m: [0.07, 0.5]}
+    native: "RGB 640x480 @ 30 Hz (sim also renders depth; no Packing skill reads it)"
+    sim_model: "pinhole f = 10 mm, h_aperture 20 mm (fx 320 px); sim depth has no noise model"
+    fidelity: F1
+    deploy_allowed: false
+    src: human
+    conf: med
+    ev: "Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed at bring-up (may change). Depth range is the D405 datasheet ideal range."
+    note: "Depth is available but unused by the current skills. Re-check model, range and hand-eye calibration on the robot."
+  - id: wrist_L
+    status: proposed
+    device: "left wrist camera"
+    real: true
+    sim: true
+    model: Intel RealSense D405
+    embodiment_cameras: [left_wrist]
+    depth: {has: true, range_m: [0.07, 0.5]}
+    native: "RGB 640x480 @ 30 Hz (sim also renders depth; no Packing skill reads it)"
+    sim_model: "pinhole f = 10 mm, h_aperture 20 mm (fx 320 px); sim depth has no noise model"
+    fidelity: F1
+    deploy_allowed: false
+    src: human
+    conf: med
+    ev: "Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed at bring-up (may change). Depth range is the D405 datasheet ideal range."
+    note: "Configured for later tasks: no Packing phase uses the left hand or this camera. Same device as wrist_R."
+  - id: sim.pouch_nodes
+    status: confirmed
+    device: "simulator: pouch TetMesh nodal positions"
+    real: false
+    sim: true
+    native: "nodal_pos_w"
+    derived:
+      - {name: centroid, via: "mean of nodes", range: "-", p95_err: "exact", measurement: null}
+    sim_model: "ground truth"
+    noise: {sigma: null, latency_ms: null, rate_hz: null, source: "none"}
+    fidelity: F0
+    deploy_allowed: false
+    note: "grader only (grader_predicate); never read by skill code"
+not_measurable: [pinch force at the fingertips, pouch slip inside the pinch, pouch position under the forearm]

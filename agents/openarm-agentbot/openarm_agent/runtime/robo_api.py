@@ -15,15 +15,14 @@ import time
 from typing import Callable, Sequence
 
 import numpy as np
-from scipy.spatial.transform import Rotation
 
 from openarm_agent import GR00T_SCRIPT_ROOT  # noqa: F401  (puts gr00t_script on sys.path)
 from utils import constants as C
-from utils.quaternion_utils import quat_wxyz_to_xyzw, quat_xyzw_to_wxyz
 from utils.skills import _extract_final_poses, create_waypoint
 from utils.trajectory_generators import run_skill_sequence
 from utils.trajectory_player import TrajectoryPlayer
 
+from openarm_agent.runtime import quat
 from openarm_agent.runtime.action_coord import adjust_action_coord
 from openarm_agent.runtime.errors import Blocked
 from openarm_agent.runtime.results import api_call, call_result
@@ -44,10 +43,11 @@ LIFT_THRESHOLD_M = 0.03
 UPRIGHT_MAX_TILT_DEG = 30.0
 
 
-def tilt_deg(quat_wxyz) -> float:
-    """Angle between the object's z axis and world z."""
-    z = Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(quat_wxyz, float))).apply([0.0, 0.0, 1.0])
-    return float(np.degrees(np.arccos(np.clip(z[2], -1.0, 1.0))))
+def tilt_deg(q) -> float:
+    """Angle between the object's z axis and world z (q in the simulator's quaternion order)."""
+    return quat.tilt_deg(q)
+
+
 REACH_POS_TOL_M = 0.01
 REACH_ROT_TOL_DEG = 5.0
 TRAJECTORY_PLAYER_CONFIG = {
@@ -57,24 +57,71 @@ TRAJECTORY_PLAYER_CONFIG = {
 }
 
 
-def compose_rel_pose(obj_pos, obj_quat_wxyz, xyz, rpy_deg) -> tuple[np.ndarray, np.ndarray]:
+class PacedTrajectoryPlayer(TrajectoryPlayer):
+    """TrajectoryPlayer whose movement segments are lengthened so the smoothstep peak speed stays under a cap.
+
+    Packing M2.3c (2026-12-08): a fixed 75-step movement segment over a long transport (0.36 m, peak ~7 mm/step)
+    outran the env's Pink IK (lm_damping 10 caps its per-step correction); the wrist lagged up to 18 cm, then caught
+    up in a fast low sweep into the tray, where the carried pouch clipped the wall and slipped in the pinch.
+    ``max_step_m`` / ``max_step_rad`` cap the peak per-step position / rotation change of a movement segment
+    (smoothstep peak = 1.5 x the mean): n = max(steps_per_movement_segment, ceil(1.5 d / max_step_m),
+    ceil(1.5 theta / max_step_rad)). Grasp and short-shift segments are unchanged; both None = TrajectoryPlayer.
+    """
+
+    def __init__(self, env, initial_obs: dict, max_step_m: float | None = None, max_step_rad: float | None = None,
+                 **kwargs):
+        super().__init__(env, initial_obs=initial_obs, **kwargs)
+        self.max_step_m = max_step_m
+        self.max_step_rad = max_step_rad
+
+    def _determine_segment_times(self, i, num_segments, left_grasp_actives, right_grasp_actives, left_eef_pos,
+                                 right_eef_pos, left_rotations, right_rotations, steps_override=None):
+        if steps_override is not None and steps_override[i + 1] is not None:  # a waypoint that sets its own length
+            return super()._determine_segment_times(i, num_segments, left_grasp_actives, right_grasp_actives, left_eef_pos,
+                                                    right_eef_pos, left_rotations, right_rotations, steps_override)
+        times = super()._determine_segment_times(i, num_segments, left_grasp_actives, right_grasp_actives,
+                                                 left_eef_pos, right_eef_pos, left_rotations, right_rotations)
+        is_grasp = (left_grasp_actives[i] != left_grasp_actives[i + 1]
+                    or right_grasp_actives[i] != right_grasp_actives[i + 1])
+        if is_grasp or len(times) != self.steps_per_movement_segment or (self.max_step_m is None and self.max_step_rad is None):
+            return times
+        n = paced_segment_steps(
+            self.steps_per_movement_segment,
+            max(np.linalg.norm(left_eef_pos[i + 1] - left_eef_pos[i]), np.linalg.norm(right_eef_pos[i + 1] - right_eef_pos[i])),
+            max((left_rotations[i + 1] * left_rotations[i].inv()).magnitude(),
+                (right_rotations[i + 1] * right_rotations[i].inv()).magnitude()),
+            self.max_step_m, self.max_step_rad)
+        return np.linspace(0, 1, n, endpoint=(i == num_segments - 1))
+
+
+def paced_segment_steps(base_steps: int, dist_m: float, angle_rad: float, max_step_m: float | None,
+                        max_step_rad: float | None) -> int:
+    """Movement segment length so the smoothstep peak (1.5 x mean step) stays within the caps."""
+    n = base_steps
+    if max_step_m:
+        n = max(n, int(np.ceil(1.5 * dist_m / max_step_m)))
+    if max_step_rad:
+        n = max(n, int(np.ceil(1.5 * angle_rad / max_step_rad)))
+    return n
+
+
+def compose_rel_pose(obj_pos, obj_quat, xyz, rpy_deg) -> tuple[np.ndarray, np.ndarray]:
     """World EEF pose from an object pose and an object-frame offset (UnifiedPickPlaceSkill convention)."""
-    obj_rot = Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(obj_quat_wxyz, dtype=float)))
-    pos = np.asarray(obj_pos, dtype=float) + obj_rot.apply(np.asarray(xyz, dtype=float))
-    rot = obj_rot * Rotation.from_euler("xyz", np.asarray(rpy_deg, dtype=float), degrees=True)
-    return pos, quat_xyzw_to_wxyz(rot.as_quat())
+    return quat.compose_rel_pose(obj_pos, obj_quat, xyz, rpy_deg)
 
 
 OBJECT_POSE_OBS_KEYS = {"mug": "mug_pose", "mat": "mug_mat_pose", "bottle": "bottle_pose", "cabinet": "cabinet_pose"}
-# Pour-Water's cabinet observation is the fixed tabletop frame.
-POUR_TABLE_POSE = {"pos": (0., 0., .6), "quat": (1., 0., 0., 0.)}
+# Pour-Water's cabinet observation is the fixed tabletop frame: WorkTable init pos (0.36, 0, 0) plus the
+# table_frame "tabletop" offset (0, 0, 0.6) in pour_water_env_cfg.py. Not (0, 0, 0.6): that drops the table's x and
+# put the bottle place target 361 mm off (v4 smoke 2026-12-16, arm flung the bottle off the table).
+POUR_TABLE_POSE = {"pos": (.36, 0., .6), "quat": tuple(quat.identity())}
 
 
 class _PoseRow:
-    """Mimics obs["scene_obs"][key] for one env: [0].cpu().numpy() -> (7,) pos + quat wxyz."""
+    """Mimics obs["scene_obs"][key] for one env: [0].cpu().numpy() -> (7,) pos + quat (simulator order)."""
 
-    def __init__(self, pos, quat_wxyz):
-        self.row = np.concatenate([np.asarray(pos, dtype=float), np.asarray(quat_wxyz, dtype=float)])
+    def __init__(self, pos, q):
+        self.row = np.concatenate([np.asarray(pos, dtype=float), np.asarray(q, dtype=float)])
 
     def __getitem__(self, index):
         return self
@@ -177,10 +224,14 @@ class RoboAPI:
         self.log.begin_episode(seed, objects={name: self._gt_pose(name) for name in self._object_names()}, **info)
         return {"objects": self._object_names()}
 
+    def sync(self):
+        """Re-read commanded poses and the TrajectoryPlayer from the current obs (after steps outside the API)."""
+        self._sync_from_obs()
+
     def _sync_from_obs(self):
         obs = self.backend.obs
         data = TrajectoryPlayer.extract_task_specific_obs_data(obs)
-        self.player = TrajectoryPlayer(self.backend.env, initial_obs=obs, **self.player_config)
+        self.player = PacedTrajectoryPlayer(self.backend.env, initial_obs=obs, **self.player_config)
         self.poses = {
             "left_eef_pos": data["left_eef_pos"], "left_eef_quat": data["left_eef_quat"], "left_grasp_active": False,
             "left_grasp_pattern": None, "left_release_pattern": "open",
@@ -205,13 +256,14 @@ class RoboAPI:
     # ------------------------------------------------------------------ perception
     @api_call("perception", "free")
     def obj_pose(self, name: str) -> dict:
-        """Object pose in world: pos (m), quat (wxyz), yaw_deg. Source: ground truth or pose_source."""
+        """Object pose in world: pos (m), quat (simulator order, see runtime/quat.py), yaw_deg. Source: ground truth
+        or pose_source."""
         t0 = time.monotonic()
         pose = self.pose_source(name) if self.pose_source is not None else self._gt_pose(name)
         result = {
             "pos": np.asarray(pose["pos"], dtype=float),
             "quat": np.asarray(pose["quat"], dtype=float),
-            "yaw_deg": float(Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(pose["quat"], float))).as_euler("xyz", degrees=True)[2]),
+            "yaw_deg": quat.yaw_deg(pose["quat"]),
             "source": "estimate" if self.pose_source is not None else "ground_truth",
         }
         self.log.call("obj_pose", {"name": name}, result, time.monotonic() - t0)
@@ -291,6 +343,19 @@ class RoboAPI:
         self.log.call("run_skills", {"flow": list(flow), "continuation": continuation, "pose_offsets": pose_offsets,
                                      "object_poses": object_poses}, result, time.monotonic() - t0, steps)
         return result
+
+    def play_waypoints(self, waypoints: list, continuation: bool = False, settle_steps: int = 0) -> int:
+        """Play precomputed waypoints (e.g. a whole collector flow from runtime.trace.flow_waypoints) unchanged.
+
+        Not an agent call: the task runner uses it so the motion is byte-for-byte the collector's. Commanded poses
+        follow the last waypoint.
+        """
+        t0 = time.monotonic()
+        steps = self._play(waypoints, continuation=continuation, settle_steps=settle_steps)
+        self.poses = {**self.poses, **_extract_final_poses(waypoints)}
+        self.log.call("play_waypoints", {"waypoints": len(waypoints), "continuation": continuation}, {"steps": steps},
+                      time.monotonic() - t0, steps)
+        return steps
 
     @api_call("motion", "steps")
     def run_skill_to_approach(self, skill: str, continuation: bool = False, pose_offsets: dict | None = None,
@@ -526,7 +591,7 @@ class RoboAPI:
             robot = self.backend.env.scene["robot"]
         except (AttributeError, KeyError, TypeError):
             return {}
-        q = robot.data.joint_pos[0].cpu().numpy()
+        q = getattr(robot.data.joint_pos, "torch", robot.data.joint_pos)[0].cpu().numpy()
         return {n: round(float(q[i]), 4) for i, n in enumerate(robot.data.joint_names)
                 if n.startswith("openarm_left_joint")}
 
@@ -537,9 +602,7 @@ class RoboAPI:
     @staticmethod
     def _pose_error(side, data, command):
         pos_err = float(np.linalg.norm(data[f"{side}_eef_pos"] - command[f"{side}_eef_pos"]))
-        r_cmd = Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(command[f"{side}_eef_quat"], float)))
-        r_now = Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(data[f"{side}_eef_quat"], float)))
-        rot_err = float(np.rad2deg((r_now * r_cmd.inv()).magnitude()))
+        rot_err = quat.angle_deg(data[f"{side}_eef_quat"], command[f"{side}_eef_quat"])
         return {
             "reached": pos_err <= REACH_POS_TOL_M and rot_err <= REACH_ROT_TOL_DEG,
             "pos_err_m": pos_err,

@@ -1,0 +1,40 @@
+# Failure codes of the pick verb family. Predicates with numbers are in each card's Contract symptoms.
+schema: skillkit/failure_signatures@3
+verb: pick
+codes:
+  - code: PICK_MISS
+    meaning: "the object did not rise with the hand: it still lies where it was at the plan"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: stalled
+    recovery: R2
+    seen_in: [openarm-agentbot/packing R11, openarm-agentbot/packing pouch_admission_r2 9154]
+  - code: PICK_MISS_HIDDEN
+    meaning: "a missed object is hidden under the hand, so the hold check cannot see it on the table"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: uncertain
+    recovery: R0
+    seen_in: [openarm-agentbot/packing R11]
+  - code: PICK_SLIP
+    meaning: "the object rose a little, then slid out of the closed hand"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: stalled
+    recovery: R2
+    seen_in: [openarm-agentbot/packing R6]
+  - code: PICK_UNREACHABLE
+    meaning: "no grasp yaw and approach path reaches the object inside the joint limits"
+    signals: [proprio.arm_joints]
+    status: unreachable
+    recovery: R5
+    seen_in: [openarm-agentbot/packing M2 reach study]
+  - code: PICK_NOT_FOUND
+    meaning: "the target object is not seen lying on the table"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: invalid_input
+    recovery: R0
+    seen_in: [openarm-agentbot/packing multi-world n4 (over-exposed images)]
+  - code: PICK_WRONG_OBJECT
+    meaning: "the hand holds another object: the target still lies on the table"
+    signals: [head_cam.rgb, head_cam.depth, wrist_cam.rgb, wrist_cam.depth]
+    status: stalled
+    recovery: R2
+    seen_in: [openarm-agentbot/packing Isaac Lab 3.0 new layout 8012]

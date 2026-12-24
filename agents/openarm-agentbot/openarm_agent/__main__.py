@@ -1,8 +1,9 @@
 """Single entry point: python -m openarm_agent <command> [args...]
 
-Run with the agent root (agents/openarm-agentbot) on PYTHONPATH. Simulator commands (run, bench-grasp, train-rrl,
-bench-rrl) start Isaac Sim, need the Isaac Python and must be started from engines/sim/IsaacLab; tools/chain_local.sh
-does that for deployed runs. `python -m openarm_agent <command> --help` shows each command's own options.
+Run with the agent root (agents/openarm-agentbot) on PYTHONPATH. Simulator commands (run, collect, packing,
+bench-grasp, train-rrl, bench-rrl) start Isaac Sim, need the Isaac Python and must be started from
+engines/sim/IsaacLab; tools/chain_local.sh does that for deployed Pour-Water runs. `packing` needs Isaac Lab 3.0
+(that checkout's .venv/bin/python); the Pour-Water commands need the 2.3.2 snapshot. `python -m openarm_agent <command> --help` shows each command's own options.
 """
 import os
 import runpy
@@ -14,6 +15,7 @@ TOOLS = Path(__file__).resolve().parents[1] / "tools"
 COMMANDS = {
     "run": ("module", "openarm_agent.runtime.runner", "Pour-Water episodes: skills, VLA segments, execution graph (GUI)"),
     "collect": ("module", "openarm_agent.runtime.runner", "collect Pour-Water training episodes with scripted skills (GUI)"),
+    "packing": ("module", "openarm_agent.runtime.task_runner", "Packing episodes like data_collect_agent.py + sidecar (Isaac Lab 3.0, GUI)"),
     "bench-grasp": ("module", "openarm_agent.bench.grasp_bench", "grasp robustness benchmark, SOP step 4 (GUI)"),
     "train-rrl": ("module", "openarm_agent.rl_grasp.train", "train the residual RL grasp (GUI)"),
     "bench-rrl": ("module", "openarm_agent.rl_grasp.bench_residual", "benchmark a residual RL checkpoint (GUI)"),

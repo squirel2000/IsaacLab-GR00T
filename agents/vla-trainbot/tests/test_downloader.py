@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "agents" / "tools" / "common"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "agents" / "shared" / "tools" / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness" / "core"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness" / "stages"))
 

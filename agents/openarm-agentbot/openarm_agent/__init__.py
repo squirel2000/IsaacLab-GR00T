@@ -11,6 +11,20 @@ from pathlib import Path
 # whose working tree has local edits we must not touch).
 from openarm_agent.workspace import ws_path
 
-GR00T_SCRIPT_ROOT = Path(os.environ["OPENARM_GR00T_SCRIPT_ROOT"]) if os.environ.get("OPENARM_GR00T_SCRIPT_ROOT") else ws_path("isaaclab") / "scripts/gr00t_script"
+SNAPSHOTS = Path.home() / "Gits/openarm_agent_snapshot"
+
+
+def _gr00t_script_root() -> Path:
+    if os.environ.get("OPENARM_GR00T_SCRIPT_ROOT"):
+        return Path(os.environ["OPENARM_GR00T_SCRIPT_ROOT"])
+    root = ws_path("isaaclab") / "scripts/gr00t_script"
+    if (root / "utils/trajectory_player.py").is_file():  # git leaves the empty folders behind
+        return root
+    # Isaac Lab from f02a8534 on has no gr00t_script: the skills use a frozen copy of the last commit that has it, made by
+    # git -C engines/sim/IsaacLab archive 7026190e scripts/gr00t_script | tar x --strip-components=2 -C <copy>
+    return SNAPSHOTS / "gr00t_script_7026190e"
+
+
+GR00T_SCRIPT_ROOT = _gr00t_script_root()
 if str(GR00T_SCRIPT_ROOT) not in sys.path:
     sys.path.insert(0, str(GR00T_SCRIPT_ROOT))

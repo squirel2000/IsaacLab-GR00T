@@ -1258,6 +1258,26 @@ def load_dispositions(ctx: Ctx, tid: str, n: int) -> dict:
     return dict((t or {}).get("dispositions") or {})
 
 
+def load_orchestrator_findings(ctx: Ctx, tid: str, n: int) -> list:
+    t = load_json(triage_path(ctx, tid, n))
+    return list((t or {}).get("orchestrator_findings") or [])
+
+
+SEVERITIES = ("P0", "P1", "P2", "P3")
+
+
+def parse_added_finding(spec_: str, fid: str) -> dict:
+    """`P2|location|what is wrong|how to fix (optional)` -> a finding in the reviewer's shape."""
+    parts = [x.strip() for x in spec_.split("|")]
+    if len(parts) < 3 or parts[0] not in SEVERITIES or not parts[1] or not parts[2]:
+        raise Refused(f"--add needs 'P0..P3|location|what is wrong|how to fix (optional)', got {spec_!r}")
+    fix = parts[3] if len(parts) > 3 and parts[3] else "see the impact"
+    return {"finding_id": fid, "severity": parts[0], "confidence": "confirmed", "location": parts[1],
+            "evidence": "Orchestrator observation (outside the reviewer's evidence)", "impact": parts[2],
+            "suggested_fix": fix, "validation": "re-run every validation command; the Orchestrator re-checks it",
+            "source": "orchestrator"}
+
+
 def validation_marker(rec: dict) -> str:
     return f"validation {rec['task_id']} r{rec['round']} {rec['fingerprint'][:12]}"
 
@@ -1782,9 +1802,9 @@ def _finalize_round(ctx: Ctx, st: dict, pk: dict, rnd: int, handoff, source: str
     return rec
 
 
-def findings_markdown(review: dict, accepted: list[str], rnd: int) -> str:
-    fs = [f for f in review["findings"] if f["finding_id"] in accepted]
-    out = [f"\n## Accepted review findings to fix (review r{rnd})",
+def findings_markdown(review: dict, accepted: list[str], rnd: int, extra: list | None = None) -> str:
+    fs = [f for f in list(review["findings"]) + list(extra or []) if f["finding_id"] in accepted]
+    out = [f"\n## Accepted findings to fix (review r{rnd}; O-ids come from the Orchestrator)",
            "Fix exactly these; do not expand scope. Re-run every validation command."]
     for f in fs:
         out.append(f"- {f['finding_id']} [{f['severity']}/{f['confidence']}] at {f['location']}: {f['impact']}\n"
@@ -1992,7 +2012,17 @@ def cmd_triage(ctx: Ctx, args) -> int:
     if probs:
         raise Refused("; ".join(probs))
     prior = load_dispositions(ctx, tid, n)
-    findings = {f["finding_id"]: f for f in rv["review"]["findings"]}
+    added = load_orchestrator_findings(ctx, tid, n)
+    new_added = []
+    if args.add:
+        if n >= int(ctx.cfg["workflow"]["max_fix_rounds"]):
+            raise Refused("no fix round left for Orchestrator findings; put them in the next task instead")
+        for spec_ in args.add:
+            f = parse_added_finding(spec_, f"O-{len(added) + len(new_added) + 1:03d}")
+            new_added.append(f)
+            decisions[f["finding_id"]] = {"decision": "accept", "reason": "Orchestrator finding"}
+    added += new_added
+    findings = {f["finding_id"]: f for f in list(rv["review"]["findings"]) + added}
     unknown = set(decisions) - set(findings)
     missing = set(findings) - set(decisions) - set(prior)
     if unknown:
@@ -2009,8 +2039,10 @@ def cmd_triage(ctx: Ctx, args) -> int:
         d["at"] = now()
     prior.update(decisions)
     save_json(triage_path(ctx, tid, n), {"task_id": tid, "round": n, "review_sha": st.get("review_sha"),
-                                         "dispositions": prior})
+                                         "dispositions": prior, "orchestrator_findings": added})
     lines = [f"Disposition of {tid} review r{n} ({now()}):"]
+    lines += [f"- r{n}/{f['finding_id']} added by the Orchestrator [{f['severity']}] {f['location']}: {f['impact']}"
+              for f in new_added]
     lines += [f"- r{n}/{fid}: **{d['decision']}**" + (f" — {d['reason']}" if d['reason'] else "") for fid, d in decisions.items()]
     append_entry(ctx.cdir / "REVIEW.md", f"disposition {tid} r{n} {hashlib.sha1(json.dumps(decisions, sort_keys=True).encode()).hexdigest()[:8]}",
                  "\n".join(lines))
@@ -2064,7 +2096,7 @@ def cmd_fix(ctx: Ctx, args) -> int:
         accepted = [fid for fid, d in disp.items() if d["decision"] == "accept"]
         if not accepted:
             raise Refused("no accepted findings to fix; run `gate`")
-        findings_md = findings_markdown(rv["review"], accepted, n)
+        findings_md = findings_markdown(rv["review"], accepted, n, load_orchestrator_findings(ctx, tid, n))
     if st["write_owner"] not in ("none", "claude"):
         raise Refused(f"write_owner is {st['write_owner']}")
     wt = ctx.bind(pk["worktree"])
@@ -2947,6 +2979,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--accept", help="comma-separated finding ids")
     s.add_argument("--defer", action="append", help='R-003="reason" (P2/P3 only)')
     s.add_argument("--reject", action="append", help='R-004="reason"')
+    s.add_argument("--add", action="append",
+                   help="Orchestrator finding, accepted for the next fix round: 'P2|location|what is wrong|how to fix'")
     s = sub.add_parser("verify", help="re-check a manual/interrupted round and record evidence")
     s.add_argument("task_id")
     s.add_argument("--ready", action="store_true")

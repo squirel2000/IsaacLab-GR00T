@@ -88,4 +88,4 @@ Both `poller.py` and `render.py` are intentionally ignorant of "RLDX-1" or "GR00
 know the `RunSpec` shape. Adding a third model's training run is a data change in `runs.py`, not
 a new dashboard. GPU selection and box-wide rules (what counts as idle, how batches split
 across GPU counts) are a separate, even-more-general layer — see
-`agents/tools/common/README.md`.
+`agents/shared/tools/common/README.md`.

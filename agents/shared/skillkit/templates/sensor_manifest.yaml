@@ -1,0 +1,25 @@
+# Sensor Manifest template (skillkit/sensor_manifest@1)
+# One row per channel. Humans write rows; an agent may add rows with status: proposed.
+# Fidelity: F0 real robot cannot measure it | F1 measurable, simulated ideal | F2 simulated with measured
+# noise/latency/rate | F3 F2 + sim-to-real gap checked on real data. deploy_allowed requires real: true and >= F2.
+# Anything not listed here is treated as not measurable.
+
+schema: skillkit/sensor_manifest@1
+task: <task id>
+channels:
+  - id: <device>.<stream>                 # e.g. zed2i.rgb_left
+    status: confirmed                     # confirmed | proposed
+    device: "<model>"
+    model: null                           # vendor + model; required for real cameras
+    depth: null                           # cameras: {has: bool, range_m: [min, max]}
+    real: true                            # available on the real robot
+    sim: true                             # available in the simulator
+    native: "<raw output: type, resolution, rate>"
+    derived:                              # quantities computed from it, each with its measured error
+      - {name: <quantity>, via: "<pipeline>", range: "<valid range>", p95_err: "<value unit>", measurement: null}
+    sim_model: "<how the simulator produces it>"
+    noise: {sigma: null, latency_ms: null, rate_hz: null, source: "<datasheet | measured | none>"}
+    fidelity: F2
+    deploy_allowed: true
+    note: ""
+not_measurable: []                        # quantities the task might want but no channel gives

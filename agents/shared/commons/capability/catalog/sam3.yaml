@@ -1,0 +1,18 @@
+# Model card written by the team (normalised wording; no vendor claims). Facts here are inputs to hard filters;
+# whether it works for a given object / sensor / condition is a measurement, not a catalog field.
+schema: skillkit/catalog@1
+library: sam3
+role: text-prompted instance segmentation
+adapter: agents/openarm-agentbot/openarm_agent/perception/sam3_server.py
+inputs: "RGB image + text prompt"
+outputs: "instance masks + scores"
+needs_cad: false
+handles_symmetric_objects: n/a
+vram_gb: null            # fill from a measurement record, not from the vendor page
+licence: null
+known_failure_modes:
+  - "a thin object under the hand can disappear from every view (Packing: bag slid under another bag)"
+  - "an object held near the wrist is hard to separate from the hand in head depth"
+used_by:
+  - "perception.pouch_sam3.v1 (Packing): 'bag' mask + depth + planar PCA -> pouch pose"
+  - "tray pose (Packing): 'orange tray' mask, remembered when missing"

@@ -36,7 +36,7 @@ VLA_MONITOR = ROOT / "agents" / "vla-trainbot" / "harness" / "stages"
 VLA_CORE = ROOT / "agents" / "vla-trainbot" / "harness" / "core"
 # training_monitor.py imports `pegasus` and its sibling `pipeline_*` modules at module scope,
 # so both directories have to be importable before it can be loaded.
-COMMON_TOOLS = ROOT / "agents" / "tools" / "common"
+COMMON_TOOLS = ROOT / "agents" / "shared" / "tools" / "common"
 
 # Runs this agent knows about — pulled from runs.py's RunSpec registry, not duplicated here.
 # A second copy of this table (paths included) drifted from runs.py: it still pointed at the

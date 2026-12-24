@@ -328,6 +328,40 @@ class Iteration(Base):
         self.assertIn("limit reached", r.stderr)
 
 
+class OrchestratorFindings(Base):
+    def test_added_findings_reach_the_fix_prompt_and_block_the_gate_until_fixed(self):
+        self.plan()
+        self.assertEqual(self.da("dispatch", "TASK-001").returncode, 0)
+        self.assertEqual(self.da("review", "TASK-001", FAKE_REVIEW="pass").returncode, 0)
+        r = self.da("triage", "TASK-001", "--add", "P9|x|y")
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("--add needs", r.stderr)
+        r = self.da("triage", "TASK-001", "--add", "P2|web/app.js:10|videos do not play|transcode to VP9")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        tri = json.loads((self.repo / "docs/agent/tasks/TASK-001/triage-r0.json").read_text())
+        self.assertEqual(tri["dispositions"]["O-001"]["decision"], "accept")
+        self.assertEqual(tri["orchestrator_findings"][0]["source"], "orchestrator")
+        self.assertIn("O-001", (self.repo / "docs/agent/REVIEW.md").read_text())
+        r = self.da("gate", "TASK-001")
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("[FAIL] no accepted-but-unfixed findings", r.stdout)
+        self.assertEqual(self.da("fix", "TASK-001").returncode, 0, self.status())
+        prompt = (self.repo / "docs/agent/var/TASK-001/prompt-r1.md").read_text()
+        self.assertIn("O-001", prompt)
+        self.assertIn("videos do not play", prompt)
+        self.assertEqual(self.da("review", "TASK-001", FAKE_REVIEW="pass").returncode, 0)
+        self.assertEqual(self.da("gate", "TASK-001").returncode, 0)
+
+    def test_add_refused_when_no_fix_round_is_left(self):
+        self.set_cfg("workflow", "max_fix_rounds", "0")
+        self.plan()
+        self.assertEqual(self.da("dispatch", "TASK-001").returncode, 0)
+        self.assertEqual(self.da("review", "TASK-001", FAKE_REVIEW="pass").returncode, 0)
+        r = self.da("triage", "TASK-001", "--add", "P3|a|b")
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("no fix round left", r.stderr)
+
+
 class Recovery(Base):
     def test_resume_detects_interrupted_executor(self):
         self.plan()

@@ -14,7 +14,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent / "harness" / "core"))
-sys.path.insert(0, str(HERE.parent.parent / "tools" / "common"))
+sys.path.insert(0, str(HERE.parent.parent / "shared" / "tools" / "common"))
 
 import training_plugin as tp  # noqa: E402
 import fluxvla_plugin as base_mod  # noqa: E402

@@ -1,0 +1,10 @@
+{
+  "episodes": 5,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "threshold": 0.8,
+  "suggested": "Confirm threshold"
+}

@@ -1,0 +1,26 @@
+# Sensor rows for the head stereo camera. A task's sensor_manifest.yaml cites these rows by id and adds only
+# task-specific derived quantities. Fidelity: F0 sim-only | F1 measurable, ideal in sim | F2 measured noise,
+# latency and rate injected | F3 F2 + sim-to-real gap checked on real data. deploy_allowed needs real and >= F2.
+schema: skillkit/sensor_rows@1
+device: ZED 2i (head)
+rows:
+  - id: head_cam.rgb
+    status: proposed
+    real: true
+    sim: true
+    native: "RGB 640x480 @ 30 Hz (sim: CameraLeft under the ZED_X prim)"
+    sim_model: "Isaac Lab CameraCfg render"
+    noise: {sigma: "no image-noise model; appearance varies only through lighting / material DR", latency_ms: 33, rate_hz: 30, source: "frame period"}
+    fidelity: F2
+    deploy_allowed: true
+    note: "rate and latency match the real camera; a human must confirm that DR covers the real appearance"
+  - id: head_cam.depth
+    status: proposed
+    real: true
+    sim: true
+    native: "depth 640x480 @ 30 Hz (sim render)"
+    sim_model: "ideal render depth"
+    noise: {sigma: "datasheet: < 1 % of range up to 3 m (not yet injected)", latency_ms: 33, rate_hz: 30, source: datasheet}
+    fidelity: F1
+    deploy_allowed: false
+    note: "becomes F2 once the depth-noise model is injected in sim and checked against real frames"

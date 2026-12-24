@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "agents" / "tools"))
+sys.path.insert(0, str(ROOT / "agents" / "shared" / "tools"))
 
 from workspace_paths import ws_path  # noqa: E402
 

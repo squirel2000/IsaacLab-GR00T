@@ -1,0 +1,34 @@
+# Failure codes of the place verb family (carry to the target and release). Predicates are in the cards' Contracts.
+schema: skillkit/failure_signatures@3
+verb: place
+codes:
+  - code: PLACE_DROP
+    meaning: "the carried object fell out of the hand outside the target during the carry"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: stalled
+    recovery: R2
+    seen_in: [openarm-agentbot/packing R12 round 2]
+  - code: PLACE_DROP_INTO_TARGET
+    meaning: "the object fell during the carry but landed inside the target"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: reached
+    recovery: R1
+    seen_in: [openarm-agentbot/packing M3a injected drops]
+  - code: PLACE_OUTSIDE
+    meaning: "after the release the object lies outside the target"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: stalled
+    recovery: R2
+    seen_in: [openarm-agentbot/packing pouch_admission_r3 9442, multi-world n4 9401]
+  - code: PLACE_OVER_WALL
+    meaning: "the hanging object catches the target's rim while crossing it"
+    signals: [head_cam.rgb, head_cam.depth, proprio.arm_joints]
+    status: stalled
+    recovery: R2
+    seen_in: [openarm-agentbot/packing M2.3b 2017]
+  - code: PLACE_TARGET_NOT_FOUND
+    meaning: "the target container is not seen, so the place pose cannot be computed"
+    signals: [head_cam.rgb, head_cam.depth]
+    status: invalid_input
+    recovery: R0
+    seen_in: [openarm-agentbot/packing multi-world n4 (white background, over-exposure)]

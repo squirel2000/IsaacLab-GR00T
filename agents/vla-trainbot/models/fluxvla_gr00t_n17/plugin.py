@@ -15,7 +15,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parent.parent.parent / "harness" / "core"))
-sys.path.insert(0, str(_HERE.parents[3] / "tools" / "common"))
+sys.path.insert(0, str(_HERE.parents[3] / "shared" / "tools" / "common"))
 from fluxvla_plugin import FluxVLAPluginBase  # noqa: E402
 # Re-exported for test_fluxvla_gr00t_n17_plugin.py, which patches flux.dataset_fetch / flux.pg
 # (the same module objects the base class uses).

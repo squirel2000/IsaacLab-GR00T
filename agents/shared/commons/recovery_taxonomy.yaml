@@ -1,0 +1,41 @@
+# Node status, precondition results and recovery classes shared by every agent.
+# A node returns one domain outcome (its graph edge, e.g. held / missed) AND the status class of that outcome below.
+# Tools return an enumerated failure code; failures/<verb>.yaml maps each code to a status and a recovery class.
+# Never match on free-text error strings.
+schema: skillkit/recovery_taxonomy@2
+
+status:                     # what a node's outcome means, whatever the domain label (Recursia Fig. 2)
+  reached:               "the node's post-condition holds on deploy signals"
+  stalled:               "progress stopped before the post-condition (contact jam, IK lag, no motion)"
+  unreachable:           "the target is outside reach, joint limits or the collision world"
+  budget_exhausted:      "step / time / retry budget used up"
+  constraint_violation:  "a safety or contract limit was hit (force, workspace, GT leak)"
+  invalid_input:         "an input is missing, stale or out of its declared range"
+  uncertain:             "the evidence does not decide; never treated as reached"
+
+precondition:               # result of the check a node runs before it acts (and that a recovery must pass to resume)
+  ready:     "every precondition holds on deploy signals"
+  not_ready: "a precondition fails; the failing one is named"
+  uncertain: "the signals do not decide (occlusion, out-of-range input): re-perceive (R0) before anything else"
+
+classes:
+  R0:  {name: re-perceive,        action: "look again (new view, prompt fallback, memory) before acting"}
+  R1:  {name: bounded retry,      action: "repeat the same node, at most max_retries"}
+  R2:  {name: adjust or regrasp,  action: "change a bound parameter (offset, closure) and retry"}
+  R3:  {name: re-place,           action: "put the object back to a known pose, then resume"}
+  R4:  {name: restore object state, action: "undo a state change (re-open, re-orient) before resuming"}
+  R5:  {name: exit and safe reset, action: "release, retreat to the safe pose, mark the episode failed"}
+  R6:  {name: defer or reorder,   action: "move the node later in the plan when its precondition is missing"}
+  R7:  {name: learned recovery,   action: "hand over to a recovery policy with its own admission record"}
+  R8:  {name: replan,             action: "ask the planner for a new graph from the current state; goals already met are kept"}
+  R9:  {name: ask a human,        action: "request intervention; the intervention is logged as DAgger data"}
+  R10: {name: abort,              action: "stop the task; safety or repeated failure"}
+
+rules:
+  max_retries_default: 2
+  retry_budget_scope: per node per episode
+  escalation: "R0 -> R1 -> R2 -> R5; R8/R9 only when the graph allows them"
+  resume_gate: "a recovery ends with the NEXT node's precondition check; resume only on ready"
+  same_symptom_twice: "the same failure code on the same object twice in one episode -> stop recovering it, escalate (R8/R9/R5)"
+  uncertain_is_not_success: "status uncertain never takes a success edge"
+  every_retry_logged: true

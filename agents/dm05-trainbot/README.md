@@ -43,9 +43,9 @@ HTTP/WebSocket — **never SSH**:
 - Do **not** try to reach Pegasus by switching Wi-Fi networks (`nmcli con up CJ86GJI4_5G`) or by adding host
   routes: from asus-4090 the SOCKS5 tunnel above is the only path (the jump host `gallop-lab-server` is on the lab
   LAN, 192.168.32.x). A `ConnectTimeout` on `/pegasus/login` means the tunnel is down or `ALL_PROXY` /
-  `REQUESTS_CA_BUNDLE` are not exported — run `source agents/tools/common/pegasus_env.sh`.
-  `agents/tools/common/wifi_switch.py` is a Windows-laptop-era tool and is irrelevant for Pegasus.
-  See `agents/tools/common/README.md`, "Reaching Pegasus".
+  `REQUESTS_CA_BUNDLE` are not exported — run `source agents/shared/tools/common/pegasus_env.sh`.
+  `agents/shared/tools/common/wifi_switch.py` is a Windows-laptop-era tool and is irrelevant for Pegasus.
+  See `agents/shared/tools/common/README.md`, "Reaching Pegasus".
 - The tunnel's jump host (`gallop-lab-server`) is a single point of failure: its Wi-Fi
   driver kernel-panicked the host for 43 hours on 2026-08-31. Measured transfer speed is
   6.64 MB/s single-file. Every transfer must be resumable and every training run detached.
@@ -53,7 +53,7 @@ HTTP/WebSocket — **never SSH**:
 ## Pegasus transport, verified end-to-end
 
 Pegasus is never reached over SSH. All access goes through Jupyter's own HTTP/WebSocket
-API, wrapped by `agents/tools/common/pegasus.py` (`connect()` opens the kernel, `run()`
+API, wrapped by `agents/shared/tools/common/pegasus.py` (`connect()` opens the kernel, `run()`
 executes on it). SSH is used for exactly one thing: `~/bin/oa-proxy` tunnels to
 `gallop-lab-server` and opens a SOCKS5 listener on `127.0.0.1:1080` — that listener, not
 an SSH session to Pegasus itself, is the transport `pegasus.py` rides on. The PAC file
@@ -68,11 +68,11 @@ export ALL_PROXY=socks5h://127.0.0.1:1080
 ```
 
 For TLS, prefer pointing `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` at a bundle that
-includes `agents/tools/common/asus-corpnet-ca.pem` — this gets verified TLS with no root
+includes `agents/shared/tools/common/asus-corpnet-ca.pem` — this gets verified TLS with no root
 access needed:
 
 ```bash
-cat /etc/ssl/certs/ca-certificates.crt agents/tools/common/asus-corpnet-ca.pem \
+cat /etc/ssl/certs/ca-certificates.crt agents/shared/tools/common/asus-corpnet-ca.pem \
     > ~/.config/oa-server-proxy/ca-bundle-with-asus.pem
 export REQUESTS_CA_BUNDLE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
 export SSL_CERT_FILE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
@@ -81,7 +81,7 @@ export SSL_CERT_FILE=~/.config/oa-server-proxy/ca-bundle-with-asus.pem
 `insecure=True` remains available as a fallback if no CA bundle is set up, but it's no
 longer the default path.
 
-On Linux, network switching does **not** go through `agents/tools/common/wifi_switch.py`
+On Linux, network switching does **not** go through `agents/shared/tools/common/wifi_switch.py`
 — that script shells out to `netsh`/PowerShell and is Windows-only. Use
 `nmcli con up <SSID>` instead.
 

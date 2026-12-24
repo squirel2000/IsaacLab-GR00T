@@ -8,7 +8,7 @@ Kind: pipeline
 | pipeline.pour_water.v1 | admitted | True | 0-49 | 4100-4199 |
 | pipeline.pour_water.v2 | admitted | True | — | 4200-4249 |
 | pipeline.pour_water.v3 | admitted | True | — | 4250-4299 |
-| pipeline.pour_water.v4 | candidate | True | — | — |
+| pipeline.pour_water.v4 | admitted | True | — | 4300-4349 |
 
 **Pipelines**
 
@@ -47,7 +47,7 @@ Given reset mug and mat estimates, run the clear approach, the VLA pick and plac
 
 ## Verified parameters
 <!-- card:gen:params -->
-Version: pipeline.pour_water.v3
+Version: pipeline.pour_water.v4
 
 | Section | Key | Value |
 | --- | --- | --- |
@@ -107,4 +107,7 @@ Typical env steps, wall time, and LLM tokens are not recorded. The regular graph
 
 | Run | Split | Seeds | Pass/n | Passed | Gate | Report |
 | --- | --- | --- | --- | --- | --- | --- |
+| r1216_v4_fresh | admission | "4300-4349" | 50/50 | True | >= 90 % on fresh seeds (M1 admission) | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
+| r1216_v4_imp_b | rerun | "0-49" | 50/50 | True | >= 90 % on fresh seeds (M1 admission) | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
+| r1216_v4_imp_c | rerun | "4100-4149" | 49/50 | True | >= 90 % on fresh seeds (M1 admission) | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
 <!-- /card:gen:evidence -->

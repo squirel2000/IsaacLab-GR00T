@@ -1,0 +1,975 @@
+schema: skillkit/s1_preflight@1
+task: openarm-o6-pack-m2-pouch
+generated_from:
+- file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+  sha256: 56f874177d2088fc9fe6c93999523a038159046d8d7dd3e02a84f48c934ee206
+- file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+  sha256: 71a6f26fff1541bc5d71b85e7a7e8aeae306b50d29a4e728b1e9348734592643
+- file: agents/shared/commons/embodiments/openarm_o6.yaml
+  sha256: 3f1826010e1908b624f3ed54a7b7f27b3bcb5484152da344d1a66133ff37c260
+- file: agents/shared/commons/environments/isaaclab30_openarm_o6.yaml
+  sha256: c71d6cfb2c18a34594ada0fe857d6b9e21149e474f44af44ab8ebe5bcaba62a6
+- file: agents/shared/commons/sensors/openarm_proprio.yaml
+  sha256: 083efa2688c20e68f734959e8c862c6722dac5014de77f99c2d7d6bc4a25aaf7
+- file: agents/shared/commons/sensors/zed2i.yaml
+  sha256: 40c59bca6f77f5f3c3b3f6d6ccbf03812ae7923b7baf186be163455f5c014af9
+status: draft
+checks:
+- id: predicate_liveness
+  title: Predicate liveness
+  learned_from: '`mug_grasped` was never true in 1,674 checks; `mug_lifted` counted
+    a tipped mug, so an agent reported 4/10 that were really 0/10 (319k tokens)'
+  inputs:
+  - name: reach post
+    v: index tip <= 14 mm above the table at close onset
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[0].post.v
+    src: measured
+    conf: high
+    ev: 'Packing R7-R8: failures started 16-27 mm high, successes <= 14 mm'
+  - name: pinch post
+    v: pouch no longer within 5 cm of where it was planned (lifted)
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[1].post.v
+    src: script
+    conf: high
+    ev: verifier.pouch_lift card, Packing R11
+  - name: carry post
+    v: pouch still in hand; carry height >= tray wall + 40 mm
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[2].post.v
+    src: measured
+    conf: high
+    ev: 'Packing R5: wall clearance 2.9 -> 41.5 mm, 60/60'
+  - name: release post
+    v: hand open
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[3].post.v
+    src: script
+    conf: high
+    ev: place.tray card
+  - name: retreat post
+    v: hand outside the head camera view of the tray
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[4].post.v
+    src: prior
+    conf: high
+    ev: 'Pour-Water F1: hand in view made the cup invisible in 13/49; 0/197 after
+      clearing the view'
+  - name: deploy_predicate
+    v: lying target pouch inside the perceived tray opening, seen from the home pose
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: success.deploy_predicate.v
+    src: script
+    conf: high
+    ev: verifier.pouch_in_tray.v1 card
+  - name: grader_predicate
+    v: sim pouch nodal centroid within 60.5 mm (Chebyshev) of the tray centre
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: success.grader_predicate
+    src: null
+    conf: null
+    ev: null
+  method: Replay every phase and success predicate on the human or scripted demo;
+    each must become true at the right time
+  pass_if:
+    v: Each predicate becomes true at the right time
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: camera_consistency
+  title: Camera consistency
+  learned_from: fx configured 530, rendered 640 → 37–53 mm pose error
+  inputs:
+  - name: head_cam embodiment_cameras
+    v:
+    - zed_left
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[0].embodiment_cameras
+    src: suggested
+    conf: med
+    ev: M6 plan and approved Studio v2 sensor mockup (approximate specification);
+      confirm actual device and range
+  - name: head_cam model
+    v: Stereolabs ZED 2i
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[0].model
+    src: suggested
+    conf: med
+    ev: M6 plan and approved Studio v2 sensor mockup (approximate specification);
+      confirm actual device and range
+  - name: head_cam depth
+    v:
+      has: true
+      range_m:
+      - 0.3
+      - 20
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[0].depth
+    src: suggested
+    conf: med
+    ev: M6 plan and approved Studio v2 sensor mockup (approximate specification);
+      confirm actual device and range
+  - name: wrist_R embodiment_cameras
+    v:
+    - right_wrist
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[2].embodiment_cameras
+    src: human
+    conf: med
+    ev: 'Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed
+      at bring-up (may change). Depth range is the D405 datasheet ideal range.'
+  - name: wrist_R model
+    v: Intel RealSense D405
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[2].model
+    src: human
+    conf: med
+    ev: 'Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed
+      at bring-up (may change). Depth range is the D405 datasheet ideal range.'
+  - name: wrist_R depth
+    v:
+      has: true
+      range_m:
+      - 0.07
+      - 0.5
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[2].depth
+    src: human
+    conf: med
+    ev: 'Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed
+      at bring-up (may change). Depth range is the D405 datasheet ideal range.'
+  - name: wrist_L embodiment_cameras
+    v:
+    - left_wrist
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[3].embodiment_cameras
+    src: human
+    conf: med
+    ev: 'Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed
+      at bring-up (may change). Depth range is the D405 datasheet ideal range.'
+  - name: wrist_L model
+    v: Intel RealSense D405
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[3].model
+    src: human
+    conf: med
+    ev: 'Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed
+      at bring-up (may change). Depth range is the D405 datasheet ideal range.'
+  - name: wrist_L depth
+    v:
+      has: true
+      range_m:
+      - 0.07
+      - 0.5
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/sensor_manifest.yaml
+      path: channels[3].depth
+    src: human
+    conf: med
+    ev: 'Human 2026-12-22: the real robot mounts a RealSense D405, to be confirmed
+      at bring-up (may change). Depth range is the D405 datasheet ideal range.'
+  - name: zed_left resolution
+    v:
+    - 640
+    - 480
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[0].resolution
+    src: null
+    conf: null
+    ev: null
+  - name: zed_left intrinsics
+    v:
+      fx: 357.0526
+      fy: 357.0526
+      cx: 320.0
+      cy: 240.0
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[0].intrinsics.v
+    src: measured
+    conf: high
+    ev: left_K in agents/openarm-agentbot/var/runs/packing/m4_collect/collect/run/episodes/0_30000_cam/01_plan.npz
+  - name: zed_left extrinsic
+    v:
+      parent: ZED_X rig
+      pos_m:
+      - 0.0152
+      - 0.0598
+      - 0.0151
+      quat_xyzw:
+      - -0.5
+      - 0.5
+      - -0.5
+      - 0.5
+      axes: ros_optical
+      rig_in_world:
+        pos_m:
+        - 0.04
+        - 0.0
+        - 1.153
+        quat_xyzw:
+        - 0.0
+        - 0.462
+        - 0.0
+        - 0.887
+        note: 55 deg pitch
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[0].extrinsic.v
+    src: measured
+    conf: med
+    ev: rig pose asus_lab/robots/openarm_o6.py zed_pose; camera-in-rig mean of 20
+      capture npz poses (DR spread ~5 mm)
+  - name: zed_left mount
+    v: head (ZED_X prim)
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[0].mount
+    src: null
+    conf: null
+    ev: null
+  - name: zed_right
+    v:
+      id: zed_right
+      mount: head (ZED_X prim)
+      resolution:
+      - 640
+      - 480
+      intrinsics:
+        v:
+          fx: 357.0526
+          fy: 357.0526
+          cx: 320.0
+          cy: 240.0
+        src: measured
+        conf: high
+        ev: right_K in the same capture npz
+      extrinsic:
+        v:
+          parent: ZED_X rig
+          pos_m:
+          - 0.0153
+          - -0.0602
+          - 0.0151
+          quat_xyzw:
+          - -0.5
+          - 0.5
+          - -0.5
+          - 0.5
+          axes: ros_optical
+          baseline_m: 0.12
+        src: measured
+        conf: med
+        ev: mean of 20 capture npz poses; baseline matches perception/pose.py (0.12
+          m)
+      verified_by: capture npz right_K (sim)
+      real: 'pending: ZED 2i SN calibration file'
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[1]
+    src: null
+    conf: null
+    ev: null
+    status: n/a
+    reason: not linked to a channel used by this task
+  - name: left_wrist resolution
+    v:
+    - 640
+    - 480
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[2].resolution
+    src: null
+    conf: null
+    ev: null
+  - name: left_wrist intrinsics
+    v:
+      fx: 320.0
+      fy: 320.0
+      cx: 320.0
+      cy: 240.0
+      focal_length_mm: 10.0
+      horizontal_aperture_mm: 20.0
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[2].intrinsics.v
+    src: code
+    conf: high
+    ev: asus_lab/robots/openarm_o6.py _wrist_camera; fx = 10 / 20 * 640
+  - name: left_wrist extrinsic
+    v:
+      parent: openarm_left_link7
+      pos_m:
+      - 0.1
+      - 0.055
+      - 0.1
+      quat_xyzw:
+      - -0.627
+      - -0.627
+      - -0.327
+      - -0.327
+      axes: opengl
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[2].extrinsic.v
+    src: code
+    conf: med
+    ev: asus_lab/robots/openarm_o6.py _wrist_camera OffsetCfg; quaternion order taken
+      as Isaac Lab 3.0 xyzw, not yet checked against a render
+  - name: left_wrist mount
+    v: openarm_left_link7/wrist_cam_left
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[2].mount
+    src: null
+    conf: null
+    ev: null
+  - name: right_wrist resolution
+    v:
+    - 640
+    - 480
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[3].resolution
+    src: null
+    conf: null
+    ev: null
+  - name: right_wrist intrinsics
+    v:
+      fx: 320.0
+      fy: 320.0
+      cx: 320.0
+      cy: 240.0
+      focal_length_mm: 10.0
+      horizontal_aperture_mm: 20.0
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[3].intrinsics.v
+    src: code
+    conf: high
+    ev: asus_lab/robots/openarm_o6.py _wrist_camera; fx = 10 / 20 * 640
+  - name: right_wrist extrinsic
+    v:
+      parent: openarm_right_link7
+      pos_m:
+      - 0.1
+      - -0.055
+      - 0.1
+      quat_xyzw:
+      - -0.627
+      - -0.627
+      - -0.327
+      - -0.327
+      axes: opengl
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[3].extrinsic.v
+    src: code
+    conf: med
+    ev: asus_lab/robots/openarm_o6.py _wrist_camera OffsetCfg; quaternion order taken
+      as Isaac Lab 3.0 xyzw, not yet checked against a render
+  - name: right_wrist mount
+    v: openarm_right_link7/wrist_cam_right
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: cameras[3].mount
+    src: null
+    conf: null
+    ev: null
+  - name: head_cam.rgb sensor row
+    v:
+      id: head_cam.rgb
+      status: proposed
+      real: true
+      sim: true
+      native: 'RGB 640x480 @ 30 Hz (sim: CameraLeft under the ZED_X prim)'
+      sim_model: Isaac Lab CameraCfg render
+      noise:
+        sigma: no image-noise model; appearance varies only through lighting / material
+          DR
+        latency_ms: 33
+        rate_hz: 30
+        source: frame period
+      fidelity: F2
+      deploy_allowed: true
+      note: rate and latency match the real camera; a human must confirm that DR covers
+        the real appearance
+    from:
+      file: agents/shared/commons/sensors/zed2i.yaml
+      path: rows[0]
+    src: null
+    conf: null
+    ev: null
+  - name: head_cam.depth sensor row
+    v:
+      id: head_cam.depth
+      status: proposed
+      real: true
+      sim: true
+      native: depth 640x480 @ 30 Hz (sim render)
+      sim_model: ideal render depth
+      noise:
+        sigma: 'datasheet: < 1 % of range up to 3 m (injected only with --depth_noise)'
+        latency_ms: 33
+        rate_hz: 30
+        source: datasheet
+      fidelity: F1
+      deploy_allowed: false
+      note: 'noise model: perception.pose.camera_depth_noise (runner --depth_noise
+        zed2i or d435i); becomes F2 once checked against real frames'
+    from:
+      file: agents/shared/commons/sensors/zed2i.yaml
+      path: rows[1]
+    src: null
+    conf: null
+    ev: null
+  method: Render a calibration target; compare configured and rendered intrinsics
+    / extrinsics
+  pass_if:
+    v: Configured and rendered calibration agree within confirmed tolerances
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: dr_coverage
+  title: DR coverage
+  learned_from: Packing DR never moved the pick pose (nominal 60/60, perturbed 23/40);
+    approach z unbounded
+  inputs:
+  - name: pick pose in the pouch frame param
+    v: pick pose in the pouch frame
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[0].param
+    src: measured
+    conf: high
+    ev: Packing R9 sweep (runtime/pick_perturb.py)
+  - name: pick pose in the pouch frame range
+    v: +-15 mm, +-10 deg
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[0].range
+    src: measured
+    conf: high
+    ev: Packing R9 sweep (runtime/pick_perturb.py)
+  - name: pick pose in the pouch frame perturbs_pose
+    v: true
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[0].perturbs_pose
+    src: measured
+    conf: high
+    ev: Packing R9 sweep (runtime/pick_perturb.py)
+  - name: pouch planar placement on the table param
+    v: pouch planar placement on the table
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[1].param
+    src: suggested
+    conf: low
+    ev: demo shows one spot; Packing DR range to be read from the scene cfg
+  - name: pouch planar placement on the table range
+    v: +-30 mm around the demo spot
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[1].range
+    src: suggested
+    conf: low
+    ev: demo shows one spot; Packing DR range to be read from the scene cfg
+  - name: pouch planar placement on the table perturbs_pose
+    v: true
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[1].perturbs_pose
+    src: suggested
+    conf: low
+    ev: demo shows one spot; Packing DR range to be read from the scene cfg
+  - name: place approach height param
+    v: place approach height
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[2].param
+    src: measured
+    conf: high
+    ev: Packing R4 -> R5 (unbounded sigma 20 mm caused wall scrapes)
+  - name: place approach height range
+    v: '>= tray wall + 40 mm (bounded)'
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[2].range
+    src: measured
+    conf: high
+    ev: Packing R4 -> R5 (unbounded sigma 20 mm caused wall scrapes)
+  - name: place approach height perturbs_pose
+    v: true
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[2].perturbs_pose
+    src: measured
+    conf: high
+    ev: Packing R4 -> R5 (unbounded sigma 20 mm caused wall scrapes)
+  - name: head camera pose param
+    v: head camera pose
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[3].param
+    src: prior
+    conf: med
+    ev: Pour-Water head camera DR (verify with a render check)
+  - name: head camera pose range
+    v: +-5 mm, +-1 deg
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[3].range
+    src: prior
+    conf: med
+    ev: Pour-Water head camera DR (verify with a render check)
+  - name: head camera pose perturbs_pose
+    v: false
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.items[3].perturbs_pose
+    src: prior
+    conf: med
+    ev: Pour-Water head camera DR (verify with a render check)
+  - name: not_randomized
+    v:
+    - tray pose (fixed fixture)
+    - finger and pouch friction (fixed; never tuned for success)
+    - pouch mass
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.not_randomized
+    src: null
+    conf: null
+    ev: null
+  method: Sample each DR item; list the poses it moves; check script constants cover
+    the DR range
+  pass_if:
+    v: Every DR item sampled and script constants cover its range
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: reset_distribution
+  title: Reset distribution
+  learned_from: 64/713 resets knocked the bottle; wrong thumb init explains 14/23
+    VLA failures
+  inputs:
+  - name: objects
+    v:
+    - id: m2_pouch
+      mesh:
+        v: none on the real side; sim TetMesh pouch in the Packing scene
+        src: spec
+        conf: high
+        ev: Packing scene cfg; real dataset has no meshes (V2D note)
+      symmetric:
+        v: true
+        src: demo_video
+        conf: med
+        ev: 'head video f60-90: flat rectangular bag, no visible print'
+      textured:
+        v: false
+        src: demo_video
+        conf: med
+        ev: 'head video: clear plastic with screws inside'
+      size_mm:
+        v: about 60 x 70 x 7.5 (thickness 7.5 from the sim asset)
+        src: script
+        conf: med
+        ev: 'pick.pouch.m2_qlatch card: 7.5 mm pouch; planar size from SAM3 size test'
+      mass_kg:
+        v: 0.02
+        src: suggested
+        conf: low
+        ev: a few screws in a bag; weigh it
+    - id: tray
+      mesh:
+        v: fixed fixture; pose from the head camera, then remembered
+        src: measured
+        conf: high
+        ev: 'tray memory: 0.0 mm drift over 100 episodes (Packing R16)'
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: task.objects
+    src: null
+    conf: null
+    ev: null
+  - name: right hand rest notes
+    v: thumb_cmc_yaw rest is 1.05 rad (constants.finger default); an env reset without
+      it knocked bottles over
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: hands[1].note
+    src: null
+    conf: null
+    ev: null
+  method: Statistics of object tilt and contact right after reset
+  pass_if:
+    v: Reset tilt and contact within confirmed limits
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: time_scale
+  title: Time scale
+  learned_from: 30 s `episode_length_s` reset the expert mid-run, 3 pilots lost
+  inputs:
+  - name: proprio.arm_joints sensor row
+    v:
+      id: proprio.arm_joints
+      status: confirmed
+      real: true
+      sim: true
+      native: 14 arm joint positions @ 30 Hz
+      sim_model: articulation joint state
+      noise:
+        sigma: encoder quantisation
+        latency_ms: 0
+        rate_hz: 30
+        source: measured
+      fidelity: F3
+      deploy_allowed: true
+    from:
+      file: agents/shared/commons/sensors/openarm_proprio.yaml
+      path: rows[0]
+    src: null
+    conf: null
+    ev: null
+  - name: proprio.hand_joints sensor row
+    v:
+      id: proprio.hand_joints
+      status: confirmed
+      real: true
+      sim: true
+      native: 12 hand joint positions @ 30 Hz
+      sim_model: articulation joint state
+      noise:
+        sigma: encoder quantisation
+        latency_ms: 0
+        rate_hz: 30
+        source: measured (commanded vs measured thumb gap used by deploy verifiers)
+      fidelity: F3
+      deploy_allowed: true
+    from:
+      file: agents/shared/commons/sensors/openarm_proprio.yaml
+      path: rows[1]
+    src: null
+    conf: null
+    ev: null
+  - name: reach timeout_s
+    v: 8
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[0].timeout_s.v
+    src: suggested
+    conf: med
+    ev: demo reach 2.6 s x 3
+  - name: pinch timeout_s
+    v: 5
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[1].timeout_s.v
+    src: suggested
+    conf: med
+    ev: demo pinch 0.8 s; sim closing ramp 30 steps plus dwell
+  - name: carry timeout_s
+    v: 6
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[2].timeout_s.v
+    src: suggested
+    conf: med
+    ev: demo carry 1.6 s x 3, rounded up
+  - name: release timeout_s
+    v: 3
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[3].timeout_s.v
+    src: suggested
+    conf: med
+    ev: demo release 0.6 s x 3, rounded up
+  - name: retreat timeout_s
+    v: 6
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[4].timeout_s.v
+    src: suggested
+    conf: med
+    ev: demo retreat 1.8 s x 3
+  - name: summed phase timeouts (s)
+    v: 28
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases
+    src: suggested
+    conf: med
+    ev: 'Sum of phases[].timeout_s.v from the cited key. Component sources: suggested.'
+  - name: sim_rate_hz
+    v: 120
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: control.sim_rate_hz
+    src: null
+    conf: null
+    ev: null
+  - name: policy_rate_hz
+    v: 30
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: control.policy_rate_hz
+    src: null
+    conf: null
+    ev: null
+  - name: real_rate_hz
+    v: 30
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: control.real_rate_hz
+    src: null
+    conf: null
+    ev: null
+  - name: episode length (episode_length_s)
+    v: 30.0
+    from:
+      file: agents/shared/commons/environments/isaaclab30_openarm_o6.yaml
+      path: episode_length_s.v
+    src: code
+    conf: high
+    ev: packing_scene_0_env_cfg.py build_task (manipulation_env_cfg.py sets 60.0).
+      The Packing runtime does not stop at this time-out (M4 tie_bag episodes ran
+      42 s); S1 time_scale compares it with the summed phase timeouts.
+  method: env timeout ≥ expected skill duration × safety factor
+  pass_if:
+    v: Episode length >= summed phase timeouts × confirmed safety factor
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: visibility
+  title: Visibility
+  learned_from: HDMI slot visible 13 % of the time on the head camera, 0 % on the
+    wrist
+  inputs:
+  - name: reach head_cam.pouch_pose
+    v:
+      signal: head_cam.pouch_pose
+      need: planar p95 within +-15 mm / +-10 deg in the pouch frame
+      capability: 'perception.pouch_sam3.v1: admission median 6.4, max 13.2 mm'
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[0].required_obs[0]
+    src: null
+    conf: null
+    ev: null
+  - name: pinch head_cam.pouch_pose
+    v:
+      signal: head_cam.pouch_pose
+      need: pouch still at the pick spot after lift (5 cm test)
+      capability: verifier.pouch_lift.v1
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[1].required_obs[1]
+    src: null
+    conf: null
+    ev: null
+  - name: carry head_cam.tray_pose
+    v:
+      signal: head_cam.tray_pose
+      need: tray opening, remembered when the mask is missing
+      capability: 'tray memory: 16/4,790 frames without a tray mask'
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[2].required_obs[0]
+    src: null
+    conf: null
+    ev: null
+  - name: carry head_cam.pouch_pose
+    v:
+      signal: head_cam.pouch_pose
+      need: drop seen as a pouch outside the tray in 2 looks
+      capability: verifier.pouch_carry.v1
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[2].required_obs[1]
+    src: null
+    conf: null
+    ev: null
+  method: pixels on target and occlusion rate per phase, per camera
+  pass_if:
+    v: Target pixels and occlusion within confirmed limits per phase and camera
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: physics_vs_spec
+  title: Physics vs spec
+  learned_from: '`d_hat` 0.5 mm > clearance 0.21–0.48 mm; ~1 N simulated vs ≤ 44.1
+    N spec'
+  inputs:
+  - name: pinch contact
+    v: contact
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[1].contact
+    src: null
+    conf: null
+    ev: null
+  - name: release contact
+    v: release
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: phases[3].contact
+    src: null
+    conf: null
+    ev: null
+  - name: m2_pouch size_mm
+    v: about 60 x 70 x 7.5 (thickness 7.5 from the sim asset)
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: task.objects[0].size_mm.v
+    src: script
+    conf: med
+    ev: 'pick.pouch.m2_qlatch card: 7.5 mm pouch; planar size from SAM3 size test'
+  - name: m2_pouch mass_kg
+    v: 0.02
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: task.objects[0].mass_kg.v
+    src: suggested
+    conf: low
+    ev: a few screws in a bag; weigh it
+  - name: friction rule
+    v: finger and pouch friction (fixed; never tuned for success)
+    from:
+      file: agents/shared/skillkit/examples/packing_m2_pouch/task_card.yaml
+      path: dr.not_randomized[1]
+    src: null
+    conf: null
+    ev: null
+  method: contact parameters vs clearance; force magnitudes vs engineering spec; friction
+    fixed, never tuned for success
+  pass_if:
+    v: Contact parameters and forces agree with engineering spec; friction fixed
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: conventions
+  title: Conventions
+  learned_from: WXYZ vs XYZW flip (R1 9/12); unknown hand axes, 9 cells hit the 300k-token
+    cap
+  inputs:
+  - name: quaternion_order
+    v:
+      isaaclab_3_0: xyzw
+      isaaclab_2_3_2: wxyz
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: conventions.quaternion_order
+    src: null
+    conf: null
+    ev: null
+  - name: world_frame
+    v: env origin; robot base at the env origin
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: conventions.world_frame
+    src: null
+    conf: null
+    ev: null
+  - name: hand_axes
+    v:
+      right:
+        frame: R_hand_base_link
+        finger_dir:
+        - 0
+        - 0
+        - 1
+        palm_normal:
+        - 1
+        - 0
+        - 0
+        index_side: +y (pinky on -y)
+      left: null
+    from:
+      file: agents/shared/commons/embodiments/openarm_o6.yaml
+      path: conventions.hand_axes.v
+    src: measured
+    conf: med
+    ev: hand_body_pos / hand_body_quat in var/runs/packing/m4_collect/collect/run/episodes/0_300*_cam/01_plan.npz
+      (163 samples, std ~0); S1 conventions test confirms
+  - name: environment quaternion_order
+    v: xyzw
+    from:
+      file: agents/shared/commons/environments/isaaclab30_openarm_o6.yaml
+      path: conventions.quaternion_order
+    src: null
+    conf: null
+    ev: null
+  - name: environment world_frame
+    v: env origin; robot base at the env origin
+    from:
+      file: agents/shared/commons/environments/isaaclab30_openarm_o6.yaml
+      path: conventions.world_frame
+    src: null
+    conf: null
+    ev: null
+  method: unit tests for frames, quaternion order, hand axes
+  pass_if:
+    v: Frame, quaternion and hand-axis unit tests pass
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo

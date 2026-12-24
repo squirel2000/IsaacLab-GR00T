@@ -30,7 +30,7 @@ def _root() -> pathlib.Path:
 
 
 ROOT = _root()
-sys.path.insert(0, str(ROOT / "agents" / "tools" / "common"))
+sys.path.insert(0, str(ROOT / "agents" / "shared" / "tools" / "common"))
 import pegasus  # noqa: E402
 
 # Pegasus-side state: same absolute root eval_supervisor.sh itself uses (WS in that script).

@@ -187,3 +187,40 @@ Decisions marked **PENDING HUMAN** are proposals awaiting approval and are not i
     another 100 rounds.
   - The project suites under the new confinement match the baseline.
   - A3 was re-run with real Codex and the real reviewer on this controller (VALIDATION.md).
+
+## D-012 · 2026-12-21 · Validation may open TCP connections to any port
+- **Decision:** `[validation] tcp_ports = ["*"]`. The executor keeps `[53, 80, 443]`; write confinement,
+  UDP and unix-socket rules are unchanged.
+- **Rationale:** TASK-004 was blocked only because two evalbot ZeroMQ tests connect to a server on a random
+  loopback port (for example 41781), which the port list refuses; outside the sandbox the suite passes
+  (105 OK). Landlock filters TCP by port, not by address, so loopback alone cannot be allowed.
+- **Approval:** Human (repo owner) in chat on 2026-12-21: '放寬設定、讓這類本機測試以後也能在沙箱裡過'.
+- **Impact:** Validation commands, which run worktree code, can reach any TCP port, including LAN services.
+  They could already reach ports 80/443 anywhere. Applies from the next task (workflow.toml is pinned at `ready`).
+
+
+## D-013 · 2026-12-21 · Three fix rounds, and the Orchestrator can add its own findings
+- **Decision:** `max_fix_rounds = 3` (was 2). New `triage --add 'P0..P3|location|what is wrong|how to fix'`: the
+  Orchestrator records a finding of its own (id `O-NNN`, source `orchestrator`, accepted). It goes into the next
+  fix prompt next to the accepted review findings, and the gate treats it like one (accepted until a later round
+  fixes it). Refused when no fix round is left.
+- **Rationale:** TASK-005 and TASK-007 left problems the Orchestrator saw by running the UI (videos that do not
+  play, layout gaps) but had no way to hand to a fix round, so each became a new task and commit. Two rounds were
+  also used up by reviewer findings alone.
+- **Alternatives:** keep 2 rounds and open follow-up tasks (status quo, more tasks and commits); let the reviewer
+  see the Orchestrator's findings (rejected: the review must stay independent of the author side).
+- **Approval:** Human (repo owner) in chat on 2026-12-21: '依照你建議的三件事做修改'.
+- **Impact:** at most 4 Codex runs per task instead of 3. Controller tests: 59 pass (2 new).
+
+## D-014 · 2026-12-21 · Small fixes after a merge are made by the Orchestrator directly
+- **Decision:** when a merged task leaves only small, local fixes (a few lines of CSS, text or a guard, no
+  interface or behaviour change), the Orchestrator makes them in the main checkout, runs the affected suites and
+  reports them, instead of opening a task. Anything larger still goes through a Task Packet.
+- **Approval:** same message as D-013.
+- **Impact:** fewer tasks and commits; these edits get no independent review, so they stay small.
+
+<!-- dual-agent:entry unblock TASK-008 2026-12-21T23:01:55+08:00 -->
+- 2026-12-21T23:01:55+08:00 · TASK-008 unblocked to REVIEW by Orchestrator: reviewer hit the Claude 5-hour usage limit (429, reset 23:00 Asia/Taipei); retry review
+
+<!-- dual-agent:entry unblock TASK-012 2026-12-22T22:36:58+08:00 -->
+- 2026-12-22T22:36:58+08:00 · TASK-012 unblocked to REVIEW by Orchestrator: r0 validation passed 4/4, no scope problems; the only open item was the browser layout check, which the executor sandbox cannot run (Chrome namespaces). The Orchestrator runs that check outside the sandbox and feeds findings into triage

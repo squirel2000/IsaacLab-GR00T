@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "skillkit capability measurement",
+  "type": "object",
+  "required": ["id", "date", "library", "version", "key", "result", "verdict", "evidence"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^meas-[0-9]{4}$"},
+    "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "library": {"type": "string"},
+    "version": {"type": "string"},
+    "pipeline": {"type": "string"},
+    "key": {
+      "type": "object",
+      "required": ["object", "sensor", "calibration", "view", "lighting", "condition", "metric"],
+      "properties": {
+        "object": {"type": "string"}, "sensor": {"type": "string"}, "calibration": {"type": "string"},
+        "view": {"type": "string"}, "lighting": {"type": "string"}, "condition": {"type": "string"},
+        "metric": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "result": {"type": "object"},
+    "verdict": {"enum": ["pass", "fail", "partial"]},
+    "threshold": {"type": ["string", "null"]},
+    "notes": {"type": "string"},
+    "evidence": {"type": "string"}
+  },
+  "additionalProperties": false
+}

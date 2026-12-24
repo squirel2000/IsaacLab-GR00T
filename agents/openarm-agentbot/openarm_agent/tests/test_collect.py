@@ -36,11 +36,11 @@ def test_collect_graph_is_deployable_and_matches_pipeline():
     registry = Registry(REGISTRY)
     pipeline = registry.nodes["pipeline.collect_pour_water.v1"]
     assert GRAPH["deployable"]
-    assert exec_graph.check_graph(GRAPH, registry) == ["perception.bottle_cyl.v1: status candidate"]
+    assert exec_graph.check_graph(GRAPH, registry) == []
     assert all("vla" not in n["op"] and n["op"] != "harness_task_done" for n in GRAPH["nodes"])
     assert all(not e["gt"] for e in GRAPH["edges"])
     assert pipeline["status"] == "candidate"
-    removed = {"policy.vla_n17_150k.v1", "stop.vla_proprio.v1", "motion.approach_clear.v2"}
+    removed = {"policy.vla_n17_150k.v2", "stop.vla_proprio.v1", "motion.approach_clear.v2"}
     expected = set(registry.nodes["pipeline.pour_water.v4"]["components"]) - removed
     assert set(exec_graph.bom_of(GRAPH)) == set(pipeline["components"]) == expected
 

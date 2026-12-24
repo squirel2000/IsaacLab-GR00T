@@ -1,5 +1,5 @@
 <title>Agentic 技能學習系統化</title>
-<meta name="claude:search" content="技術報告主幹：讓 coding agent 從人手示範與任務規格學出可部署機器人技能的九步流程，每站一個產出檔與一道關卡。可點選互動流程圖看每站的真實失敗影片；含示範切 phase、感測保真度、能力登錄、可攜技能包（OpenSauce 對照）、技能契約、Packing 4 world 平行驗證與決策。細節在輔助說明頁。白皮書／架構提案。">
+<meta name="claude:search" content="技術報告主幹：讓 coding agent 從人手示範與任務規格學出可部署機器人技能的九步流程，每站一個產出檔與一道關卡。可點選互動流程圖看每站的真實失敗影片；含示範切 phase、感測保真度、能力登錄、可攜技能包（OpenSauce 對照）、技能契約、Packing 4 world 平行驗證、從失敗學（AuroRUA 對照：根因 phase、快照重跑、人給方向）與決策。細節在輔助說明頁。白皮書／架構提案。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
@@ -196,7 +196,7 @@ table{font-size:13px}th,td{padding:6px 6px 6px 0}
 <div>
 <h1>Agentic 技能學習系統化</h1>
 <p class="lede">技能學得慢、換場景就重來，主因不是 agent 不夠強，而是第 0 天該寫下的事實被拖到模擬、准入甚至部署之後才發現。做法是一條九步流程：每一站產出一個檔案，過一道關卡才往下走。</p>
-<p class="note">本頁是主幹。每一節的完整表格、推導與參考文獻在<a href="details.html"><b>輔助說明</b></a>；給 agent 照做的規範在 <code>agents/skillkit/</code>（第 9 節）。</p>
+<p class="note">本頁是主幹。每一節的完整表格、推導與參考文獻在<a href="details.html"><b>輔助說明</b></a>；給 agent 照做的規範在 <code>agents/shared/skillkit/</code>（第 9 節）。</p>
 </div>
 <div class="figs">
 <div class="fg"><b>11 天</b><span>已部署的倒水技能其實在讀模擬器的真值位姿；清單上早有記載卻沒進准入檢查，部署 11 天後才處理（<a href="details.html#peel">細節</a>）</span></div>
@@ -205,7 +205,7 @@ table{font-size:13px}th,td{padding:6px 6px 6px 0}
 <div class="fg"><b class="t">19% → 52%</b><span>外部研究：同一個自我改進迴圈，只把回饋從「只給結果」改成「逐技能報告」，成功率的變化<sup class="r"><a href="details.html#ref-1">[1]</a></sup></span></div>
 </div>
 </div>
-<nav class="wrap toc" aria-label="目錄"><a href="#flow">1 九步流程</a><a href="#demo">2 示範 → Task Card</a><a href="#manifest">3 可實現性</a><a href="#capability">4 選函式庫</a><a href="#skills">5 契約與耦合</a><a href="#portable">6 可攜技能包</a><a href="#parallel">7 平行驗證</a><a href="#late">8 為什麼</a><a href="#deliver">9 交付與決策</a><a href="details.html"><b>輔助說明 →</b></a></nav>
+<nav class="wrap toc" aria-label="目錄"><a href="#flow">1 九步流程</a><a href="#demo">2 示範 → Task Card</a><a href="#manifest">3 可實現性</a><a href="#capability">4 選函式庫</a><a href="#skills">5 契約與耦合</a><a href="#portable">6 可攜技能包</a><a href="#parallel">7 平行驗證</a><a href="#recover">8 從失敗學</a><a href="#late">9 為什麼</a><a href="#deliver">10 交付與決策</a><a href="details.html"><b>輔助說明 →</b></a></nav>
 </header>
 
 <section class="band" id="flow" style="padding-top:0">
@@ -516,9 +516,73 @@ exits:
 </div>
 </section>
 
-<section class="band tint" id="late">
+<section class="band tint" id="recover">
 <div class="wrap">
-<h2>8　為什麼：浪費集中在「晚發現」，不在 agent 能力</h2>
+<h2>8　從失敗學：找出失敗的 phase、從那裡重跑、讓人給方向</h2>
+<p>AuroRUA<sup class="r"><a href="details.html#ref-19">[19]</a></sup>（NTU，2026-12）訓練開源 VLM 當機器人 agent。它的 ReF²T 不從頭重跑失敗的回合：稽核 agent 讀每一步的模擬狀態、帶回合標籤的影格和壓縮後的軌跡，找出第一個做錯的回合 k，寫一段反思；再從回合 k 的模擬快照接著跑三次，留下成功的。反思不准含數字、未來事件或特權資訊，所以它只給方向，動作仍由 agent 自己選。我們把同一套做法放在技能開發的 S5／S6，並把「反思」換成人在 Studio 寫的一句方向。</p>
+<figure>
+<div class="scroll"><svg class="dg mid" viewBox="0 0 1100 290" role="img" aria-label="失敗回合先定位根因 phase，取得方向並過濾掉座標與特權數值，再從該 phase 的快照重跑；成功就寫回修法，仍失敗就重新定位">
+<defs><marker id="ra" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0.6 L7.4,4 L0,7.4 Z" fill="var(--muted)"/></marker></defs>
+<rect x="10" y="40" width="160" height="80" rx="10" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.5"/>
+<text x="90" y="74" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">S5 回合失敗</text>
+<text x="90" y="98" text-anchor="middle" font-size="12.5" fill="var(--muted)">episode＋node 軌跡</text>
+<rect x="210" y="40" width="200" height="80" rx="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+<text x="310" y="74" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">S6 定位根因 phase k</text>
+<text x="310" y="98" text-anchor="middle" font-size="12.5" fill="var(--muted)">_diag 狀態・影格・軌跡</text>
+<rect x="450" y="40" width="200" height="80" rx="10" fill="var(--tealsoft)" stroke="var(--teal)" stroke-width="1.5"/>
+<text x="550" y="74" text-anchor="middle" font-size="15" font-weight="700" fill="var(--teal)">一句方向</text>
+<text x="550" y="98" text-anchor="middle" font-size="12.5" fill="var(--muted)">人在 Studio 留言／稽核 agent</text>
+<rect x="690" y="40" width="160" height="80" rx="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+<text x="770" y="74" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">過濾</text>
+<text x="770" y="98" text-anchor="middle" font-size="12.5" fill="var(--muted)">去掉座標與特權數值</text>
+<rect x="890" y="40" width="200" height="80" rx="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+<text x="990" y="74" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">從 phase k 快照重跑 ×N</text>
+<text x="990" y="98" text-anchor="middle" font-size="12.5" fill="var(--muted)">參數由 agent 自己選</text>
+<path d="M170 80 H206" stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ra)"/>
+<path d="M410 80 H446" stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ra)"/>
+<path d="M650 80 H686" stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ra)"/>
+<path d="M850 80 H886" stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ra)"/>
+<path d="M1030 120 V206" stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ra)"/>
+<path d="M930 120 V156 Q930 166 920 166 H320 Q310 166 310 156 V124" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ra)"/>
+<text x="430" y="190" text-anchor="middle" font-size="12.5" fill="var(--muted)">仍失敗：重新定位、換方向</text>
+<rect x="560" y="210" width="530" height="66" rx="10" fill="var(--tealsoft)" stroke="var(--teal)" stroke-width="1.5"/>
+<text x="825" y="238" text-anchor="middle" font-size="14.5" font-weight="700" fill="var(--teal)">成功：寫回修法</text>
+<text x="825" y="260" text-anchor="middle" font-size="12.5" fill="var(--muted)">failures/&lt;verb&gt;.yaml 與技能卡；下一個任務的 S0 會帶入</text>
+</svg></div>
+<figcaption>前半段（定位、從快照重跑）取自 AuroRUA 的 ReF²T；方向由人給是我們的改法，過濾規則沿用它的稽核後檢查。</figcaption>
+</figure>
+<div class="two">
+<div>
+<h3 style="margin-top:0">採用的四件事</h3>
+<div class="pts">
+<div class="pt"><b class="n">①</b><div><h4>S6 先定位根因 phase</h4><p>round report 為每個失敗 episode 標 <code>root_phase</code>，證據三件：逐 node 的 <code>_diag</code> 狀態、帶 node 標籤的影格、node 執行軌跡。只看模擬狀態找不到感知造成的失敗，所以影格不能省。<code>_diag</code> 只給稽核方，不進技能程式（leak-check 規則）。</p></div></div>
+<div class="pt"><b class="n">②</b><div><h4>S5 從 phase 快照重跑</h4><p>每個 phase 邊界存一次模擬狀態；改完後從失敗的 phase 接著跑 N 次，不必重跑前面已成功的 phase。要先驗證 Newton／VBD 的袋子（軟體）狀態能完整還原；還原不了就退回同 seed 從頭跑。</p></div></div>
+<div class="pt"><b class="n">③</b><div><h4>人給方向，取代一輪自我探索</h4><p>人在 Studio 的 S5／S6 頁對某個失敗 episode 留一句方向，例如「改從長邊捏」「先退開再接近」。系統擋掉含座標或特權數值的句子，再交給 agent，參數仍由它選。結果寫成 <code>failures/&lt;verb&gt;.yaml</code> 的修法，留下誰給的方向與成效。</p></div></div>
+<div class="pt"><b class="n">④</b><div><h4>互補工具，復原時換工具不重調參數</h4><p>S2 為每個能力登記兩個以上量過的替代，例如只到位置的 IK 與位置＋姿態 IK、SAM3＋深度與 FoundationPose。復原 node 依錯誤碼換工具。AuroRUA 在實機的三次自救都是換工具：IK 拒絕、腕部相機在瓶蓋處沒有深度、手臂差點相撞。</p></div></div>
+</div>
+</div>
+<div>
+<h3 style="margin-top:0">AuroRUA 的消融（LIBERO-PRO 整體成功率）</h3>
+<div class="scroll"><table class="mini">
+<thead><tr><th>設定</th><th>成功率</th></tr></thead>
+<tbody>
+<tr><td class="k">SFT，單一工具集</td><td>74.0 %</td></tr>
+<tr><td class="k">＋互補工具</td><td>77.1 %</td></tr>
+<tr><td class="k">＋從失敗回合重跑（沒有反思）</td><td>78.3 %</td></tr>
+<tr><td class="k">＋反思（ReF²T）</td><td>80.9 %</td></tr>
+<tr><td class="k">對照：同樣 rollout 數的 RFT／GRPO</td><td>77.6／78.1 %</td></tr>
+</tbody></table></div>
+<p>實機 Piper 單臂 5 個任務 17/25（68 %）；每步中位輸出 65 token、平均 <span style="white-space:nowrap">3.1 s</span>。</p>
+<div class="call"><h4>不照搬的部分</h4><p>它把成功的重跑拿去微調 VLM，執行期沒有復原記憶、技能庫或候選排序；我們不微調模型，Packing 圖 v2 執行期也不跑 LLM。稽核需要模擬快照與特權狀態，作者也說難直接用在實機，所以只放在模擬的 S5／S6。實機試驗只有 25＋20 次，信賴區間寬；用經驗的專有 harness 仍有 82.4 %。</p></div>
+</div>
+</div>
+<p class="more"><a href="details.html#ref-19">論文與專案頁 →</a></p>
+</div>
+</section>
+
+<section class="band" id="late">
+<div class="wrap">
+<h2>9　為什麼：浪費集中在「晚發現」，不在 agent 能力</h2>
 <p>每一項事後證明有效的機制，都是某次失敗暴露它不存在之後才加入。依問題種類看，它們本該在九步中的哪一站被擋下，實際又在哪裡被發現：</p>
 <div class="dl stage" role="img" aria-label="五類問題應該被攔下的站與實際被發現的時點">
 <div class="dl-ax"><span></span><div class="dt"><span style="left:5.00%">S0</span><span style="left:15.00%">S1</span><span style="left:25.00%">S2</span><span style="left:35.00%">S3</span><span style="left:45.00%">S4</span><span style="left:55.00%">S5</span><span style="left:65.00%">S6</span><span style="left:75.00%">S7</span><span style="left:85.00%">S8</span><span style="left:95.00%">部署後</span></div><span></span></div>
@@ -539,18 +603,18 @@ exits:
 </div>
 </section>
 
-<section class="band" id="deliver">
+<section class="band tint" id="deliver">
 <div class="wrap">
-<h2>9　交付：給 agent 照做的規範，與已定案的決策</h2>
+<h2>10　交付：給 agent 照做的規範，與已定案的決策</h2>
 <div class="two">
 <div>
-<h3 style="margin-top:0">agent 的入口是 <code>agents/skillkit/SKILL.md</code></h3>
-<pre class="tree"><span class="n">agents/skillkit/</span>          <span class="c">方法（不放任務資料）</span>
+<h3 style="margin-top:0">agent 的入口是 <code>agents/shared/skillkit/SKILL.md</code></h3>
+<pre class="tree"><span class="n">agents/shared/skillkit/</span>   <span class="c">方法（不放任務資料）</span>
 ├── SKILL.md              <span class="c">九站流程與每站關卡，agent 入口</span>
 ├── references/           <span class="c">lifecycle、task_card、skill_contract …</span>
 ├── templates/            <span class="c">task_card、manifest、round_report …</span>
 └── tools/skillkit.py     <span class="c">new／check：不可跳過的檢查</span>
-<span class="n">agents/commons/</span>           <span class="c">跨任務事實：機器人、感測器、能力、失敗代碼</span>
+<span class="n">agents/shared/commons/</span>    <span class="c">跨任務事實：機器人、感測器、能力、失敗代碼</span>
 <span class="n">agents/&lt;bot&gt;/registry/cards/</span>  <span class="c">技能卡＝唯一技能文件（含契約）</span></pre>
 <div class="pts">
 <div class="pt"><b class="n">①</b><div><p>程序寫進 SKILL.md，agent 照站走。</p></div></div>
@@ -559,7 +623,7 @@ exits:
 </div>
 </div>
 <div>
-<h3 style="margin-top:0">決策 D1–D6</h3>
+<h3 style="margin-top:0">決策 D1–D7</h3>
 <div class="scroll"><table class="mini">
 <thead><tr><th></th><th>決定（2026-12-15）</th><th>狀態</th></tr></thead>
 <tbody>
@@ -568,7 +632,8 @@ exits:
 <tr><td class="k">D3</td><td>卡片是唯一的技能文件；只替 agent 逐步操作的技能生成 SKILL.md</td><td>工具與檢查已完成</td></tr>
 <tr><td class="k">D4</td><td>開發與回歸預設多 world；准入需先過該任務族群的配對檢查</td><td>Packing 場景 0 已通過</td></tr>
 <tr><td class="k">D5</td><td>VBD 問題附 CPU 重現回報 Newton 與 Isaac Lab</td><td>草稿備妥，待送出</td></tr>
-<tr><td class="k">D6</td><td>技能拆成可攜技能包＋環境介面卡＋重現紀錄（借鏡 OpenSauce，第 6 節）</td><td>提案，待確認後寫入 skillkit</td></tr>
+<tr><td class="k">D6</td><td>技能拆成可攜技能包＋環境介面卡＋重現紀錄（借鏡 OpenSauce，第 6 節）</td><td>已寫入 skillkit（12-21）；環境介面卡與兩張契約草稿待審</td></tr>
+<tr><td class="k">D7</td><td>S5／S6 加根因 phase 定位、phase 快照重跑、人在 Studio 給方向（借鏡 AuroRUA，第 8 節）</td><td>提議（12-22），待核准；快照還原先在 Packing 驗證</td></tr>
 </tbody></table></div>
 <p class="concl">下一步：其餘 28 張已准入卡片補契約；SensorRequest 與 Infeasible 先在 HDMI 與 Packing 各跑一次。</p>
 </div>

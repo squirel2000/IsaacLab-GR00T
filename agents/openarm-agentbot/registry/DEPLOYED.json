@@ -1,12 +1,12 @@
 {
  "pour_water": {
-  "graph": "graph.pour_water.v3",
-  "graph_file": "registry/graph_pour_water_v3.json",
-  "graph_md5": "e6374e97b6f7309736828b70660d97b7",
-  "pipeline": "pipeline.pour_water.v3",
-  "chosen": "2026-11-23 18:28, user",
-  "why": "LLM-proposed approach (clear_m 0.01, no fallback), admitted 11-23 17:25: fresh 4250-4299 50/50, impact reruns 4100-4149 49/50 and 0-49 50/50",
-  "alternative": "graph.pour_water.v2 / pipeline.pour_water.v2 (M4: clear_m 0.03 + straight fallback), admitted, kept",
-  "run_args": "--vla <host>:3333 --vla_hybrid --vla_hold right --vla_stops <STOPS> --exec_graph graph_pour_water_v3.json --registry registry.json --registry_pipeline pipeline.pour_water.v3 --registry_strict (plus the tools/chain_local.sh common flags)"
+  "graph": "graph.pour_water.v4",
+  "graph_file": "registry/graph_pour_water_v4.json",
+  "graph_md5": "e27460196f464237e25620691df3e1ea",
+  "pipeline": "pipeline.pour_water.v4",
+  "chosen": "2026-12-19, user",
+  "why": "v3 + pour targets from live perception (no sim-obs poses in the pour) with the retrained policy.vla_n17_150k.v2: fresh 4300-4349 50/50, impact reruns 4100-4149 49/50 (4127 unreachable) and 0-49 50/50 (var/runs/v4_admit_1216/REPORT.md). Slot cards still Review: draft.",
+  "alternative": "graph.pour_water.v3 / pipeline.pour_water.v3 (pour targets from sim obs), admitted, kept; its v1 weights were deleted 2026-12-04, v2 weights reproduce it (r1216_v3_*)",
+  "run_args": "--vla <host>:3333 --vla_hybrid --vla_hold right --vla_stops <STOPS> --exec_graph graph_pour_water_v4.json --registry registry.json --registry_pipeline pipeline.pour_water.v4 --registry_strict (plus the tools/chain_local.sh common flags); tools/arms_v4_deploy.txt"
  }
 }

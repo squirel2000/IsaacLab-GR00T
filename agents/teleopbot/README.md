@@ -59,7 +59,7 @@ keyboard shortcuts **O** start/stop, **R** discard + reset pose, **T** toggle te
 (on stop / quit), not on a fixed wall-clock schedule — see
 [engines/vla/vla_control/src/vla_control_tools/README.md](../../engines/vla/vla_control/src/vla_control_tools/README.md)
 for full CLI/dashboard details, and
-[agents/docs/vla_control_data_collector_flow.png](../docs/vla_control_data_collector_flow.png)
+[docs/agents/vla_control_data_collector_flow.png](../../docs/agents/vla_control_data_collector_flow.png)
 (editable: `.drawio` alongside it) for the full pipeline diagram.
 
 ## Output convention

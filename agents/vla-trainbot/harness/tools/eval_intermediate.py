@@ -53,7 +53,7 @@ _HERE = Path(__file__).resolve()
 HARNESS_DIR = _HERE.parent.parent                       # agents/vla-trainbot/harness
 CORE_DIR = HARNESS_DIR / "core"
 VLA_TRAINBOT_DIR = HARNESS_DIR.parent                   # agents/vla-trainbot
-TOOLS_COMMON_DIR = VLA_TRAINBOT_DIR.parent / "tools" / "common"
+TOOLS_COMMON_DIR = VLA_TRAINBOT_DIR.parent / "shared" / "tools" / "common"
 EVALBOT_HARNESS_DIR = VLA_TRAINBOT_DIR.parent / "evalbot" / "harness"
 for _p in (CORE_DIR, TOOLS_COMMON_DIR, EVALBOT_HARNESS_DIR):
     if str(_p) not in sys.path:

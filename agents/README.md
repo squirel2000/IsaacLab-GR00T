@@ -19,9 +19,10 @@ keys, never hardcoded paths.
 | [`rosbot/`](rosbot/) | OpenArm ROS2 bring-up (sim / RViz / controllers) | charter + runbook |
 | [`teleopbot/`](teleopbot/) | Teleoperation + demonstration data collection | charter + runbook |
 
-Shared here as well: [`tools/`](tools/) (cross-agent utilities: `workspace_paths.py`,
-`common/pegasus.py`, `common/run_finetune.py`, `data_downloader/`) and [`docs/`](docs/)
-(workspace-level documentation).
+## Shared resources
+
+Reusable methods, facts and tools live in [`shared/`](shared/). Workspace-level
+documentation lives in [`docs/agents/`](../docs/agents/).
 
 ## Upgrade paths (per agent, when needed)
 

@@ -1,0 +1,137 @@
+# Camera channels in sensor_manifest.yaml may declare embodiment_cameras: [camera_id].
+# Unlinked camera rows are informational n/a inputs with a reason.
+schema: skillkit/s1_preflight@1
+task: <task id>
+generated_from: []
+status: draft
+checks:
+- id: predicate_liveness
+  title: Predicate liveness
+  learned_from: '`mug_grasped` was never true in 1,674 checks; `mug_lifted` counted
+    a tipped mug, so an agent reported 4/10 that were really 0/10 (319k tokens)'
+  inputs: []
+  method: Replay every phase and success predicate on the human or scripted demo;
+    each must become true at the right time
+  pass_if:
+    v: Each predicate becomes true at the right time
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: camera_consistency
+  title: Camera consistency
+  learned_from: fx configured 530, rendered 640 → 37–53 mm pose error
+  inputs: []
+  method: Render a calibration target; compare configured and rendered intrinsics
+    / extrinsics
+  pass_if:
+    v: Configured and rendered calibration agree within confirmed tolerances
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: dr_coverage
+  title: DR coverage
+  learned_from: Packing DR never moved the pick pose (nominal 60/60, perturbed 23/40);
+    approach z unbounded
+  inputs: []
+  method: Sample each DR item; list the poses it moves; check script constants cover
+    the DR range
+  pass_if:
+    v: Every DR item sampled and script constants cover its range
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: reset_distribution
+  title: Reset distribution
+  learned_from: 64/713 resets knocked the bottle; wrong thumb init explains 14/23
+    VLA failures
+  inputs: []
+  method: Statistics of object tilt and contact right after reset
+  pass_if:
+    v: Reset tilt and contact within confirmed limits
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: time_scale
+  title: Time scale
+  learned_from: 30 s `episode_length_s` reset the expert mid-run, 3 pilots lost
+  inputs: []
+  method: env timeout ≥ expected skill duration × safety factor
+  pass_if:
+    v: Episode length >= summed phase timeouts × confirmed safety factor
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: visibility
+  title: Visibility
+  learned_from: HDMI slot visible 13 % of the time on the head camera, 0 % on the
+    wrist
+  inputs: []
+  method: pixels on target and occlusion rate per phase, per camera
+  pass_if:
+    v: Target pixels and occlusion within confirmed limits per phase and camera
+    src: suggested
+    conf: low
+    ev: Lifecycle S1 leaves numeric thresholds unspecified; confirm them.
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: physics_vs_spec
+  title: Physics vs spec
+  learned_from: '`d_hat` 0.5 mm > clearance 0.21–0.48 mm; ~1 N simulated vs ≤ 44.1
+    N spec'
+  inputs: []
+  method: contact parameters vs clearance; force magnitudes vs engineering spec; friction
+    fixed, never tuned for success
+  pass_if:
+    v: Contact parameters and forces agree with engineering spec; friction fixed
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo
+- id: conventions
+  title: Conventions
+  learned_from: WXYZ vs XYZW flip (R1 9/12); unknown hand axes, 9 cells hit the 300k-token
+    cap
+  inputs: []
+  method: unit tests for frames, quaternion order, hand axes
+  pass_if:
+    v: Frame, quaternion and hand-axis unit tests pass
+    src: spec
+    conf: high
+    ev: references/lifecycle.md S1
+  result:
+    v: null
+    evidence: null
+    run: null
+  status: todo

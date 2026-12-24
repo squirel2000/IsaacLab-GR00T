@@ -31,7 +31,7 @@ The motion dry run uses a CPU Pink drive that approximates simulator IK. Its cle
 | `check_quiet` | state | free | `()` | check() without the call log, for per-step stop conditions (vla_act until=...). | `CallResult` |
 | `hand_pose` | state | free | `(side: str)` | Commanded and measured EEF pose of one hand (world). Use it to move relative to where the hand is, e.g. lifting a grasped object (P0c: agents otherwise re-derived it from the moving object). | `CallResult` |
 | `move_hand` | motion | steps | `(side: str, target, *, dry_run: bool = False)` | Move one hand to target (rel_pose(...) result, {"pos","quat"} in world, or "home"). | `CallResult` |
-| `obj_pose` | perception | free | `(name: str)` | Object pose in world: pos (m), quat (wxyz), yaw_deg. Source: ground truth or pose_source. | `CallResult` |
+| `obj_pose` | perception | free | `(name: str)` | Object pose in world: pos (m), quat (simulator order, see runtime/quat.py), yaw_deg. Source: ground truth or pose_source. | `CallResult` |
 | `plan_actions` | motion | free | `(waypoints: list, continuation: bool = False)` | Env actions for waypoints: TrajectoryPlayer interpolation, then the OpenArm quaternion fix. | `list[numpy.ndarray]` |
 | `rel_pose` | state | free | `(obj: str, xyz: Sequence[float], rpy: Sequence[float])` | Hand target relative to an object: xyz (m) in object frame, rpy = xyz Euler degrees. | `CallResult` |
 | `reset` | state | steps | `(seed=None, **info)` | Reset the env (backend handles stabilization), open a new logged episode. | `CallResult` |

@@ -1,0 +1,18 @@
+place_design_check:
+  metric: {v: cross_mm, src: measured, conf: high, ev: place_design_check.py docstring}
+  unit: {v: mm, src: measured, conf: high, ev: place_design_check.py docstring}
+  threshold: {v: 9, src: measured, conf: high, ev: place_design_check.py docstring}
+  direction: {v: le, src: measured, conf: high, ev: place_design_check.py docstring}
+  sample_set: {v: real60, src: measured, conf: high, ev: place_design_check.json keys}
+  designs: {v: [as_run, clearance, paced, carry, all], src: measured, conf: high, ev: place_design_check.py docstring}
+  failed_seeds:
+    src: measured
+    conf: high
+    ev: place_design_check.py docstring
+    v:
+      "2025": {}
+      "2017":
+        metric: {v: entry_lag_mm, src: measured, conf: high, ev: place_design_check.py docstring}
+        threshold: {v: 100, src: suggested, conf: low, ev: threshold to confirm}
+        direction: {v: gt, src: suggested, conf: low, ev: threshold to confirm}
+      "2005": {}

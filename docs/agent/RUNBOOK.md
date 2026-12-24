@@ -7,7 +7,7 @@ file is the protocol, not a task log. Roles and hard rules: `AGENTS.md`.
 ```text
 Human ─ requirements ─▶ PLAN (Claude) ─▶ READY ─▶ IMPLEMENT (Codex) ─▶ TEST (controller) ─▶ REVIEW (fresh Claude, read-only)
                                                       ▲                                      │
-                                                      └──── FIX (Codex, ≤ 2 rounds) ◀─ triage ┤
+                                                      └──── FIX (Codex, ≤ 3 rounds) ◀─ triage ┤
                                                                                              ▼
                      COMPLETED ◀─ Human approval ◀─ READY_FOR_MERGE ◀─ quality gate      BLOCKED ─▶ Human decision
 ```
@@ -61,8 +61,10 @@ What it enforces:
 - **Independent review.** The reviewer is a new `claude -p` process with tools restricted to `Read,Grep,Glob`,
   no MCP servers, no skills and no session persistence. It gets the spec, diff and evidence, never the author's
   summary. The worktree fingerprint is compared before and after review, and any change voids the review.
-- **Bounded iteration.** One review per implementation round, and at most `max_fix_rounds` (2) fix rounds. A
-  confirmed P0/P1 can only be fixed or escalated.
+- **Bounded iteration.** One review per implementation round, and at most `max_fix_rounds` (3) fix rounds. A
+  confirmed P0/P1 can only be fixed or escalated. The Orchestrator may add its own findings (for example from
+  running the result in a browser) with `triage --add`; they get ids `O-NNN`, are accepted for the next fix round
+  and must be fixed before the gate, like accepted review findings. The reviewer never sees them.
 - **Recursion guard.** Executor, reviewer and validation runs carry `DUAL_AGENT_ROLE`. The controller refuses
   mutating commands under that role, and PATH shims block `claude`/`codex` inside executor runs.
 
@@ -73,7 +75,7 @@ What it enforces:
 | `init` | `$DA init [--target DIR] [--dry-run]` — creates missing context files, inserts the AGENTS/CLAUDE blocks once, detects tools, sandbox and test commands. Idempotent and never overwrites. | Claude / Human |
 | `plan` | `$DA new-task TASK-001 --objective "..." [--create-worktree]` → edit `docs/agent/tasks/TASK-001/TASK.md` → `$DA check-packet TASK-001` → `$DA ready TASK-001` | Claude |
 | `dispatch` | `$DA dispatch TASK-001` (long: run in background) | Claude → Codex |
-| `review` | `$DA review TASK-001` → `$DA triage TASK-001 --accept R-001 --defer R-002="why" --reject R-003="why"` → `$DA fix TASK-001` (≤ 2) → `$DA review TASK-001` | Claude (+ fresh Reviewer) |
+| `review` | `$DA review TASK-001` → `$DA triage TASK-001 --accept R-001 --defer R-002="why" --reject R-003="why"` → `$DA fix TASK-001` (≤ 3; add own findings with `--add 'P2|where|what|fix'`) → `$DA review TASK-001` | Claude (+ fresh Reviewer) |
 | gate | `$DA gate TASK-001` → `READY_FOR_MERGE` | Claude |
 | `sync-context` | `$DA sync-context`, then the printed narrative checklist (DECISIONS, ARCHITECTURE/SPEC if changed, PLAN, STATUS notes) | Claude |
 | close | Human reviews the diff and approves → `$DA complete TASK-001 --approved-by "<name>"`. The commit or merge itself is done or approved by the Human. | Human |

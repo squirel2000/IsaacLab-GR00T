@@ -1,0 +1,24 @@
+# Sensor rows for the wrist RGB-D camera (left and right hand alike). Fidelity: see zed2i.yaml.
+schema: skillkit/sensor_rows@1
+device: RealSense D405 (wrist; the model on the robot is still to be confirmed)
+rows:
+  - id: wrist_cam.rgb
+    status: proposed
+    real: true
+    sim: true
+    native: "RGB 640x480 @ 30 Hz"
+    sim_model: "Isaac Lab CameraCfg render"
+    noise: {sigma: "no image-noise model; appearance varies only through lighting / material DR", latency_ms: 33, rate_hz: 30, source: "frame period"}
+    fidelity: F1
+    deploy_allowed: false
+    note: "becomes F2 once the camera model, its rate and its latency are confirmed on the robot"
+  - id: wrist_cam.depth
+    status: proposed
+    real: true
+    sim: true
+    native: "depth 640x480 @ 30 Hz; nothing nearer than about 7 cm"
+    sim_model: "ideal render depth, or with perception.pose.camera_depth_noise(..., 'd405')"
+    noise: {sigma: "stereo model z^2 * 0.1 px / (f * 18 mm), +-2 % scale per image, no value under 7 cm, holes at edges", latency_ms: 33, rate_hz: 30, source: "product data and assumptions, not measured"}
+    fidelity: F1
+    deploy_allowed: false
+    note: "becomes F2 once the noise is measured on real frames, above all on the transparent bags and under 10 cm"

@@ -1,0 +1,32 @@
+# Source: agents/openarm-agentbot/registry/registry.json:5481-5525 and 5550-5599 (packing_tie_s1).
+schema: skillkit/reproduction_record@1
+skill: pick.pouch.tie_bag
+version: pick.pouch.tie_bag.v1
+verb: pick
+env: isaaclab30_openarm_o6
+date: null # Run date is not recorded in the registry evidence.
+# v1, not v2: the run reused the M2.3c design (collector pinch 0.532 = v1 pinch_t 0.53);
+# v2 later raised pinch_t to 0.56 (registry pick.pouch.m2_qlatch.v2 pinch_t_source).
+transfer_of: pick.pouch.m2_qlatch.v1
+applicability: [] # No per-condition verdicts recorded in this historical run.
+phases:
+  - id: right_tie_bag_pinch
+    decision: reuse
+    why: "packing_tie_s1: Q-Latch M2.3c design as it is (collector pinch 0.532, open 0.17), DR on"
+  # The run pinned both pick.pouch.tie_bag.v1 and place.tray.tie_bag.v1.
+  # The place phase is recorded for run context.
+  - id: right_tray_tie_bag_place
+    decision: reuse
+    why: "packing_tie_s1: the same Q-Latch M2.3c design; run pins place.tray.tie_bag.v1"
+changes: []
+cost: {agent_wall_h: null, tokens_m: null, sim_gpu_h: null, rounds: null}
+outcome:
+  split: dev
+  seeds: 1200-1219
+  success: 20/20
+  wilson_lb: 0.83887
+  dr: on
+new_failure_codes: []
+evidence:
+  - packing_tie_s1
+  - agents/openarm-agentbot/var/runs/packing/m2_sim_prior/transfer_baseline/SUMMARY.md

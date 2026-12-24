@@ -1,5 +1,6 @@
 """Offline coverage of graph-selected pour targets and capture replay."""
 import ast
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,13 +64,16 @@ def test_missing_bottle_rejects_only_the_perception_graph(runner):
         assert runner["pose_estimate_failure"](poses, flag) == expected
 
 
-def test_v4_graph_registry_issues_are_candidate_only():
+def test_v4_graph_is_admitted_and_deployed():
     registry = Registry(ROOT / "registry/registry.json")
     graph = exec_graph.load(ROOT / "registry/graph_pour_water_v4.json")
-    assert exec_graph.check_graph(graph, registry) == ["perception.bottle_cyl.v1: status candidate"]
+    assert exec_graph.check_graph(graph, registry) == []
+    deployed = json.loads((ROOT / "registry/DEPLOYED.json").read_text())["pour_water"]
+    assert deployed["pipeline"] == "pipeline.pour_water.v4"
+    assert deployed["graph_md5"] == hashlib.md5((ROOT / deployed["graph_file"]).read_bytes()).hexdigest()
     for entry in ("pipeline.pour_water.v4", "graph.pour_water.v4"):
         node = registry.nodes[entry]
-        assert node["status"] == "candidate"
+        assert node["status"] == "admitted"
         assert set(node["components"]) == set(exec_graph.bom_of(graph))
 
 
@@ -87,6 +91,9 @@ def test_capture_rows_compare_actual_waypoints(tmp_path, capsys, bottle_quat, es
          "gt_pos": [.3, -.18, .68], "gt_quat": bottle_quat},
     ]
     (tmp_path / "perception_rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    # GT table frame as the simulator observes it (WorkTable x 0.36 + tabletop 0.6); POUR_TABLE_POSE must match it.
+    episode = {"seed": 1, "objects": {"cabinet": {"pos": [.36, 0., .6], "quat": [1., 0., 0., 0.]}}}
+    (tmp_path / "episodes.jsonl").write_text(json.dumps(episode) + "\n")
     assert bool(pour_target_check.check(tmp_path, cal)) is expected
     output = capsys.readouterr().out
     assert "right_bottle_pour: 0.000 mm  0.000 deg" in output
@@ -97,3 +104,14 @@ def test_capture_rows_compare_actual_waypoints(tmp_path, capsys, bottle_quat, es
     else:
         assert "right_bottle_pick: 15.297 mm  0.000 deg" in output  # 15 mm xy + 3 mm z
         assert "FAIL (1 seeds)" in output
+
+
+def test_capture_rows_without_gt_table_fail(tmp_path, capsys):
+    """The GT side needs the simulator table pose; it must not fall back to POUR_TABLE_POSE (that hid a 361 mm bug)."""
+    cal = json.loads((ROOT / "assets/cal_sim640.json").read_text())
+    rows = [{"seed": 1, "object": "mug_mat", "est_xy": [.3, 0.], "z_top": .605,
+             "_diag": {"gt_xy": [.3, 0.], "gt_z": .6, "gt_quat": [1., 0., 0., 0.]}},
+            {"seed": 1, "object": "bottle", "est_xy": [.3, -.18], "z_top": .758,
+             "gt_pos": [.3, -.18, .68], "gt_quat": [1., 0., 0., 0.]}]
+    (tmp_path / "perception_rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    assert not pour_target_check.check(tmp_path, cal)

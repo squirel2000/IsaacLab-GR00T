@@ -5,7 +5,7 @@
 # docs/agent/DECISIONS.md. Agents never edit these keys on their own.
 
 [workflow]
-max_fix_rounds = 2                       # review -> fix -> test -> re-review cycles after the first review
+max_fix_rounds = 3                       # review -> fix -> test -> re-review cycles after the first review (D-013)
 # Protected on top of the always-protected set (docs/agent/, AGENTS.md, CLAUDE.md, .claude/, .codex/,
 # .gitmodules, plus AGENTS.md / CLAUDE.md and .claude/ / .codex/ at any depth).
 implicit_protected = ["docs/agent/", "AGENTS.md", "CLAUDE.md", ".claude/"]
@@ -43,7 +43,10 @@ max_budget_usd = 0                       # 0 = no per-review budget cap
 [validation]
 timeout_sec = 1800                       # per command
 confine = true                           # same confinement as the executor; refuses if Landlock is missing
-tcp_ports = [53, 80, 443]
+# All TCP ports (Human approved in chat on 2026-12-21: '放寬設定、讓這類本機測試以後也能在沙箱裡過'; D-012).
+# Landlock filters by port, not address, and loopback tests (evalbot ZeroMQ) use random ephemeral ports.
+# File writes stay confined; the executor keeps [53, 80, 443].
+tcp_ports = ["*"]
 allow_udp = false                        # UDP blocked (DNS goes over TCP); blocks ROS 2 DDS traffic
 allow_unix_sockets = false
 extra_writable = []

@@ -21,7 +21,7 @@ Run `$DA resume`. Exit 5 (CONFLICT) → stop and report to the Human; do not "fi
 | init | `$DA init` (idempotent) then `$DA doctor` |
 | plan | Read AGENTS.md → STATUS → PLAN → SPEC/ARCHITECTURE/DECISIONS as needed; explore code. `$DA new-task TASK-NNN --objective "…" --create-worktree`; fill every field of `docs/agent/tasks/TASK-NNN/TASK.md` (measurable criteria, narrow `allowed_paths`, real `validation_commands`); `$DA check-packet` → `$DA ready` |
 | dispatch | `$DA dispatch TASK-NNN` with Bash `run_in_background: true`; wait for the notification |
-| review | `$DA review TASK-NNN` (background). Then `$DA triage TASK-NNN --accept … --defer R-x="why" --reject R-y="why"` → `$DA fix TASK-NNN` → `$DA review` again |
+| review | `$DA review TASK-NNN` (background). Then `$DA triage TASK-NNN --accept … --defer R-x="why" --reject R-y="why" [--add 'P2|where|what|fix']` (your own findings from running the result) → `$DA fix TASK-NNN` → `$DA review` again |
 | gate | `$DA gate TASK-NNN` |
 | sync-context | `$DA sync-context`, then update DECISIONS / PLAN / STATUS notes (and SPEC/ARCHITECTURE only if they changed) |
 | inspect | `$DA diff TASK-NNN [--stat]` — never plain `git diff` in a task worktree |

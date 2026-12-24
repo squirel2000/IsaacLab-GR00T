@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skill Studio v2 mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Skill Studio v2 design tokens.
+   Signature: the phase band. Every phase of a skill keeps one hue everywhere
+   (intake rows, episode timeline, strip charts, run logs). Status colours are
+   reserved for state and always come with an icon and a word. */
+:root{
+  --font:"IBM Plex Sans","Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","Noto Sans Mono CJK TC",ui-monospace,monospace;
+  --r-s:6px;--r-m:10px;--r-l:14px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --ground:#11161b;--panel:#171d23;--raised:#1e252d;--sunk:#0d1115;
+  --line:#28313a;--line2:#34404b;
+  --ink:#e6ebf0;--ink2:#a9b4bf;--ink3:#76828e;
+  --accent:#9d8cff;--accent-ink:#14111f;--accent-soft:rgba(157,140,255,.14);
+  --pass:#3ccf8e;--human:#f2a93b;--fail:#f2626b;--run:#58a6ff;--none:#5d6873;
+  --pass-soft:rgba(60,207,142,.13);--human-soft:rgba(242,169,59,.14);--fail-soft:rgba(242,98,107,.14);--run-soft:rgba(88,166,255,.14);
+  --ph1:#6fa3d8;--ph2:#c08ad8;--ph3:#4fb3ad;--ph4:#d5ad55;--ph5:#8d96a3;
+  --plot-state:#e6ebf0;--plot-action:#9d8cff;
+  --shadow:0 18px 50px rgba(0,0,0,.45);
+}
+:root[data-theme=light]{
+  color-scheme:light;
+  --ground:#eceff3;--panel:#ffffff;--raised:#f5f7f9;--sunk:#e4e8ed;
+  --line:#dde2e8;--line2:#c9d0d8;
+  --ink:#141b22;--ink2:#4c5967;--ink3:#7a8692;
+  --accent:#5b45d6;--accent-ink:#ffffff;--accent-soft:rgba(91,69,214,.10);
+  --pass:#16855a;--human:#b06a00;--fail:#c8323c;--run:#1f6fd1;--none:#8a949e;
+  --pass-soft:rgba(22,133,90,.10);--human-soft:rgba(176,106,0,.11);--fail-soft:rgba(200,50,60,.10);--run-soft:rgba(31,111,209,.10);
+  --ph1:#3f7cbf;--ph2:#9b55bb;--ph3:#23898a;--ph4:#a98118;--ph5:#6b7480;
+  --plot-state:#141b22;--plot-action:#5b45d6;
+  --shadow:0 18px 50px rgba(20,27,34,.18);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--ground);color:var(--ink);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 0}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+code,.code{font-family:var(--mono);font-size:12.5px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:15px;height:15px}
+svg.i.l{width:20px;height:20px}
+
+/* shell */
+.app{display:grid;grid-template-columns:228px minmax(0,1fr);height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 12px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
+.brand .mk{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.brand b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.brand span{display:block;font-size:12px;color:var(--ink3)}
+.nav a{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:8px;color:var(--ink2);text-decoration:none;font-weight:500;margin-bottom:2px}
+.nav a:hover{background:var(--raised);color:var(--ink)}
+.nav a.on{background:var(--accent-soft);color:var(--ink)}
+.nav a.on svg{color:var(--accent)}
+.nav a .ct{margin-left:auto;font-size:12px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--human-soft);color:var(--human);display:grid;place-items:center;font-weight:600}
+.side .grow{flex:1}
+.adapter{border:1px solid var(--line);border-radius:var(--r-m);padding:11px 12px;background:var(--raised)}
+.adapter .h{display:flex;align-items:center;gap:8px;font-weight:600}
+.adapter .h svg{color:var(--ink3)}
+.adapter p{margin:4px 0 8px;color:var(--ink3);font-size:12.5px}
+.live{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--pass);box-shadow:0 0 0 3px var(--pass-soft)}
+
+.mainwrap{display:grid;grid-template-rows:56px auto minmax(0,1fr);min-height:0}
+.top{display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.crumb{display:flex;align-items:center;gap:6px;color:var(--ink3);font-size:13.5px;white-space:nowrap}
+.crumb b{color:var(--ink);font-weight:500}
+.crumb svg{width:14px;height:14px}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;width:300px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink3);background:var(--raised);font-size:13px}
+.search kbd{margin-left:auto;font:11px var(--mono);border:1px solid var(--line2);border-radius:4px;padding:1px 5px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--raised)}
+.seg button{border:0;background:none;padding:4px 10px;border-radius:6px;color:var(--ink3);font-size:13px;font-weight:500}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.ibtn{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--raised);display:grid;place-items:center;color:var(--ink2);position:relative}
+.ibtn .badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 4px}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--raised);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--ink2)}
+
+/* lifecycle rail */
+.rail{display:grid;grid-template-columns:2fr 3fr 3fr 1fr;gap:10px;padding:12px 20px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.rail.hide{display:none}
+.grp .gl{font-size:12px;color:var(--ink3);margin:0 0 7px 2px;display:flex;gap:6px}
+.grp .gl b{color:var(--ink2);font-weight:500}
+.grp .sts{display:flex;gap:6px}
+.stn{flex:1;display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--raised);position:relative;text-decoration:none;color:var(--ink2);min-width:0}
+.stn .ic{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;background:var(--sunk);color:var(--ink3)}
+.stn .tx{min-width:0;line-height:1.2}
+.stn .tx b i{font-style:normal;font-weight:400;color:var(--ink3);font-size:11.5px;margin-right:4px}
+.stn .tx b{display:block;font-weight:500;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stn .tx span{font-size:11.5px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.stn.pass .ic{background:var(--pass-soft);color:var(--pass)}.stn.pass .tx span{color:var(--pass)}
+.stn.human .ic{background:var(--human-soft);color:var(--human)}.stn.human .tx span{color:var(--human)}
+.stn.fail .ic{background:var(--fail-soft);color:var(--fail)}.stn.fail .tx span{color:var(--fail)}
+.stn.run .ic{background:var(--run-soft);color:var(--run)}.stn.run .tx span{color:var(--run)}
+.stn.none .tx span{color:var(--ink3)}
+.stn.none{border-style:dashed}
+.stn.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;background:var(--accent-soft)}
+
+/* screen frame */
+.screen{grid-row:3;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);overflow:hidden}
+.scroll{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.col{min-height:0;display:flex;flex-direction:column}
+.col.scroll>*{flex:none}
+.pad{padding:20px 22px}
+.head{display:flex;align-items:flex-start;gap:16px;margin-bottom:12px}
+.head h1{font-size:24px;line-height:1.15;font-weight:600;letter-spacing:-.015em;margin:0}
+.head p{margin:5px 0 0;color:var(--ink2);max-width:70ch}
+.head .acts{margin-left:auto;display:flex;gap:8px;align-items:center;flex:none}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover{border-color:var(--ink3)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:none;border-color:transparent;color:var(--ink2)}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn.danger{color:var(--fail)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.pill.human{background:var(--human-soft);color:var(--human)}
+.pill.pass{background:var(--pass-soft);color:var(--pass)}
+.pill.fail{background:var(--fail-soft);color:var(--fail)}
+.pill.run{background:var(--run-soft);color:var(--run)}
+.pill.mute{background:var(--raised);color:var(--ink2);border:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l)}
+.card>.ch{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card>.ch h2{font-size:14.5px;font-weight:600;margin:0}
+.card>.ch .sub{color:var(--ink3);font-size:12.5px}
+.card>.ch .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.stats{display:flex;gap:22px;align-items:baseline}
+.stat b{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.stat span{color:var(--ink3);font-size:12.5px;margin-left:5px}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);font-size:13px;font-weight:500}
+.chip.on{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+.chip .n{min-width:19px;height:19px;border-radius:10px;background:var(--human-soft);color:var(--human);font-size:11.5px;font-weight:600;display:grid;place-items:center;padding:0 5px}
+.chip .k{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.toggle{display:inline-flex;align-items:center;gap:8px;color:var(--ink2);font-size:13px}
+.sw{display:inline-block;flex:none;width:30px;height:18px;border-radius:9px;background:var(--accent);position:relative}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+
+/* phase band */
+.band{display:flex;height:40px;border-radius:9px;overflow:hidden;gap:2px}
+.band>div{display:flex;flex-direction:column;justify-content:center;padding:0 10px;color:#0e1216;font-size:12.5px;line-height:1.15;font-weight:600;white-space:nowrap;overflow:hidden}
+.band>div span{font-weight:400;opacity:.78;font-size:11.5px}
+:root[data-theme=light] .band>div{color:#fff}
+.p1{background:var(--ph1)}.p2{background:var(--ph2)}.p3{background:var(--ph3)}.p4{background:var(--ph4)}.p5{background:var(--ph5)}
+.pd{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block}
+
+/* intake */
+.intake{grid-template-columns:minmax(0,1fr) 392px}
+.phase{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-top:10px;overflow:hidden}
+.phase>.ph{display:flex;align-items:center;gap:12px;padding:11px 14px}
+.phase>.ph .nm{font-weight:600;font-size:14.5px}
+.phase>.ph .ds{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phase>.ph .r{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--ink3);font-size:12.5px;white-space:nowrap}
+.phase>.ph .chev{color:var(--ink3)}
+.phase .stripe{width:4px;align-self:stretch;border-radius:2px}
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) 168px minmax(0,1fr) 88px;align-items:center;gap:14px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row.hd{padding:7px 14px;color:var(--ink3);font-size:12px;background:var(--raised)}
+.row .key{font-family:var(--mono);font-size:12.5px;color:var(--ink2)}
+.row .val{font-weight:500}
+.row .ev{color:var(--ink3);font-size:12.5px}
+.row.sug{background:linear-gradient(90deg,var(--human-soft),transparent 60%)}
+.row.edit{background:var(--accent-soft)}
+.row .act{justify-self:end}
+.srcb{display:flex;flex-direction:column;gap:4px}
+.src{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11.5px;color:var(--ink2)}
+.src.sug{color:var(--human)}
+.meter{display:flex;gap:2px}
+.meter i{width:14px;height:4px;border-radius:2px;background:var(--line2)}
+.meter i.f{background:var(--ink2)}
+.src.sug+.meter i.f{background:var(--human)}
+.inp{display:flex;align-items:center;gap:6px}
+.inp input{width:62px;height:30px;border:1px solid var(--accent);border-radius:6px;background:var(--panel);color:var(--ink);padding:0 8px;font:500 13.5px var(--font)}
+.was{color:var(--ink3);text-decoration:line-through;font-size:12.5px}
+.collapsed .rows{display:none}
+
+.insp{border-left:1px solid var(--line);background:var(--panel)}
+.tabs{display:flex;gap:2px;padding:10px 14px 0;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:8px 10px 10px;color:var(--ink3);font-weight:500;display:flex;gap:7px;align-items:center;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs .n{font-size:11.5px;background:var(--human-soft);color:var(--human);border-radius:9px;padding:0 6px;font-weight:600}
+.q{padding:13px 16px;border-bottom:1px solid var(--line)}
+.q .qp{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink3);margin-bottom:5px}
+.q .qt{font-weight:500;margin-bottom:3px}
+.q .qa{display:flex;align-items:center;gap:6px;margin-top:9px}
+.q .why{color:var(--ink2);font-size:13px}
+.q .sugv{font-family:var(--mono);font-size:12.5px;background:var(--raised);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--ink)}
+.ask{margin:14px 16px 16px;border:1px solid var(--line2);border-radius:12px;background:var(--raised);padding:12px}
+.ask .ah{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px}
+.ask .ah svg{color:var(--accent)}
+.ask textarea{width:100%;height:62px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:8px 10px;font:13.5px/1.4 var(--font);resize:none}
+.ask .af{display:flex;align-items:center;gap:10px;margin-top:8px;color:var(--ink3);font-size:12px}
+.ask .af .btn{margin-left:auto}
+
+/* overview */
+.ov{grid-template-columns:minmax(0,1fr) 400px}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;color:var(--ink3);font-size:12.5px;text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--raised);position:sticky;top:0;z-index:1}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.cur td{background:var(--accent-soft)}
+.tname{display:flex;align-items:center;gap:10px;font-weight:600}
+.tname .tic{width:30px;height:30px;border-radius:8px;background:var(--raised);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2)}
+.tname small{display:block;font-weight:400;color:var(--ink3);font-size:12px}
+.lc{display:flex;gap:3px;align-items:center}
+.lc i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:var(--raised);border:1px dashed var(--line2);color:var(--ink3)}
+.lc i svg{width:13px;height:13px;stroke-width:2.2}
+.lc i.pass{background:var(--pass-soft);border:0;color:var(--pass)}
+.lc i.human{background:var(--human-soft);border:0;color:var(--human)}
+.lc i.fail{background:var(--fail-soft);border:0;color:var(--fail)}
+.lc i.run{background:var(--run-soft);border:0;color:var(--run)}
+.lc .sep{width:6px}
+.wb{position:relative;height:22px;width:100%;min-width:140px}
+.wb .tr{position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line)}
+.wb .ci{position:absolute;top:6px;height:10px;border-radius:5px}
+.wb .pt{position:absolute;top:4px;width:14px;height:14px;border-radius:50%;margin-left:-7px;border:3px solid var(--panel)}
+.wb .gt{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed var(--ink3)}
+.wb.ok .ci{background:color-mix(in srgb,var(--pass) 32%,transparent)}.wb.ok .pt{background:var(--pass)}
+.wb.bad .ci{background:color-mix(in srgb,var(--fail) 32%,transparent)}.wb.bad .pt{background:var(--fail)}
+.wb.run .ci{background:color-mix(in srgb,var(--run) 32%,transparent)}.wb.run .pt{background:var(--run)}
+.wb.neu .ci{background:var(--raised);outline:1px solid var(--line2)}.wb.neu .pt{background:var(--ink3)}
+.kn{font-weight:600;white-space:nowrap}
+.kn small{color:var(--ink3);font-weight:400;margin-left:4px}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px;width:120px}
+.prog i{display:block;height:100%;background:var(--run);width:60%}
+.log{font-family:var(--mono);font-size:12px;line-height:1.55}
+.log .ln{display:grid;grid-template-columns:62px 14px minmax(0,1fr);gap:8px;padding:5px 16px;border-bottom:1px solid var(--line)}
+.log .ln .t{color:var(--ink3)}
+.log .ln .m{color:var(--ink2);font-family:var(--font);font-size:13px}
+.log .ln .m b{color:var(--ink);font-weight:500}
+.log .ln .pd{margin-top:4px}
+.log .ln.now{background:var(--run-soft)}
+.runhd{padding:14px 16px;border-bottom:1px solid var(--line)}
+.runhd .rt{display:flex;align-items:center;gap:8px;font-weight:600}
+.runhd .rm{color:var(--ink3);font-size:12.5px;margin-top:2px}
+.runhd .band{height:26px;margin-top:10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--ink3);font-size:12.5px;padding:12px 16px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+
+/* episode viewer */
+.epv{grid-template-columns:252px minmax(0,1fr) 316px}
+.eplist .f{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.eplist .fi{display:flex;align-items:center;gap:8px;height:32px;border:1px solid var(--line);border-radius:8px;padding:0 10px;color:var(--ink3);background:var(--raised);font-size:13px}
+.ep{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 14px;border-bottom:1px solid var(--line);align-items:center}
+.ep.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.ep .ix{font-weight:600;font-size:13px}
+.ep .tk{color:var(--ink2);font-size:12.5px;grid-column:2}
+.ep .ok{grid-row:1/3;grid-column:3;color:var(--pass)}
+.ep .mt{grid-column:1/3;color:var(--ink3);font-size:12px;display:flex;gap:8px;white-space:nowrap}
+.cams{display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:1fr 1fr;gap:8px;height:330px}
+.cam{position:relative;border-radius:10px;overflow:hidden;background:#000}
+.cam img{width:100%;height:100%;object-fit:cover;display:block}
+.cam.big{grid-row:1/3}
+.cam .lb{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:6px;background:rgba(10,13,16,.72);color:#e6ebf0;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:500;backdrop-filter:blur(4px)}
+.cam .tc{position:absolute;right:8px;bottom:8px;background:rgba(10,13,16,.72);color:#e6ebf0;border-radius:6px;padding:2px 7px;font:11.5px var(--mono)}
+.transport{display:flex;align-items:center;gap:6px;margin:12px 0 10px}
+.transport .tm{font:500 13px var(--mono);margin-left:6px}
+.transport .tm span{color:var(--ink3)}
+.transport .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.tl{position:relative}
+.tl .band{height:34px}
+.tl .ticks{position:relative;height:18px;margin-top:4px;color:var(--ink3);font:11px var(--mono)}
+.tl .ticks span{position:absolute;transform:translateX(-50%)}
+.ph-head{position:absolute;top:-6px;bottom:18px;z-index:2;width:2px;background:var(--ink);border-radius:1px;pointer-events:none}
+.ph-head::before{content:"";position:absolute;top:-5px;left:-5px;width:12px;height:12px;border-radius:3px;background:var(--ink);transform:rotate(45deg) scale(.8)}
+.evm{position:absolute;top:-4px;width:2px;height:42px;background:var(--ground);opacity:.9}
+.strips{margin-top:10px}
+.strip{display:grid;grid-template-columns:84px minmax(0,1fr) 52px;align-items:center;gap:10px;height:44px;border-bottom:1px solid var(--line)}
+.strip:last-child{border-bottom:0}
+.strip .sn{font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.strip .sv{font:500 12.5px var(--mono);text-align:right}
+.strip svg{width:100%;height:40px;display:block;overflow:visible}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;padding:14px 16px;font-size:13px}
+.kv dt{color:var(--ink3)}
+.kv dd{margin:0;text-align:right;font-weight:500}
+.vt td,.vt th{padding:7px 8px;font-size:12px}
+.vt td{font-family:var(--mono);text-align:right}
+.vt td:first-child{text-align:left;color:var(--ink2)}
+.vt td.d{color:var(--ink3)}
+.evl .e{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line);align-items:start}
+.evl .e .pd{margin-top:4px}
+.evl .e b{font-weight:500}
+.evl .e small{display:block;color:var(--ink3);font-size:12px}
+.evl .e .st{font:12px var(--mono);color:var(--ink3)}
+.evl .e.cur{background:var(--accent-soft)}
+.sec{padding:12px 16px 4px;font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.sec .r{margin-left:auto;font-weight:400;color:var(--ink3);font-size:12px}
+
+/* admit + drawer */
+.admit{grid-template-columns:minmax(0,1fr)}
+.scrim{position:fixed;inset:0;background:rgba(5,8,11,.5);z-index:20}
+:root[data-theme=light] .scrim{background:rgba(20,27,34,.25)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:560px;background:var(--panel);border-left:1px solid var(--line);box-shadow:var(--shadow);z-index:21;display:flex;flex-direction:column}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.drawer .dh h2{font-size:17px;margin:0;font-weight:600}
+.drawer .db{flex:1;overflow:auto;padding:18px 20px}
+.drawer .df{display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line);background:var(--raised)}
+.drawer .df .who{color:var(--ink3);font-size:12.5px;margin-right:auto;display:flex;align-items:center;gap:6px}
+.who-ai{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.who-ai .av{width:32px;height:32px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.who-ai b{display:block}
+.who-ai small{color:var(--ink3)}
+.note{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink2);margin-bottom:16px}
+.diff{border:1px solid var(--line);border-radius:10px;overflow:hidden;font:12px/1.6 var(--mono);margin-bottom:16px}
+.diff .fh{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--raised);border-bottom:1px solid var(--line);font-family:var(--font);font-size:12.5px;color:var(--ink2)}
+.diff .fh b{color:var(--ink);font-family:var(--mono);font-weight:500}
+.diff .dl{display:grid;grid-template-columns:34px 16px minmax(0,1fr);padding:1px 10px 1px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.diff .dl .n{color:var(--ink3);text-align:right;padding-right:8px}
+.diff .dl.del{background:var(--fail-soft)}.diff .dl.del .s{color:var(--fail)}
+.diff .dl.add{background:var(--pass-soft)}.diff .dl.add .s{color:var(--pass)}
+.diff .dl.gap{color:var(--ink3);background:var(--raised);font-family:var(--font)}
+.chk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.chk>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.chk b{font-size:20px;font-weight:600}
+.chk small{display:block;color:var(--ink3)}
+.chk .dn{color:var(--pass);font-size:13px;font-weight:600;margin-left:6px}
+.warn{display:flex;gap:10px;background:var(--human-soft);border-radius:10px;padding:11px 12px;color:var(--ink)}
+.warn svg{color:var(--human);margin-top:1px}
+.dsec{font-weight:600;margin:0 0 8px;font-size:13.5px}
+
+/* S0 readiness gate */
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.gate{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:var(--human-soft);margin-bottom:10px}
+.gate .gi{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--human);color:#1a1205;flex:none}
+.gate b{display:block;font-weight:600}
+.gate span{color:var(--ink2);font-size:13px}
+.ready{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.rt{display:grid;grid-template-columns:minmax(0,1fr);padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink)}
+.rt .ri{display:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--raised);color:var(--ink3)}
+.rt .rn{font-weight:500;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .rs{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600;white-space:nowrap;margin-top:2px}
+.rt .rs>span{display:inline-flex;align-items:center;gap:4px}
+.rt .rs .rq{color:var(--human)}.rt .rs .sgc{color:var(--ink2)}
+.rt{grid-template-columns:30px minmax(0,1fr)!important;column-gap:8px;align-items:center}
+.rt .ri{grid-row:1/3}
+.rt .rs svg{width:13px;height:13px}
+.rt.ok .rs{color:var(--pass)}.rt.ok .ri{background:var(--pass-soft);color:var(--pass)}
+.rt.blk .rs{color:var(--human)}.rt.blk .ri{background:var(--human-soft);color:var(--human)}
+.rt.sg .rs{color:var(--ink2)}
+.rt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.subh{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--raised);border-bottom:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+.subh b{color:var(--ink);font-weight:600;font-size:13px}
+.subrow{display:grid;grid-template-columns:88px minmax(0,2.6fr) minmax(0,1fr) 78px 72px;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line)}
+.subrow .ev small{display:block;color:var(--ink3);font-size:11px}
+.subrow.blkrow{background:linear-gradient(90deg,var(--human-soft),transparent 70%)}
+.slots{display:flex;gap:5px;flex-wrap:wrap}
+.subrow .act{justify-self:end}
+.subrow .key{font-size:12px}
+.slot{display:inline-flex;flex-direction:column;padding:3px 9px 4px;border-radius:7px;background:var(--raised);border:1px solid var(--line);font-weight:500;font-size:13px;line-height:1.25}
+.slot small{color:var(--ink3);font-weight:400;font-size:10.5px}
+.slot.miss{border:1.5px dashed var(--human);background:transparent}
+.slot.miss em{font-style:normal;color:var(--human)}
+.help{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:start;margin:10px 14px;padding:11px 12px;border-radius:10px;background:var(--accent-soft)}
+.help>svg{color:var(--accent);margin-top:2px}
+.help b{display:block;font-weight:600;margin-bottom:2px}
+.help span{color:var(--ink2);font-size:13px}
+.help .hx{margin-top:6px}
+.help .hx code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.jump{position:sticky;bottom:6px;align-self:center;margin-top:14px;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line2);background:var(--panel);box-shadow:var(--shadow);font-weight:500;font-size:13px;color:var(--ink)}
+.jump span{color:var(--ink3);font-variant-numeric:tabular-nums}
+.jump>svg:first-child{color:var(--accent)}
+.qgrp{display:flex;align-items:center;gap:7px;padding:10px 16px 6px;font-weight:600;font-size:12.5px;color:var(--ink2)}
+.qgrp span{margin-left:auto;color:var(--ink3);font-weight:500}
+.q.blk{box-shadow:inset 3px 0 0 var(--human)}
+.sens td{font-size:13.5px}
+.pick{display:flex;gap:5px;flex-wrap:wrap}
+.pick .chip{height:26px;font-size:12.5px}
+.embrow{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.embrow>span:first-child{color:var(--ink3)}
+.cmp{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cmp th{position:static}
+.cmp td,.cmp th{padding:8px 10px;font-size:13px}
+.cmp td:first-child{color:var(--ink3)}
+.okc{color:var(--pass)}.badc{color:var(--fail)}
+.okc svg,.badc svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.stn.locked{border-style:dashed}.stn.locked .tx span{color:var(--ink3)}
+/* two-tier timeline */
+.tl .band.act{height:24px;margin-top:3px;gap:1px}
+.tl .band.act>div{font-weight:500;font-size:11px;opacity:.55;padding:0 6px;text-overflow:ellipsis}
+.tl .band.act>div.now{opacity:1;outline:2px solid var(--ink);outline-offset:-2px}
+.evtick{position:absolute;top:-3px;width:0;height:6px;border-left:2px solid var(--ink3)}
+.nowact{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--raised);border:1px solid var(--line);margin:8px 0 2px}
+.nowact b{font-weight:600}
+.nowact .slots .slot{background:var(--panel)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mk" data-ic="route"></div><div><b>Skill Studio</b><span data-t="brandsub"></span></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="grow"></div>
+    <div class="adapter">
+      <div class="h"><span data-ic="plug"></span><span id="adn">Packing</span></div>
+      <p id="adp">Isaac Lab 3.0, OpenArm O6</p>
+      <div class="live"><i class="dot"></i><span data-t="connected"></span></div>
+    </div>
+  </aside>
+  <div class="mainwrap">
+    <header class="top">
+      <div class="crumb" id="crumb"></div>
+      <div class="search"><span data-ic="search"></span><span data-t="search"></span><kbd>Ctrl K</kbd></div>
+      <div class="seg" id="lang"><button data-l="en">EN</button><button data-l="zh">中文</button></div>
+      <button class="ibtn" id="theme" title="Theme"></button>
+      <button class="ibtn"><span data-ic="bell"></span><span class="badge">2</span></button>
+      <div class="avatar">TW</div>
+    </header>
+    <nav class="rail" id="rail"></nav>
+    <main class="screen" id="screen"></main>
+  </div>
+</div>
+<script>
+{
+const IC={
+grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+route:'<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/>',
+film:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/>',
+play:'<path d="M7 4.5v15l12.5-7.5z"/>',
+pr:'<circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M6 8.4v7.2M18 15.6V9a3 3 0 0 0-3-3h-4"/><path d="M13 3.5L10.5 6 13 8.5"/>',
+archive:'<rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+moon:'<path d="M20 14.6A8 8 0 1 1 9.4 4a6.4 6.4 0 0 0 10.6 10.6z"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="M20.5 20.5L16 16"/>',
+bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15.5 6 9"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+checkc:'<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.6"/>',
+alert:'<path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17.2h.01"/>',
+hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 10.5V5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.6-2.2L3.3 16a1.6 1.6 0 0 1 2.4-2.1L8 16"/>',
+x:'<path d="M6 6l12 12M18 6L6 18"/>',
+lock:'<rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+xc:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/>',
+loader:'<path d="M12 3a9 9 0 1 0 9 9"/>',
+dash:'<circle cx="12" cy="12" r="9" stroke-dasharray="3 3.2"/>',
+camera:'<path d="M14.5 4h-5L7.5 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-3.5z"/><circle cx="12" cy="13" r="3.5"/>',
+activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+sparkle:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+file:'<path d="M14 3H6.5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V7.5z"/><path d="M14 3v4.5h4.5M9 13h6M9 16.5h6"/>',
+chevd:'<path d="M6 9l6 6 6-6"/>',chevr:'<path d="M9.5 6l6 6-6 6"/>',
+pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+filter:'<path d="M3.5 5h17l-6.5 7.5V18l-4 2v-7.5z"/>',
+pause:'<path d="M8.5 5v14M15.5 5v14"/>',
+stepf:'<path d="M17.5 5v14M6 6.5l8.5 5.5L6 17.5z"/>',stepb:'<path d="M6.5 5v14M18 6.5L9.5 12l8.5 5.5z"/>',
+box:'<path d="M21 7.8L12 3 3 7.8 12 12.6zM3 7.8v8.4L12 21l9-4.8V7.8M12 12.6V21"/>',
+cpu:'<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9.5 2v3M14.5 2v3M9.5 19v3M14.5 19v3M2 9.5h3M2 14.5h3M19 9.5h3M19 14.5h3"/>',
+inbox:'<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.6 5h12.8L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/>',
+clip:'<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5M9 13l2 2 4-4"/>',
+anchor:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13.5a7 7 0 0 0 14 0M8.5 10.5h7"/>',
+layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5" opacity=".55"/>',
+playc:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.2 3.5-5.2 3.5z"/>',
+zoom:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20.5 20.5l-5.2-5.2M8 10.5h5M10.5 8v5"/>',
+shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9.2C7.5 20 4 17 4 12V6z"/><path d="M8.5 12l2.5 2.5L15.5 10"/>',
+bookmark:'<path d="M6.5 3.5h11V21L12 17l-5.5 4z"/>',
+plug:'<path d="M9 2.5v5M15 2.5v5M6 7.5h12v3.5a6 6 0 0 1-12 0zM12 17v4.5"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+eye:'<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/>',
+list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+code:'<path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/>',
+lang:'<path d="M3.5 5.5h9M8 3.5v2M6 5.5c0 3.5 2.3 6.4 5 7.5M10.5 5.5c-.4 3.4-3 6.6-6.5 7.5"/><path d="M13 21l4-9.5 4 9.5M14.4 17.8h5.2"/>',
+send:'<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${IC[n]||''}</svg>`;
+
+const T={en:{
+brandsub:"Agentic skill lifecycle",connected:"Connected, read 3 s ago",search:"Jump to a task, skill or file",
+n_overview:"Overview",n_life:"Lifecycle",n_eps:"Episodes",n_runs:"Runs",n_props:"Proposals",n_reg:"Registry",
+gA:"Define",gB:"Build",gC:"Verify",gD:"Distill",
+S0:"Intake",S1:"Preflight",S2:"Ground",S3:"Compose",S4:"CPU check",S5:"Rehearse",S6:"Diagnose",S7:"Admit",S8:"Register",
+pass:"Passed",human:"Needs you",fail:"Failed",run:"Running",none:"No evidence",
+in_t:"Intake",in_p:"Describe the task completely before any design starts: robot, sensors, objects, flow, phases and steps. Every value says where it came from.",
+runcheck:"Run check",errors:"errors",warnings:"warnings",questions:"open questions",
+c_task:"Task",c_phases:"Phases",c_success:"Success",c_dr:"Domain randomization",c_fid:"Fidelity tiers",c_adm:"Admission",c_bud:"Budget",c_exit:"Exits",c_q:"Open questions",
+onlyopen:"Only open items",form:"Form",refep:"Reference demo, 5 phases, 6.2 s",
+h_field:"Field",h_value:"Value",h_src:"Source and confidence",h_ev:"Evidence",
+fields:"fields",open:"open",accept:"Accept",change:"Change",answer:"Answer",propose:"Propose",discard:"Discard",edit:"Edit",was:"was",
+t_q:"Questions",t_ask:"Ask Claude",t_ev:"Evidence",
+q_phase:"phase",q_more:"9 more questions: 4 phase timeouts, head camera DR, 3 budget values",showall:"Show all",
+ask_h:"Ask Claude to draft a change",ask_ph:"Set every phase timeout to 3× the demo duration and cite the demo time.",ask_note:"Nothing is written until you approve.",ask_b:"Draft proposal",
+ov_t:"All tasks",ov_p:"Toybench adapter, 6 tasks. The gate is a 95% lower bound of at least 0.80 on fresh seeds.",ov_pass:"2 of 6 pass the gate",
+h_task:"Task",h_ck:"Checkpoint",h_life:"Lifecycle S0 to S8",h_succ:"Success, 95% interval",
+live:"Live run",follow:"Follow",ep_of:"episode 3 of 5",leg_pt:"Success rate",leg_ci:"95% interval",leg_gate:"Gate 0.80",
+ep_t:"Episodes",ep_filter:"Filter episodes",ep_all:"900 episodes, all successful",
+cams:"Cameras",frame:"frame",sig:"Right arm and thumb",sig_p:"state, solid; action, dashed",
+st:"state",ac:"action",values:"Values at this frame",evs:"Graph events",epmeta:"Episode",
+k_seed:"Seed",k_task:"Task",k_flow:"Skill flow",k_wall:"Wall time",k_frames:"Frames",k_att:"Pick attempts",
+ad_t:"Admit",ad_p:"Fresh seeds with DR on. A run passes when the 95% Wilson lower bound clears the gate and no paired regression appears.",
+res:"Results",res_s:"8 runs from registry.json and reproduction_record.yaml",h_run:"Run",h_seeds:"Seeds",h_kn:"Successes",h_rate:"Success rate and 95% interval",
+pr_t:"Proposal",pr_from:"Drafted by Claude via MCP, from your prompt",pr_note:"Set every phase timeout to 3× the demo duration, rounded up to 0.5 s; evidence cites the demo time.",
+pr_chk:"Check after applying",pr_warn:"Check this: pinch drops from 5 s to 2.5 s. The sim closing ramp (30 steps plus dwell) is not part of the demo time.",
+approve:"Approve and write",locked:"Locked",r_emb:"Robot",r_sen:"Sensors",r_obj:"Objects",r_flow:"Flow",r_ph:"Phases",r_succ:"Success",r_bud:"Budget",
+complete:"Done",required:"required",suggested:"to confirm",g_lock:"S1 Preflight stays locked",g_req:"required items missing",g_sug:"suggested values to confirm",
+g_rule:"It opens when every required item is filled and every suggested value is accepted or changed.",cont:"Continue to S1",
+ph_p:"Drag a boundary to adjust; steps live inside each phase",subs:"Steps",subs_p:"who does what to which object, and when the step ends",
+s_eff:"effector",s_act:"action",s_obj:"object",s_end:"ends when",fill:"fill in",subn:"steps",
+h1_t:"This step does not name its object",h1_b:"Later stages generate verifiers and recovery from these slots. A step without an object cannot be checked at S4.",h1_btn:"Suggest from demo",
+jump:"Next item to fill",blocking:"Blocking S1",tocheck:"To confirm",q_more3:"3 more blocking: 2 camera extrinsics, wrist_L device.",fromusd:"Read from USD",
+t_help:"Help",ch:"Channel",dev:"Device",real:"Real stream",simc:"Sim counterpart",state:"Status",other:"Other…",confirmed:"Confirmed",toconfirm:"To confirm",
+optional_usd:"optional when USD has limits",jl:"Joint limits",jl_p:"position, velocity and effort for 14 arm joints: not filled",fromusd2:"",pose:"Pose constraints",pose_p:"reachable wrist poses and pre-grasp angles, computed at S4 from the limits",derived:"derived",
+hw_t:"Which camera is on the right wrist?",hw_p:"The model decides whether wrist depth can be used. At pre-grasp the camera is about 5 to 15 cm from the pouch.",
+cmp_rng:"Depth range",cmp_imu:"IMU",cmp_pre:"Depth at pre-grasp",no:"no",yes:"yes",valid:"in range",tooclose:"too close",
+hw_sim:"The sim wrist camera is RGB only. If the real wrist depth is used by a skill, add a sim depth channel with D405 noise, or mark the channel real-only.",
+hw_src:"Ranges are approximate, from Intel RealSense datasheets; confirm against the unit in use.",
+now:"Now",phase:"phase",act:"step",wait:"Waiting on you",tbdesc:"Fixture adapter, 6 tasks",w1:"3 of 9 failures share one cause: handle slips at 40% open. Pick a fix.",w2:"Task card has 7 open questions from the demo.",open_b:"Open",reject:"Reject",as:"as TingYing Wu",hunks:"3 more changes",
+},zh:{
+brandsub:"Agentic 技能生命週期",connected:"已連線，3 秒前讀取",search:"跳到任務、技能或檔案",
+n_overview:"總覽",n_life:"生命週期",n_eps:"回合資料",n_runs:"執行",n_props:"提案",n_reg:"技能庫",
+gA:"定義",gB:"建構",gC:"驗證",gD:"沉澱",
+S0:"接收",S1:"預檢",S2:"落地",S3:"組裝",S4:"CPU 檢查",S5:"預演",S6:"診斷",S7:"准入",S8:"登錄",
+pass:"已通過",human:"待你處理",fail:"失敗",run:"執行中",none:"尚無證據",
+in_t:"接收",in_p:"開始設計前先把任務描述完整：機器人、感測器、物件、流程、階段與步驟。每個值都標出來源。",
+runcheck:"執行檢查",errors:"錯誤",warnings:"警告",questions:"待答問題",
+c_task:"任務",c_phases:"階段",c_success:"成功條件",c_dr:"領域隨機化",c_fid:"保真等級",c_adm:"准入",c_bud:"預算",c_exit:"結束條件",c_q:"待答問題",
+onlyopen:"只看待處理",form:"表單",refep:"參考示範，5 個階段，6.2 秒",
+h_field:"欄位",h_value:"值",h_src:"來源與信心",h_ev:"證據",
+fields:"個欄位",open:"待答",accept:"接受",change:"修改",answer:"回答",propose:"提出",discard:"捨棄",edit:"編輯",was:"原值",
+t_q:"待答",t_ask:"問 Claude",t_ev:"證據",
+q_phase:"階段",q_more:"還有 9 題：4 個階段逾時、頭部相機 DR、3 個預算值",showall:"全部顯示",
+ask_h:"請 Claude 草擬修改",ask_ph:"把每個階段的逾時設成示範時間的 3 倍，並註明示範時間。",ask_note:"你核准之前不會寫入任何檔案。",ask_b:"草擬提案",
+ov_t:"所有任務",ov_p:"Toybench 轉接器，6 個任務。門檻：新種子下 95% 下界至少 0.80。",ov_pass:"6 個任務中 2 個通過門檻",
+h_task:"任務",h_ck:"檢查點",h_life:"生命週期 S0 到 S8",h_succ:"成功率與 95% 區間",
+live:"即時執行",follow:"跟隨",ep_of:"第 3 回合，共 5 回合",leg_pt:"成功率",leg_ci:"95% 區間",leg_gate:"門檻 0.80",
+ep_t:"回合資料",ep_filter:"篩選回合",ep_all:"900 個回合，全部成功",
+cams:"相機",frame:"影格",sig:"右臂與拇指",sig_p:"狀態為實線，動作為虛線",
+st:"狀態",ac:"動作",values:"此影格的數值",evs:"流程事件",epmeta:"回合資訊",
+k_seed:"種子",k_task:"任務",k_flow:"技能流程",k_wall:"實際耗時",k_frames:"影格數",k_att:"夾取次數",
+ad_t:"准入",ad_p:"新種子、開啟 DR。95% Wilson 下界超過門檻且沒有成對回歸，才算通過。",
+res:"結果",res_s:"8 筆，來自 registry.json 與 reproduction_record.yaml",h_run:"執行",h_seeds:"種子",h_kn:"成功次數",h_rate:"成功率與 95% 區間",
+pr_t:"提案",pr_from:"Claude 經由 MCP 依你的指示草擬",pr_note:"把每個階段逾時設為示範時間的 3 倍，進位到 0.5 秒；證據註明示範時間。",
+pr_chk:"套用後的檢查",pr_warn:"請注意：pinch 從 5 秒降到 2.5 秒。模擬的閉合斜坡（30 步加停留）不在示範時間內。",
+approve:"核准並寫入",locked:"鎖定",r_emb:"機器人",r_sen:"感測器",r_obj:"物件",r_flow:"流程",r_ph:"階段",r_succ:"成功條件",r_bud:"預算",
+complete:"完成",required:"必填",suggested:"待確認",g_lock:"S1 預檢尚未開放",g_req:"項必填未填",g_sug:"個建議值待確認",
+g_rule:"所有必填都填好、所有建議值都接受或修改後才會開放。",cont:"進入 S1",
+ph_p:"拖曳邊界可調整；步驟放在各階段內",subs:"步驟",subs_p:"誰對哪個物件做什麼，以及何時結束",
+s_eff:"執行部位",s_act:"動作",s_obj:"物件",s_end:"結束條件",fill:"待填",subn:"個步驟",
+h1_t:"這個步驟沒有指定物件",h1_b:"後續階段會依這些欄位產生驗證與復原。沒有物件的步驟在 S4 無法檢查。",h1_btn:"從示範建議",
+jump:"下一個待填項目",blocking:"擋住 S1",tocheck:"待確認",q_more3:"另有 3 項必填：2 個相機外參、wrist_L 型號。",fromusd:"從 USD 讀取",
+t_help:"說明",ch:"通道",dev:"裝置",real:"實機串流",simc:"模擬對應",state:"狀態",other:"其他…",confirmed:"已確認",toconfirm:"待確認",
+optional_usd:"USD 有限制時可省略",jl:"關節限制",jl_p:"14 個手臂關節的位置、速度、力矩：未填",pose:"姿態限制",pose_p:"手腕可達姿態與預抓角度，S4 依關節限制計算",derived:"推導值",
+hw_t:"右手腕裝的是哪一款相機？",hw_p:"型號決定手腕深度能不能用。預抓時相機離 pouch 約 5 到 15 公分。",
+cmp_rng:"深度範圍",cmp_imu:"IMU",cmp_pre:"預抓時深度",no:"無",yes:"有",valid:"在範圍內",tooclose:"太近",
+hw_sim:"模擬的手腕相機只有 RGB。若技能要用實機手腕深度，需在模擬加上帶 D405 雜訊的深度通道，或把該通道標為僅限實機。",
+hw_src:"範圍為 Intel RealSense 規格書的約略值，請以實際裝置確認。",
+now:"目前",phase:"階段",act:"步驟",wait:"等你處理",tbdesc:"測試用轉接器，6 個任務",w1:"9 次失敗中有 3 次同因：拉到 40% 時把手滑脫。請選一個修法。",w2:"任務卡有 7 個來自示範的待答問題。",open_b:"開啟",reject:"駁回",as:"以 TingYing Wu 身分",hunks:"另外 3 處修改",
+}};
+const qs=new URLSearchParams(location.search);
+let lang=qs.get('lang')||'en',theme=qs.get('theme')||'dark';
+const t=k=>(T[lang][k]??T.en[k]??k);
+
+const ST=[["S0","inbox"],["S1","clip"],["S2","anchor"],["S3","layers"],["S4","cpu"],["S5","playc"],["S6","zoom"],["S7","shield"],["S8","bookmark"]];
+const GR=[["A",0,2],["B",2,5],["C",5,8],["D",8,9]];
+const SIC={pass:"checkc",human:"hand",fail:"xc",run:"loader",none:"dash",locked:"lock"};
+const lifeOf={intake:["human","locked","none","none","none","none","none","none","none"],
+              admit:["pass","pass","pass","pass","pass","pass","pass","pass","human"]};
+
+function rail(state,cur){
+  return GR.map(([g,a,b])=>`<div class="grp"><div class="gl"><b>${g}</b>${t('g'+g)}</div><div class="sts">`+
+   ST.slice(a,b).map(([s,i],k)=>{const st=state[a+k];return `<a class="stn ${st} ${cur===s?'cur':''}" href="#"><span class="ic">${ic(i,'s')}</span><span class="tx"><b><i>${s}</i>${t(s)}</b><span>${t(st)}</span></span></a>`}).join('')+`</div></div>`).join('');
+}
+
+/* ---------- screen 1: intake ---------- */
+const PH=[["reach","p1","Move the open right hand to about 1 cm above the pouch",2.6,0],
+          ["pinch","p2","Close index and thumb on the pouch edge and lift 5 cm",0.8,1],
+          ["carry","p3","Carry the pouch over the tray opening",1.6,1],
+          ["release","p4","Open the hand above the tray and let the pouch drop",0.6,1],
+          ["retreat","p5","Move the hand out of the head camera view of the tray",0.6,1]];
+const meter=n=>`<span class="meter">${[0,1,2].map(i=>`<i class="${i<n?'f':''}"></i>`).join('')}</span>`;
+const src=(s,n,sug)=>`<span class="srcb"><span class="src ${sug?'sug':''}">${sug?ic('alert','s'):''}${s}</span>${meter(n)}</span>`;
+function readiness(sel){
+  const R=[["r_emb","cpu",2,0,"emb"],["r_sen","camera",3,1,"sen"],["r_obj","box",0,1,"obj"],["r_flow","route",0,0,"flow"],
+           ["r_ph","layers",1,4,"ph"],["r_succ","target",0,2,"succ"],["r_bud","clock",0,3,"bud"]];
+  const req=R.reduce((a,r)=>a+r[2],0),sug=R.reduce((a,r)=>a+r[3],0);
+  return `<div class="gate"><span class="gi">${ic('lock')}</span><div style="flex:1"><b>${t('g_lock')}</b><span>${req} ${t('g_req')}, ${sug} ${t('g_sug')}. ${t('g_rule')}</span></div>
+    <span class="pill mute" style="margin-left:auto;flex:none">0 ${t('errors')}, 0 ${t('warnings')}</span></div>
+   <div class="ready">${R.map(([k,i,rq,sg,id])=>{const ok=!rq&&!sg;return `<a href="#${id=='sen'?'sensors':'intake'}" class="rt ${sel==id?'on':''} ${ok?'ok':rq?'blk':'sg'}">
+     <span class="ri">${ic(i,'s')}</span><span class="rn">${t(k)}</span>
+     <span class="rs">${ok?`${ic('checkc','s')}${t('complete')}`:''}${rq?`<span class="rq" title="${t('required')}">${ic('lock','s')}${rq}</span>`:''}${sg?`<span class="sgc" title="${t('suggested')}">${ic('hand','s')}${sg}</span>`:''}</span></a>`}).join('')}</div>`;
+}
+const slot=(l,v,miss)=>`<span class="slot ${miss?'miss':''}"><small>${l}</small>${miss?`<em>${t('fill')}</em>`:v}</span>`;
+function intakeHead(){
+  return `<div class="head"><div><h1>${t('in_t')}</h1><p>${t('in_p')}</p></div>
+    <div class="acts"><button class="btn">${ic('code','s')}YAML</button><button class="btn">${ic('play','s')}${t('runcheck')}</button><button class="btn pri" disabled title="${t('g_lock')}">${ic('lock','s')}${t('cont')}</button></div></div>`;
+}
+function intake(){
+  const sub=[["pinch.close","R thumb + index","close on","m2_pouch edge","pinch, 2 fingers","closure plateau","demo_glove",0],
+             ["pinch.hold","R thumb + index","hold closure 0.2 s","",  "pinch","closure steady 0.2 s","suggested",1],
+             ["pinch.lift","R arm","lift","m2_pouch, 5 cm","pinch","pouch 5 cm up","script",0]];
+  const rowsPinch=`<div class="rows">
+   <div class="subh">${ic('list','s')}<b>${t('subs')}</b><span>${t('subs_p')}</span></div>
+   ${sub.map(([id,ef,vb,ob,ct,end,src,miss])=>`<div class="subrow ${miss?'blkrow':''}" ${miss?'id="cur"':''}><span class="key">${id}</span>
+     <span class="slots">${slot(t('s_eff'),ef)}${slot(t('s_act'),vb)}${slot(t('s_obj'),ob,miss)}</span>
+     <span class="ev"><small>${t('s_end')}</small>${end}</span><span class="src ${src=='suggested'?'sug':''}">${src}</span>
+     <span class="act">${miss?`<button class="btn sm pri">${t('answer')}</button>`:`<button class="btn sm ghost">${ic('pencil','s')}</button>`}</span></div>`).join('')}
+   ${miss1()}
+   <div class="row hd"><span>${t('h_field')}</span><span>${t('h_value')}</span><span>${t('h_src')}</span><span>${t('h_ev')}</span><span></span></div>
+   <div class="row"><span class="key">post</span><span class="val">pouch lifted 5 cm, within 5 cm of plan</span>${src('script',3)}<span class="ev"><code>verifier.pouch_lift.v1</code></span><span class="act"><button class="btn sm ghost">${ic('pencil','s')}${t('edit')}</button></span></div>
+   <div class="row edit"><span class="key">timeout_s</span><span class="inp"><input value="4"> s <span class="was">${t('was')} 5 s</span></span>${src('suggested',2,1)}<span class="ev">demo pinch 0.8 s; sim closing ramp 30 steps plus dwell</span><span class="act"><button class="btn sm pri">${t('propose')}</button></span></div>
+  </div>`;
+  return `<section class="col scroll pad" id="mainscroll">
+   ${intakeHead()}${readiness('ph')}
+   <div class="card" style="padding:14px 16px;margin:14px 0 4px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;color:var(--ink3);font-size:12.5px">${ic('film','s')}${t('refep')}<span style="margin-left:auto">${t('ph_p')}</span></div>
+    <div class="band">${PH.map(p=>`<div class="${p[1]}" style="flex:${p[3]+.35}">${p[0]}<span>${p[3]} s</span></div>`).join('')}</div>
+   </div>
+   ${PH.map((p,i)=>`<div class="phase ${i==1?'':'collapsed'}">
+     <div class="ph"><span class="stripe ${p[1]}"></span><span class="nm">${p[0]}</span><span class="ds">${p[2]}</span>
+      <span class="r">${i==1?`<span class="pill human" style="height:22px">${ic('lock','s')}1 ${t('required')}</span>`:''}${p[4]?`<span class="pill mute" style="height:22px">${p[4]} ${t('suggested')}</span>`:''}<span>${[2,3,3,1,2][i]} ${t('subn')}</span><span class="chev">${ic(i==1?'chevd':'chevr','s')}</span></span></div>
+     ${i==1?rowsPinch:''}</div>`).join('')}
+   <button class="jump">${ic('target','s')}${t('jump')}<span>1 / 4</span>${ic('chevd','s')}</button>
+  </section>
+  ${inspQuestions()}`;
+}
+function miss1(){return `<div class="help">${ic('sparkle','s')}<div><b>${t('h1_t')}</b><span>${t('h1_b')}</span><div class="hx"><code>R thumb + index | hold closure 0.2 s | m2_pouch edge</code></div></div><button class="btn sm">${t('h1_btn')}</button></div>`}
+function inspQuestions(){
+  return `<aside class="col insp">
+   <div class="tabs"><button class="on">${ic('hand','s')}${t('t_q')}<span class="n">13</span></button><button>${ic('sparkle','s')}${t('t_ask')}</button><button>${ic('file','s')}${t('t_ev')}</button></div>
+   <div class="scroll" style="flex:1">
+    <div class="qgrp">${ic('lock','s')}${t('blocking')}<span>6</span></div>
+    ${[["","camera","sensors.wrist_R.device","","RealSense D405 or D435i? Decides whether wrist depth is usable at the pre-grasp distance.",2],
+       ["","cpu","embodiment.arms[1].joint_limits_rad","","Needed for reach and pose checks at S4. Can be read from the USD articulation.",3],
+       ["pinch","p2","phases[1].subsegments[1].object","","Which object does this step act on?",2]]
+      .map(([g,pc,path,v,why,kind])=>`<div class="q blk"><div class="qp">${pc.startsWith('p')?`<i class="pd ${pc}"></i>`:ic(pc,'s')}<code>${path}</code></div><div class="why">${why}</div>
+        <div class="qa">${kind==3?`<button class="btn sm pri">${ic('file','s')}${t('fromusd')}</button>`:`<button class="btn sm pri">${ic('pencil','s')}${t('answer')}</button>`}</div></div>`).join('')}
+    <div class="q" style="color:var(--ink3);font-size:13px">${t('q_more3')} <button class="btn sm ghost" style="color:var(--accent)">${t('showall')}</button></div>
+    <div class="qgrp">${ic('hand','s')}${t('tocheck')}<span>7</span></div>
+    ${[["pinch","p2","phases[1].timeout_s","4 s","your edit, not yet proposed",1],["task","","task.objects[0].mass_kg","0.02 kg","suggested, low: a few screws in a bag. Weigh it.",0]]
+      .map(([g,pc,path,v,why,kind])=>`<div class="q"><div class="qp">${pc?`<i class="pd ${pc}"></i>`:ic('file','s')}<code>${path}</code></div>
+        <div class="qt"><span class="sugv">${v}</span></div><div class="why">${why}</div>
+        <div class="qa">${kind==1?`<button class="btn sm pri">${t('propose')}</button><button class="btn sm ghost">${t('discard')}</button>`:`<button class="btn sm">${ic('check','s')}${t('accept')}</button><button class="btn sm ghost">${t('change')}</button>`}</div></div>`).join('')}
+   </div>
+   <div class="ask"><div class="ah">${ic('sparkle','s')}${t('ask_h')}</div><textarea>${t('ask_ph')}</textarea>
+    <div class="af">${ic('eye','s')}${t('ask_note')}<button class="btn sm pri">${ic('send','s')}${t('ask_b')}</button></div></div>
+  </aside>`;
+}
+function sensors(){
+  const CH=[["head_cam","camera","ZED 2i","proposed",["RGB 640×480 @ 30 Hz","stereo depth 0.3–20 m"],"Isaac Lab ZED_X prim, RGB + depth render","depth noise model not injected yet",0],
+            ["wrist_R","camera","","missing",["RGB 640×480 @ 30 Hz","depth: depends on model"],"pinhole f = 10 mm, RGB only, no depth","device model unknown",1],
+            ["wrist_L","camera","","missing",["RGB 640×480 @ 30 Hz","not used by this task"],"pinhole f = 10 mm, RGB only","device model unknown; idle arm",0],
+            ["proprio","activity","OpenArm encoders + O6 readback","confirmed",["26 joints @ 30 Hz"],"articulation joint state","",0]];
+  return `<section class="col scroll pad">
+   ${intakeHead()}${readiness('sen')}
+   <div class="card" style="margin-top:14px;overflow:hidden"><div class="ch">${ic('camera','s')}<h2>${t('r_sen')}</h2><span class="sub">sensor_manifest.yaml</span></div>
+    <table class="sens"><thead><tr><th>${t('ch')}</th><th>${t('dev')}</th><th>${t('real')}</th><th>${t('simc')}</th><th>${t('state')}</th></tr></thead><tbody>
+    ${CH.map(([id,i,dev,st,real,sim,note,cur])=>`<tr class="${cur?'cur':''}"><td><div class="tname"><span class="tic">${ic(i,'s')}</span><div><code>${id}</code></div></div></td>
+      <td>${dev?`<b style="font-weight:500">${dev}</b>`:`<div class="pick"><span class="chip">RealSense D405</span><span class="chip">RealSense D435i</span><span class="chip">${t('other')}</span></div>`}</td>
+      <td style="color:var(--ink2);font-size:13px">${real.join('<br>')}</td><td style="color:var(--ink2);font-size:13px">${sim}</td>
+      <td>${st=='confirmed'?`<span class="pill pass">${ic('checkc','s')}${t('confirmed')}</span>`:st=='proposed'?`<span class="pill human">${ic('hand','s')}${t('toconfirm')}</span>`:`<span class="pill human">${ic('lock','s')}${t('required')}</span>`}${note?`<div style="color:var(--ink3);font-size:12px;margin-top:4px">${note}</div>`:''}</td></tr>`).join('')}
+    </tbody></table></div>
+   <div class="card" style="margin-top:14px;padding:14px 16px"><div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">${ic('cpu','s')}<b>${t('r_emb')}</b><span class="pill human" style="height:22px;margin-left:auto">${ic('lock','s')}2 ${t('required')}</span></div>
+    <div class="embrow"><span>USD</span><code>openarm_linkerhand_o6.usd</code><span class="pill pass" style="height:22px">${ic('check','s')}found</span></div>
+    <div class="embrow"><span>URDF</span><code>null</code><span class="pill mute" style="height:22px">${t('optional_usd')}</span></div>
+    <div class="embrow"><span>${t('jl')}</span><span style="color:var(--ink2)">${t('jl_p')}</span><button class="btn sm pri">${ic('file','s')}${t('fromusd')}</button></div>
+    <div class="embrow"><span>${t('pose')}</span><span style="color:var(--ink3)">${t('pose_p')}</span><span class="pill mute" style="height:22px">${t('derived')}</span></div>
+   </div>
+  </section>
+  <aside class="col insp">
+   <div class="tabs"><button class="on">${ic('sparkle','s')}${t('t_help')}</button><button>${ic('hand','s')}${t('t_q')}<span class="n">13</span></button></div>
+   <div class="scroll" style="flex:1;padding:16px">
+    <div class="qp" style="display:flex;gap:7px;align-items:center;color:var(--ink3);font-size:12px;margin-bottom:6px">${ic('camera','s')}<code>sensors.wrist_R.device</code></div>
+    <h3 style="margin:0 0 6px;font-size:16px">${t('hw_t')}</h3>
+    <p style="margin:0 0 12px;color:var(--ink2)">${t('hw_p')}</p>
+    <table class="cmp"><thead><tr><th></th><th>D405</th><th>D435i</th></tr></thead><tbody>
+     <tr><td>${t('cmp_rng')}</td><td>~7–50 cm</td><td>~28 cm – 3 m</td></tr>
+     <tr><td>${t('cmp_imu')}</td><td>${t('no')}</td><td>${t('yes')}</td></tr>
+     <tr><td>${t('cmp_pre')}</td><td class="okc">${ic('check','s')}${t('valid')}</td><td class="badc">${ic('x','s')}${t('tooclose')}</td></tr>
+    </tbody></table>
+    <div class="warn" style="margin-top:12px">${ic('alert','s')}<span>${t('hw_sim')}</span></div>
+    <p style="color:var(--ink3);font-size:12.5px;margin:12px 0 0">${t('hw_src')}</p>
+   </div>
+  </aside>`;
+}
+
+/* ---------- wilson ---------- */
+function wilson(k,n,z=1.96){if(!n)return[0,0];const p=k/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return[Math.max(0,c-h),Math.min(1,c+h)]}
+function wb(k,n,gate,state,d0=0){const[lo,hi]=wilson(k,n),x=v=>Math.max(0,(v-d0)/(1-d0))*100;state=state||(lo>=gate?'ok':'bad');
+  return `<div class="wb ${state}"><div class="tr"></div><div class="ci" style="left:${x(lo)}%;width:${x(hi)-x(lo)}%"></div>${gate!=null?`<div class="gt" style="left:${x(gate)}%"></div>`:''}<div class="pt" style="left:${x(k/n)}%"></div></div>`}
+
+/* ---------- screen 2: overview ---------- */
+function overview(){
+  const P='pass',H='human',F='fail',R='run',N='none';
+  const rows=[["reach_target","target","checkpoint-2",[P,P,P,P,P,P,P,P,P],[50,50]],
+   ["push_block","box","checkpoint-2",[P,P,P,P,P,P,P,P,N],[48,50]],
+   ["open_drawer","archive","checkpoint-2",[P,P,P,P,P,P,H,N,N],[41,50]],
+   ["stack_cubes","layers","checkpoint-2",[P,P,P,P,P,R,N,N,N],[2,3],1],
+   ["pour_cup","activity","checkpoint-1",[P,P,P,P,P,F,N,N,N],[4,10]],
+   ["insert_peg","anchor","none",[H,N,N,N,N,N,N,N,N],null]];
+  const lc=a=>`<div class="lc">${a.map((s,i)=>`${i==2||i==5||i==8?'<span class="sep"></span>':''}<i class="${s}" title="S${i}">${s==N?'':ic(SIC[s])}</i>`).join('')}</div>`;
+  const log=[["16:52:41","p2","<b>grasp</b> closed on cube_b, force 4.1 N",1],["16:52:38","p1","<b>approach</b> reached pre-grasp, 3.2 mm off",0],["16:52:31","p1","episode 3 started, seed 2003",0],
+   ["16:52:29","p5","episode 2 <b>passed</b>, 412 frames",0],["16:52:20","p4","<b>place</b> cube_b on cube_a, offset 2.1 mm",0],["16:52:12","p3","<b>lift</b> 6 cm, no slip",0],["16:52:06","p2","<b>grasp</b> closed on cube_b, force 3.9 N",0],
+   ["16:51:58","p1","episode 2 started, seed 2002",0],["16:51:55","p5","episode 1 <b>failed</b>: cube_b fell at place, 14 mm off",0],["16:51:44","p4","<b>place</b> cube_b, offset 14 mm",0],["16:51:30","p1","episode 1 started, seed 2001",0]];
+  return `<section class="col scroll pad">
+   <div class="head"><div><h1>${t('ov_t')}</h1><p>${t('ov_p')}</p></div><div class="acts"><span class="pill mute">${ic('shield','s')}${t('ov_pass')}</span><button class="btn">${ic('filter','s')}toybench</button></div></div>
+   <div class="card" style="overflow:hidden"><table>
+    <thead><tr><th>${t('h_task')}</th><th>${t('h_ck')}</th><th>${t('h_life')}</th><th style="width:28%">${t('h_succ')}</th><th></th></tr></thead>
+    <tbody>${rows.map(([n,i,ck,lf,kn,live])=>`<tr class="${live?'cur':''}"><td><div class="tname"><span class="tic">${ic(i,'s')}</span><div>${n}</div></div></td>
+      <td><code style="color:var(--ink2);white-space:nowrap">${ck}</code></td><td>${lc(lf)}</td>
+      <td>${kn?wb(kn[0],kn[1],.8,live?'run':null,.2):`<span style="color:var(--ink3)">${t('none')}</span>`}${live?`<div class="prog"><i></i></div>`:''}</td>
+      <td class="kn num">${kn?`${kn[0]}/${kn[1]}`:''}</td></tr>`).join('')}</tbody></table>
+    <div class="legend"><span><i class="pd" style="background:var(--ink3);border-radius:50%"></i>${t('leg_pt')}</span><span><i class="pd" style="background:var(--pass-soft);width:20px"></i>${t('leg_ci')}</span><span><i style="height:12px;border-left:1.5px dashed var(--ink3)"></i>${t('leg_gate')}</span>
+     <span style="margin-left:auto">${['pass','human','fail','run','none'].map(s=>`<span style="margin-left:12px;display:inline-flex;gap:5px;align-items:center"><span class="lc"><i class="${s}">${s=='none'?'':ic(SIC[s])}</i></span>${t(s)}</span>`).join('')}</span></div></div>
+  
+   <div class="card" style="margin-top:16px;overflow:hidden"><div class="ch">${ic('hand','s')}<h2>${t('wait')}</h2><span class="sub">2</span></div>
+    ${[["open_drawer","S6 "+t('S6'),t('w1'),"zoom"],["insert_peg","S0 "+t('S0'),t('w2'),"inbox"]].map(([tk,st,m,i])=>`<div style="display:grid;grid-template-columns:30px 150px 130px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)"><span class="tic" style="width:30px;height:30px;border-radius:8px;background:var(--human-soft);color:var(--human);display:grid;place-items:center">${ic(i,'s')}</span><b style="font-weight:600">${tk}</b><span style="color:var(--ink2)">${st}</span><span style="color:var(--ink2)">${m}</span><button class="btn sm">${t('open_b')}</button></div>`).join('')}
+   </div>
+  </section>
+  <aside class="col insp">
+   <div class="runhd"><div class="rt"><span class="dot" style="background:var(--run);box-shadow:0 0 0 3px var(--run-soft)"></span>${t('live')}<span class="r" style="margin-left:auto"><span class="toggle"><span class="sw"></span>${t('follow')}</span></span></div>
+    <div class="rm">stack_cubes, checkpoint-2, ${t('ep_of')}</div>
+    <div class="band"><div class="p1" style="flex:3">approach</div><div class="p2" style="flex:1.2">grasp</div><div class="p3" style="flex:1;opacity:.35"></div><div class="p4" style="flex:1.4;opacity:.35"></div><div class="p5" style="flex:.8;opacity:.35"></div></div></div>
+   <div class="scroll log" style="flex:1">${log.map(([tm,p,m,now])=>`<div class="ln ${now?'now':''}"><span class="t">${tm}</span><i class="pd ${p}"></i><span class="m">${m}</span></div>`).join('')}</div>
+  </aside>`;
+}
+
+/* ---------- screen 3: episode viewer ---------- */
+let EP=null;
+const EPS=[[0,30000,"m2_qlatch",630,1,164],[1,30235,"m2_qlatch",668,2,171],[2,30286,"m2_qlatch",706,2,179],[3,30003,"m2_qlatch",587,1,149],[4,31092,"sata_cable",809,1,203],[5,30005,"m2_qlatch",604,1,154],[6,30006,"m2_qlatch",678,1,172],[7,30007,"m2_qlatch",681,1,176],[8,32020,"tie_bag",1206,2,301],[9,32051,"tie_bag",1278,2,317],[10,30010,"m2_qlatch",637,1,161],[11,30011,"m2_qlatch",667,1,169],[12,30012,"m2_qlatch",636,1,162],[13,30013,"m2_qlatch",592,1,151]];
+const FR=420;
+const GPH=[["reach",0,125,"p1"],["pinch",125,196,"p2"],["carry",196,395,"p3"],["release",395,435,"p4"],["retreat",435,630,"p5"]];
+const ACT=[["approach",0,90,"p1","R arm + hand","pre-shape thumb + index, move above","m2_pouch"],["descend",90,125,"p1","R arm","lower to the edge of","m2_pouch"],
+ ["close",125,170,"p2","R thumb + index","close on the edge of","m2_pouch"],["lift",170,196,"p2","R arm","lift 5 cm","m2_pouch"],
+ ["raise",196,255,"p3","R arm","raise above the tray wall + 40 mm","m2_pouch"],["transport",255,345,"p3","R arm","carry over the opening of","tray"],["lower",345,395,"p3","R arm","lower into the opening of","tray"],
+ ["open",395,435,"p4","R thumb + index","open and drop","m2_pouch"],["retreat",435,500,"p5","R arm","move out of head-camera view of","tray"],["rest",500,630,"p5","R arm + hand","return to rest",""]];
+const GEV=[0,191,331,496,600,630];
+function episode(){
+  const n=630,pct=v=>v/n*100,cur=GPH.find(g=>FR>=g[1]&&FR<g[2]);
+  const names=["r_joint1","r_joint2","r_joint3","r_joint4","r_joint5","r_joint6","r_joint7","R_thumb_pitch","R_thumb_yaw"];
+  const show=[0,1,3,5,7];
+  const evs=[["plan","planned",0,"pouch at 183.8, −314.6 mm","p1"],["pick","lifted",191,"attempt 1, hold point reached","p2"],["hold_check","held",191,"verifier.pouch_lift.v1, tilt 0.80°, rise 43.5 mm","p2"],
+    ["carry","carried",331,"verifier.pouch_carry.v1","p3"],["place","released",496,"","p4"],["home","done",600,"","p5"],["tray_gate","in_tray",630,"verifier.pouch_in_tray.v1","p5"]];
+  const ticks=[0,100,200,300,400,500,600];
+  return `<aside class="col insp eplist" style="border-left:0;border-right:1px solid var(--line)">
+    <div class="f"><div class="fi">${ic('search','s')}${t('ep_filter')}</div><div class="chips"><span class="chip on">m2_qlatch</span><span class="chip">sata_cable</span><span class="chip">tie_bag</span></div><div style="color:var(--ink3);font-size:12px">packing0_agentic_m4, ${t('ep_all')}</div></div>
+    <div class="scroll" style="flex:1">${EPS.map(([i,s,tk,f,a,w])=>`<div class="ep ${i==0?'on':''}"><span class="ix num">episode ${String(i).padStart(3,'0')}</span><span class="ok">${ic('checkc','s')}</span><span class="mt num"><span>${tk}</span><span>seed ${s}</span><span>${(f/30).toFixed(1)} s</span>${a>1?`<span style="color:var(--human)">${a}×</span>`:''}</span></div>`).join('')}</div>
+  </aside>
+  <section class="col scroll pad" style="padding-top:16px">
+   <div class="head" style="margin-bottom:12px"><div><h1 style="font-size:20px">episode 000 <span style="color:var(--ink3);font-weight:400">seed 30000</span></h1><p>pick the m.2 screw to the plate</p></div>
+    <div class="acts"><span class="pill pass">${ic('checkc','s')}${t('pass')}</span><button class="btn">${ic('file','s')}0_30000.json</button></div></div>
+   <div class="cams">
+    <div class="cam big"><img src="assets/cam_head.jpg" alt="head camera"><span class="lb">${ic('camera','s')}head</span><span class="tc">${(FR/30).toFixed(2)} s</span></div>
+    <div class="cam"><img src="assets/cam_wrist_R.jpg" alt="right wrist camera"><span class="lb">${ic('camera','s')}wrist_R</span></div>
+    <div class="cam"><img src="assets/cam_wrist_L.jpg" alt="left wrist camera"><span class="lb">${ic('camera','s')}wrist_L</span></div>
+   </div>
+   <div class="transport"><button class="ibtn">${ic('stepb','s')}</button><button class="ibtn" style="background:var(--accent);color:var(--accent-ink);border-color:var(--accent)">${ic('play','s')}</button><button class="ibtn">${ic('stepf','s')}</button>
+    <span class="tm num">${t('frame')} ${FR} <span>/ ${n}</span></span><span class="tm num"><span>${(FR/30).toFixed(2)} / ${(n/30).toFixed(1)} s</span></span>
+    <span class="r"><div class="seg"><button>0.5×</button><button class="on">1×</button><button>2×</button></div></span></div>
+   ${(()=>{const c=ACT.find(g=>FR>=g[1]&&FR<g[2]);return `<div class="nowact"><span class="pill mute" style="gap:7px"><i class="pd ${c[3]}"></i>${t('now')}: ${cur[0]} / ${c[0]}</span><span class="slots">${slot(t('s_eff'),c[4])}${slot(t('s_act'),c[5])}${slot(t('s_obj'),c[6])}</span><span style="margin-left:auto;color:var(--ink3);font:12px var(--mono)">${c[1]}–${c[2]}</span></div>`})()}
+   <div class="card strips" style="padding:4px 14px 4px 14px;margin-top:2px">
+    <div style="display:flex;align-items:center;gap:10px;padding:9px 0 6px"><b style="font-weight:600">${t('sig')}</b><span style="color:var(--ink3);font-size:12.5px">${t('sig_p')}</span>
+     <span style="margin-left:auto;display:flex;gap:14px;font-size:12.5px;color:var(--ink2)"><span><svg width="20" height="8"><path d="M0 4h20" stroke="var(--plot-state)" stroke-width="2"/></svg> ${t('st')}</span><span><svg width="20" height="8"><path d="M0 4h20" stroke="var(--plot-action)" stroke-width="2" stroke-dasharray="4 3"/></svg> ${t('ac')}</span><span style="color:var(--ink3)">+ 4 more</span></span></div>
+    <div class="strip tlrow" style="height:auto;padding:12px 0 2px;border-bottom:1px solid var(--line)"><span class="sn">${t('phase')}<br><br>${t('act')}</span>
+     <div class="tl"><div class="band">${GPH.map(g=>`<div class="${g[3]}" style="flex:${g[2]-g[1]}" title="${g[0]}">${g[2]-g[1]>50?g[0]:''}</div>`).join('')}</div>
+      <div class="band act">${ACT.map(g=>`<div class="${g[3]} ${FR>=g[1]&&FR<g[2]?'now':''}" style="flex:${g[2]-g[1]}" title="${g[4]} ${g[5]} ${g[6]}">${g[2]-g[1]>=80?g[0]:''}</div>`).join('')}</div>
+      ${GEV.map(v=>`<span class="evtick" style="left:${pct(v)}%" title="graph event @ ${v}"></span>`).join('')}
+      <div class="ph-head" style="left:${pct(FR)}%"></div>
+      <div class="ticks">${ticks.map(v=>`<span style="left:${pct(v)}%">${v}</span>`).join('')}</div></div>
+     <span class="sv num" style="color:var(--ink3)">${FR}</span></div>
+    ${show.map(j=>`<div class="strip"><span class="sn">${names[j]}</span><svg data-j="${j}"></svg><span class="sv num" data-v="${j}"></span></div>`).join('')}
+   </div>
+  </section>
+  <aside class="col insp">
+   <div class="scroll" style="flex:1">
+    <div class="sec">${ic('activity','s')}${t('values')}<span class="r">${t('frame')} ${FR}</span></div>
+    <table class="vt"><thead><tr><th></th><th style="text-align:right">${t('st')}</th><th style="text-align:right">${t('ac')}</th><th style="text-align:right">Δ</th></tr></thead><tbody id="vt"></tbody></table>
+    <div class="sec" style="margin-top:8px">${ic('route','s')}${t('evs')}<span class="r">graph.collect.packing.v2</span></div>
+    <div class="evl">${evs.map(([nd,o,s,d,p])=>`<div class="e ${nd=='place'?'cur':''}"><i class="pd ${p}"></i><div><b>${nd}</b> <span style="color:var(--pass)">${o}</span>${d?`<small>${d}</small>`:''}</div><span class="st num">${s}</span></div>`).join('')}</div>
+    <div class="sec" style="margin-top:8px">${ic('file','s')}${t('epmeta')}</div>
+    <dl class="kv"><dt>${t('k_seed')}</dt><dd class="num">30000</dd><dt>${t('k_flow')}</dt><dd><code>right_m2_qlatch_pinch</code></dd><dt>${t('k_frames')}</dt><dd class="num">630, 30 fps</dd><dt>${t('k_wall')}</dt><dd class="num">164.4 s</dd><dt>${t('k_att')}</dt><dd class="num">1</dd><dt>DR</dt><dd>pose offsets, 6 skill knobs</dd></dl>
+   </div>
+  </aside>`;
+}
+function drawStrips(){
+  if(!EP)return;const s=EP.state,a=EP.action,N=s[0].length,fi=Math.round(FR/5);
+  document.querySelectorAll('svg[data-j]').forEach(svg=>{
+    const j=+svg.dataset.j,W=svg.clientWidth,H=40,all=s[j].concat(a[j]);let lo=Math.min(...all),hi=Math.max(...all);if(hi-lo<1e-3){hi+=.05;lo-=.05}
+    const X=i=>i/(N-1)*W,Y=v=>H-3-(v-lo)/(hi-lo)*(H-6),path=arr=>arr.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+    const bands=GPH.map(g=>`<rect x="${g[1]/630*W}" y="0" width="${(g[2]-g[1])/630*W}" height="${H}" fill="var(--ph${g[3][1]})" opacity=".07"/>`).join('');
+    const x=FR/630*W;
+    svg.innerHTML=bands+`<path d="${path(a[j])}" fill="none" stroke="var(--plot-action)" stroke-width="1.6" stroke-dasharray="4 3"/><path d="${path(s[j])}" fill="none" stroke="var(--plot-state)" stroke-width="1.6"/><line x1="${x}" x2="${x}" y1="-2" y2="${H+2}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${x}" cy="${Y(s[j][fi])}" r="3.5" fill="var(--plot-state)" stroke="var(--panel)" stroke-width="2"/>`;
+    const v=document.querySelector(`[data-v="${j}"]`);if(v)v.textContent=s[j][fi].toFixed(3);
+  });
+  const names=["r_joint1","r_joint2","r_joint3","r_joint4","r_joint5","r_joint6","r_joint7","R_thumb_pitch","R_thumb_yaw"];
+  const vt=document.getElementById('vt');if(vt)vt.innerHTML=names.map((nm,j)=>{const x=s[j][fi],y=a[j][fi];return `<tr><td>${nm}</td><td>${x.toFixed(3)}</td><td>${y.toFixed(3)}</td><td class="d">${(Math.abs(y-x)<5e-4?'0.000':(y-x>0?'+':'−')+Math.abs(y-x).toFixed(3))}</td></tr>`}).join('');
+}
+
+/* ---------- screen 4: admit + proposal ---------- */
+function admit(){
+  const R=[["pick.pouch.m2_qlatch v2","R10 graph v1, nominal, DR on","3020–3039",20,20,"gate"],["pick.pouch.m2_qlatch v2","M2.3d nominal pick and place, fresh seeds, DR on","2100–2139",40,40,"gate"],
+   ["pick.pouch.m2_qlatch v2","R8 pose deltas × 0.5, perception budget","2060–2099",40,40,"budget"],["pick.pouch.m2_qlatch v2","R7 R6 deltas at pinch t 0.56","2060–2099",34,40,"sweep"],
+   ["pick.pouch.m2_qlatch v1","M2.3c nominal pick and place, DR on","2000–2059",60,60,"gate"],["pick.pouch.m2_qlatch v1","R6 pick tolerance sweep","2060–2099",23,40,"sweep"],
+   ["place.tray v1","M2.3d nominal, fresh seeds, DR on","2100–2139",40,40,"gate"],["Reproduction record","pick.pouch.tie_bag.v1 transfer of m2_qlatch.v1","1200–1219",20,20,"gate"]];
+  const tag={gate:["mute","gate"],budget:["mute","budget"],sweep:["mute","sweep"]};
+  return `<section class="col scroll pad">
+   <div class="head"><div><h1>${t('ad_t')}</h1><p>${t('ad_p')}</p></div><div class="acts"><span class="pill pass">${ic('checkc','s')}${t('pass')}</span><button class="btn pri">${ic('play','s')}${t('runcheck')}</button></div></div>
+   <div class="card" style="overflow:hidden"><div class="ch"><h2>${t('res')}</h2><span class="sub">${t('res_s')}</span><span class="r"><span class="chip on">gate</span><span class="chip">sweep</span></span></div>
+   <table><thead><tr><th>${t('h_run')}</th><th>${t('h_seeds')}</th><th style="width:34%">${t('h_rate')}</th><th style="text-align:right">${t('h_kn')}</th></tr></thead>
+   <tbody>${R.map(([sk,run,sd,k,n,ty])=>`<tr><td><b style="font-weight:500">${run}</b><div style="color:var(--ink3);font-size:12.5px;display:flex;gap:8px;align-items:center"><code>${sk}</code><span class="pill ${tag[ty][0]}" style="height:20px;font-size:11.5px">${tag[ty][1]}</span></div></td>
+     <td class="num" style="color:var(--ink2)">${sd}</td><td>${wb(k,n,ty=='gate'?.95:null,ty=='gate'?(wilson(k,n)[0]>=.8?'ok':'bad'):'neu',.4)}</td><td class="kn num" style="text-align:right">${k}/${n}</td></tr>`).join('')}</tbody></table></div>
+  </section>
+  <div class="scrim"></div>
+  <div class="drawer">
+   <div class="dh">${ic('pr','l')}<h2>${t('pr_t')}</h2><span class="pill human">${ic('hand','s')}${t('human')}</span><button class="ibtn" style="margin-left:auto">${ic('x','s')}</button></div>
+   <div class="db">
+    <div class="who-ai"><span class="av">${ic('sparkle')}</span><div><b>${t('pr_from')}</b><small>llm:claude, 16:44</small></div></div>
+    <div class="note">${t('pr_note')}</div>
+    <div class="diff"><div class="fh">${ic('file','s')}<b>task_card.yaml</b><span style="margin-left:auto">base 3f9c…a1, current</span></div>
+     <div class="dl gap"><span class="n"></span><span></span><span>phases[0] reach</span></div>
+     <div class="dl del"><span class="n">47</span><span class="s">−</span><span>  timeout_s: {v: 8, src: suggested, conf: med, ev: "demo reach 2.6 s x 3"}</span></div>
+     <div class="dl add"><span class="n">47</span><span class="s">+</span><span>  timeout_s: {v: 8, src: demo_tracker, conf: med, ev: "reach 2.6 s x 3 = 7.8 s"}</span></div>
+     <div class="dl gap"><span class="n"></span><span></span><span>phases[1] pinch</span></div>
+     <div class="dl del"><span class="n">58</span><span class="s">−</span><span>  timeout_s: {v: 5, src: suggested, conf: med, ev: "demo pinch 0.8 s; sim…"}</span></div>
+     <div class="dl add"><span class="n">58</span><span class="s">+</span><span>  timeout_s: {v: 2.5, src: demo_glove, conf: med, ev: "pinch 0.8 s x 3 = 2.4 s"}</span></div>
+     <div class="dl gap"><span class="n"></span><span></span><span>${t('hunks')}</span></div></div>
+    <div class="dsec">${t('pr_chk')}</div>
+    <div class="chk"><div><b class="num">0</b><small>${t('errors')}</small></div><div><b class="num">0</b><small>${t('warnings')}</small></div><div><b class="num">8</b><span class="dn">−5</span><small>${t('questions')}</small></div></div>
+    <div class="warn">${ic('alert','s')}<span>${t('pr_warn')}</span></div>
+   </div>
+   <div class="df"><span class="who">${ic('user','s')}${t('as')}</span><button class="btn ghost danger">${t('reject')}</button><button class="btn pri">${ic('check','s')}${t('approve')}</button></div>
+  </div>`;
+}
+
+/* ---------- shell ---------- */
+const SCREENS={intake:{f:intake,cls:'intake',nav:'n_life',rail:'intake',cur:'S0',crumb:()=>['Packing','openarm-o6-pack-m2-pouch','S0 '+t('S0')]},
+  sensors:{f:sensors,cls:'intake',nav:'n_life',rail:'intake',cur:'S0',crumb:()=>['Packing','openarm-o6-pack-m2-pouch','S0 '+t('S0')]},
+  overview:{f:overview,cls:'ov',nav:'n_overview',crumb:()=>['Toybench',t('n_overview')]},
+  episode:{f:episode,cls:'epv',nav:'n_eps',crumb:()=>['Packing','packing0_agentic_m4','episode 000']},
+  admit:{f:admit,cls:'admit',nav:'n_life',rail:'admit',cur:'S7',crumb:()=>['Packing','pick.pouch.m2_qlatch','S7 '+t('S7')]}};
+function render(){
+  document.documentElement.dataset.theme=theme;document.documentElement.lang=lang=='zh'?'zh-Hant':'en';
+  const k=(location.hash.slice(1)||'intake'),S=SCREENS[k]||SCREENS.intake;
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic));
+  const navs=[["n_overview","grid","overview"],["n_life","route","intake"],["n_eps","film","episode"],["n_runs","play","overview"],["n_props","pr","admit",2],["n_reg","archive","admit"]];
+  document.getElementById('nav').innerHTML=navs.map(([l,i,h,c])=>`<a href="#${h}" class="${S.nav==l?'on':''}">${ic(i)}${t(l)}${c?`<span class="ct">${c}</span>`:''}</a>`).join('');
+  const cr=S.crumb();document.getElementById('crumb').innerHTML=cr.map((c,i)=>i==cr.length-1?`<b>${c}</b>`:`${c}${ic('chevr')}`).join('');
+  document.querySelectorAll('#lang button').forEach(b=>b.classList.toggle('on',b.dataset.l==lang));
+  document.getElementById('theme').innerHTML=ic(theme=='dark'?'sun':'moon');
+  const r=document.getElementById('rail');r.classList.toggle('hide',!S.rail);if(S.rail)r.innerHTML=rail(lifeOf[S.rail],S.cur);
+  const tb=k=='overview';document.getElementById('adn').textContent=tb?'Toybench':'Packing';document.getElementById('adp').textContent=tb?t('tbdesc'):'Isaac Lab 3.0, OpenArm O6';
+  const sc=document.getElementById('screen');sc.className='screen '+S.cls;sc.innerHTML=S.f();
+  if(k=='episode')requestAnimationFrame(drawStrips);
+  requestAnimationFrame(()=>{document.querySelectorAll('#cur,.ep.on,tr.cur,.e.cur').forEach(el=>el.scrollIntoView({block:'nearest',behavior:'instant'}))});
+}
+document.getElementById('lang').onclick=e=>{if(e.target.dataset.l){lang=e.target.dataset.l;render()}};
+document.getElementById('theme').onclick=()=>{theme=theme=='dark'?'light':'dark';render()};
+addEventListener('hashchange',render);
+addEventListener('resize',()=>{if(location.hash=='#episode')drawStrips()});
+fetch('assets/ep0.json').then(r=>r.json()).then(j=>{EP=j;if(location.hash=='#episode')drawStrips()}).catch(()=>{});
+render();
+}
+</script>
+</body>
+</html>

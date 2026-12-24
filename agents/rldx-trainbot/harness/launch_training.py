@@ -2,8 +2,8 @@
 """Launch an RLDX-1 / GR00T training run on Pegasus, choosing a GPU that is actually free.
 
 GPU selection, batch splitting and checkpoint verification are NOT reimplemented here — they
-come from `agents/tools/common/h100.py`, the shared module every model's harness uses on this
-box. `agents/tools/common/README.md` explains the rules it encodes and why each one exists.
+come from `agents/shared/tools/common/h100.py`, the shared module every model's harness uses on this
+box. `agents/shared/tools/common/README.md` explains the rules it encodes and why each one exists.
 
 The short version: the box is shared, so a run asks which card is free and refuses to start when
 none is. Hardcoding `CUDA_VISIBLE_DEVICES=0` cost two runs when another user held 70.4 GB on
@@ -31,7 +31,7 @@ def _root() -> Path:
 
 
 ROOT = _root()
-sys.path.insert(0, str(ROOT / "agents" / "tools" / "common"))
+sys.path.insert(0, str(ROOT / "agents" / "shared" / "tools" / "common"))
 
 import h100  # noqa: E402
 import pegasus  # noqa: E402

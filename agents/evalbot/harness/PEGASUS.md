@@ -9,10 +9,10 @@ read this once, then those three scripts are all you need day to day.
 Anyone with a checkout of this repo and the Pegasus password can do this — nothing here is
 tied to one machine or one person's setup. You need:
 
-- `agents/tools/common/pegasus.py` working (`pegasus.connect()` — see that module's own docs
+- `agents/shared/tools/common/pegasus.py` working (`pegasus.connect()` — see that module's own docs
   for how the password is supplied; it is *not* committed to the repo).
-- **On the Linux dev box (asus-4090) the SOCKS5 tunnel must be up and `source agents/tools/common/pegasus_env.sh`
-  must have been run** (see `agents/tools/common/README.md`, "Reaching Pegasus"). Pegasus is not reachable by
+- **On the Linux dev box (asus-4090) the SOCKS5 tunnel must be up and `source agents/shared/tools/common/pegasus_env.sh`
+  must have been run** (see `agents/shared/tools/common/README.md`, "Reaching Pegasus"). Pegasus is not reachable by
   switching Wi-Fi or adding routes; a `ConnectTimeout` on `/pegasus/login` means the tunnel/env is missing.
 - Nothing else installed locally. All three `pegasus_*.py` scripts only talk to Pegasus over
   the same Jupyter HTTP/WebSocket channel every other Pegasus tool in this repo uses — there is
@@ -46,7 +46,7 @@ all (`IsaacLab-GR00T/Isaac-GR00T_n1d7`, `IsaacLab-GR00T/IsaacLab`), and RLDX-1 i
 
 `run_eval.py` resolves every relative config path (`server_repo`, `client_pythonpath`,
 `isaaclab_repo`, checkpoint paths) against a `ROOT` found by walking up from `run_eval.py`'s own
-location until a `workspace.yaml` marker file is found (same mechanism `agents/tools/common/*`
+location until a `workspace.yaml` marker file is found (same mechanism `agents/shared/tools/common/*`
 uses elsewhere in this repo). Locally that marker is this repo's own root. On Pegasus there is
 no such file naturally, so `pegasus_deploy.py` creates one at `IsaacLab-GR00T/workspace.yaml` —
 after that, every config under `configs/pegasus/` just needs paths written relative to

@@ -1,0 +1,21 @@
+{
+  "id": "meas-0001",
+  "date": "2026-12-09",
+  "library": "sam3",
+  "version": "openarm-agentbot develop (Packing R12, code frozen after R11)",
+  "pipeline": "perception.pouch_sam3.v1: 'bag' mask + head depth + planar PCA",
+  "key": {
+    "object": "m2_qlatch_pouch",
+    "sensor": "head_cam.rgb+head_cam.depth (sim render)",
+    "calibration": "sim",
+    "view": "head",
+    "lighting": "sim default",
+    "condition": "pouch on table, before pick",
+    "metric": "plan_pose_error_mm"
+  },
+  "result": {"median": 6.4, "max": 13.2, "n": 50, "task_success": "50/50"},
+  "verdict": "pass",
+  "threshold": "task admission (fresh seeds 9000-9049): every decision right",
+  "notes": "transcribed from the frozen admission round, not from a dedicated bench; depth is F1 (no noise injected)",
+  "evidence": "agents/openarm-agentbot/docs/milestones/packing/PLAN.md (R12 admission)"
+}

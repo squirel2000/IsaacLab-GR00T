@@ -38,7 +38,7 @@ From this folder (`agents/openarm-agentbot`); the scripts themselves work from a
 
 ```bash
 tools/servers.sh vla                       # starts FluxVLA on :3333, prints "fluxvla pid N"; wait until the port is open
-cp tools/arms_v3_deploy.txt /tmp/arms.txt  # one arm per line: NAME SEEDS ARGS... ; edit NAME / SEEDS
+cp tools/arms_v4_deploy.txt /tmp/arms.txt  # one arm per line: NAME SEEDS ARGS... ; edit NAME / SEEDS
 R=var/runs/my_run tools/chain_local.sh /tmp/arms.txt
 kill N                                     # stop FluxVLA when the chain is done
 ```
@@ -49,8 +49,8 @@ environment variables and display, the common deploy flags (domain randomization
 `assets/` calibration, deploy verifiers, the `assets/` residual grasp, measured place, the registry as recovery
 library) and then the arm's own arguments. Around the arms it takes a lock, refuses to start while another
 Pour-Water sim or SAM3 server runs, starts and stops the SAM3 server, and checks every episode line and video.
-`$AGENT` and `$R` inside an arms file are expanded. The deployed arm (`tools/arms_v3_deploy.txt`) runs
-`registry/graph_pour_water_v3.json` against `pipeline.pour_water.v3` with `--registry_strict`;
+`$AGENT` and `$R` inside an arms file are expanded. The deployed arm (`tools/arms_v4_deploy.txt`) runs
+`registry/graph_pour_water_v4.json` against `pipeline.pour_water.v4` with `--registry_strict`;
 `registry/DEPLOYED.json` records which graph is deployed and why.
 
 To run `python -m openarm_agent run` by hand (one seed while debugging, other flags):

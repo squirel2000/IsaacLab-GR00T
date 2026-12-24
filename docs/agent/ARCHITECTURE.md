@@ -1,12 +1,12 @@
 # ARCHITECTURE — modules, interfaces, data flow, environment
 
 Owner: Claude. Update after an accepted architectural change. Sources: `README.md`, `agents/README.md`,
-`workspace.yaml`, `agents/docs/` (HTML reports and diagrams).
+`workspace.yaml`, `docs/agents/` (HTML reports and diagrams).
 
 ## Planes
 | Plane | Location | Contents |
 |---|---|---|
-| Control | `agents/` | One agent per role. `agentbot` is the stack orchestrator (Brain→Skill→VLA; separate repo, gitlink). The others are charter + harness or runbook: `vla-trainbot` (H100 train→eval→deploy pipeline), `vlm-trainbot`, `rldx-trainbot`, `dm05-trainbot`, `evalbot` (closed-loop IsaacLab eval), `rosbot`, `teleopbot`. Shared utilities: `agents/tools/` (`workspace_paths.py`, `common/pegasus.py` transport, `common/h100.py`). |
+| Control | `agents/` | One agent per role; shared non-agent material (skillkit method kit and Skill Studio, commons facts, cross-agent tools) lives in `agents/shared/`. `agentbot` is the stack orchestrator (Brain→Skill→VLA; separate repo, gitlink). The others are charter + harness or runbook: `vla-trainbot` (H100 train→eval→deploy pipeline), `vlm-trainbot`, `rldx-trainbot`, `dm05-trainbot`, `evalbot` (closed-loop IsaacLab eval), `rosbot`, `teleopbot`. Shared utilities: `agents/shared/tools/` (`workspace_paths.py`, `common/pegasus.py` transport, `common/h100.py`). |
 | Execution | `engines/` | Pinned gitlinks (no `.gitmodules`), listed below |
 | Data | `datasets/`, `artifacts/checkpoints/{gr00t,starvla,dm05}/` | LeRobot v2 datasets and fine-tuned checkpoints; gitignored except READMEs. Roots can be overridden with `VLA_DATASETS_ROOT`, `VLA_CHECKPOINTS_ROOT`. |
 
@@ -30,12 +30,12 @@ Engines pinned at `53e9bb6`:
 
 ## Interfaces and data flow (summary)
 - Path resolution: scripts walk up to the `workspace.yaml` root marker and read flat `key: path` lines
-  (`agents/tools/workspace_paths.py`, `paths.env`).
-- Training: agents drive Pegasus 2×H100 through `agents/tools/common/pegasus.py` (Jupyter HTTP and WebSocket
+  (`agents/shared/tools/workspace_paths.py`, `paths.env`).
+- Training: agents drive Pegasus 2×H100 through `agents/shared/tools/common/pegasus.py` (Jupyter HTTP and WebSocket
   transport). Checkpoints come back under `artifacts/checkpoints/<backend>/<run>/`.
 - Evaluation: `agents/evalbot/harness/run_eval.py` runs closed-loop IsaacLab tasks against policy servers
   (GR00T server; RLDX-1 over ZeroMQ + msgpack through an adapter).
-- Detailed diagrams: `agents/docs/pipeline/`, `agents/docs/agentbot/`, `agents/docs/vla-hardware/`.
+- Detailed diagrams: `docs/agents/pipeline/`, `docs/agents/agentbot/`, `docs/agents/vla-hardware/`.
 
 ## Runtime environment
 - Host verified 2026-12-06: Linux 6.17, system Python 3.12.3, git 2.43, conda (miniforge).

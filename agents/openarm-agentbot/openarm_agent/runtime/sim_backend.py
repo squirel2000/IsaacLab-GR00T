@@ -8,24 +8,30 @@ from typing import Callable
 import numpy as np
 import torch
 
+from openarm_agent.runtime import quat
+
 STABILIZATION_STEPS = 30  # same as data_collect_agent.py
 HEAD_CAMERAS = ("zed_left_cam", "zed_right_cam")
-PERCEPTION_OBJECTS = ("mug", "mug_mat", "bottle")
+PERCEPTION_OBJECTS = ("mug", "mug_mat", "bottle")  # Pour-Water; other tasks pass their own
 
 
 def _np(tensor) -> np.ndarray:
-    return tensor.detach().cpu().numpy()
+    """torch tensor or Isaac Lab 3.0 ProxyArray (.torch) -> numpy."""
+    return getattr(tensor, "torch", tensor).detach().cpu().numpy()
 
 
 class IsaacSimBackend:
-    def __init__(self, env, device: str, idle_action: np.ndarray | None = None, task_done_fn: Callable | None = None):
+    def __init__(self, env, device: str, idle_action: np.ndarray | None = None, task_done_fn: Callable | None = None,
+                 perception_objects: tuple = PERCEPTION_OBJECTS):
         self.env = env
+        self.perception_objects = tuple(perception_objects)
         self.device = device
         self.obs = None
         self.idle_action = idle_action
         self.task_done_fn = task_done_fn
         self.debug_pick_trace = None
         self.recorder = None
+        self.observers = []  # objects with on_step(obs, action), e.g. runtime.trace.EpisodeTrace
 
     def reset(self, seed=None):
         if seed is not None:
@@ -43,6 +49,8 @@ class IsaacSimBackend:
         self.obs, _, _, _, _ = self.env.step(actions)
         if self.recorder is not None:
             self.recorder.sample(self.obs)
+        for observer in self.observers:
+            observer.on_step(self.obs, action)
         if self.debug_pick_trace is not None:
             self.debug_pick_trace.sample(action=action)
         return self.obs
@@ -77,9 +85,9 @@ class IsaacSimBackend:
         m = m.RemoveScaleShear()
         p_usd = np.array(m.ExtractTranslation(), dtype=float)
         q = m.ExtractRotationQuat()
-        r_usd = Rotation.from_quat([*q.GetImaginary(), q.GetReal()])
-        p_phys = _np(rig.data.root_pos_w[0]).astype(float)
-        r_phys = Rotation.from_quat(_np(rig.data.root_quat_w[0])[[1, 2, 3, 0]])
+        r_usd = Rotation.from_quat([*q.GetImaginary(), q.GetReal()])  # Gf quaternion: explicit parts, order-free
+        p_phys = _np(rig.data.root_pos_w)[0].astype(float)
+        r_phys = quat.to_rotation(_np(rig.data.root_quat_w)[0])
         return r_phys * r_usd.inv(), p_usd, p_phys
 
     def capture_perception(self) -> dict:
@@ -91,21 +99,21 @@ class IsaacSimBackend:
         from scipy.spatial.transform import Rotation
 
         r_corr, p_usd, p_phys = self.head_rig_correction()
-        out = {"env_origin": _np(self.env.scene.env_origins[0])}
+        out = {"env_origin": _np(self.env.scene.env_origins)[0]}
         for name in HEAD_CAMERAS:
             cam = self.env.scene[name]
             prefix = "left" if "left" in name else "right"
-            out[f"{prefix}_rgb"] = _np(cam.data.output["rgb"][0])[..., :3].astype(np.uint8)
-            out[f"{prefix}_depth"] = _np(cam.data.output["distance_to_image_plane"][0]).squeeze(-1).astype(np.float32)
-            out[f"{prefix}_K"] = _np(cam.data.intrinsic_matrices[0])
-            pos_usd = _np(cam.data.pos_w[0]).astype(float)
-            quat_usd = _np(cam.data.quat_w_ros[0]).astype(float)
+            out[f"{prefix}_rgb"] = _np(cam.data.output["rgb"])[0][..., :3].astype(np.uint8)
+            out[f"{prefix}_depth"] = _np(cam.data.output["distance_to_image_plane"])[0].squeeze(-1).astype(np.float32)
+            out[f"{prefix}_K"] = _np(cam.data.intrinsic_matrices)[0]
+            pos_usd = _np(cam.data.pos_w)[0].astype(float)
+            quat_usd = _np(cam.data.quat_w_ros)[0].astype(float)
             out[f"{prefix}_pos_w_usd"] = pos_usd
             out[f"{prefix}_quat_w_ros_usd"] = quat_usd
             out[f"{prefix}_pos_w"] = r_corr.apply(pos_usd - p_usd) + p_phys
-            out[f"{prefix}_quat_w_ros"] = (r_corr * Rotation.from_quat(quat_usd[[1, 2, 3, 0]])).as_quat()[[3, 0, 1, 2]]
-        for name in PERCEPTION_OBJECTS:
+            out[f"{prefix}_quat_w_ros"] = quat.from_rotation(r_corr * quat.to_rotation(quat_usd))
+        for name in self.perception_objects:
             obj = self.env.scene[name]
-            out[f"gt_{name}_pos_w"] = _np(obj.data.root_pos_w[0])
-            out[f"gt_{name}_quat_w"] = _np(obj.data.root_quat_w[0])
+            out[f"gt_{name}_pos_w"] = _np(obj.data.root_pos_w)[0]
+            out[f"gt_{name}_quat_w"] = _np(obj.data.root_quat_w)[0]
         return out

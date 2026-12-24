@@ -3,7 +3,7 @@
 # monorepo. It is also the ROOT MARKER: scripts discover the workspace root by
 # walking up from their own location until they find this file.
 #
-# Format: flat `key: relative/path` lines (parsed by agents/tools/workspace_paths.py
+# Format: flat `key: relative/path` lines (parsed by agents/shared/tools/workspace_paths.py
 # and paths.env without a YAML library — keep it flat, one `key: value` per
 # line, `#` comments only).
 #
@@ -17,6 +17,11 @@ openarm_agentbot: agents/openarm-agentbot
 eval_harness: agents/evalbot/harness
 vla_harness: agents/vla-trainbot/harness
 tactilebot: agents/tactilebot
+skillkit: agents/shared/skillkit
+skill_studio: agents/shared/skillkit/studio
+commons: agents/shared/commons
+shared: agents/shared
+agent_docs: docs/agents
 
 # --- engines (execution plane) ---
 isaac_gr00t: engines/vla/Isaac-GR00T
@@ -40,10 +45,10 @@ gallop_teleop: engines/robot/gallop_teleop
 robodojo: engines/bench/RoboDojo
 
 # --- shared tools (inside the control plane) ---
-common_tools: agents/tools/common
+common_tools: agents/shared/tools/common
 
 # --- data plane (stable; not expected to move) ---
-# datasets/ -> /data/Datasets/IsaacLab-GR00T (SSD), artifacts/ -> /data/Artifacts/IsaacLab-GR00T (HDD)
+# datasets/ -> /data/Datasets/IsaacLab-GR00T (SSD), artifacts/ -> /data/Datasets/IsaacLab-GR00T-artifacts (same SSD; HDD has bad sectors)
 datasets: datasets
 artifacts: artifacts
 gr00t_checkpoints: artifacts/checkpoints/gr00t

@@ -4,7 +4,7 @@
 One CLI drives the whole flow by reusing one implementation per behavior (nothing is
 reimplemented): `run/status/stop` share ``pipeline_runner``'s dispatcher, `dashboard` calls
 ``dashboard.serve`` (pipeline/web), and `finetune` delegates to ``run_finetune.main``
-(agents/tools/common/run_finetune.py — the standalone low-level tool).
+(agents/shared/tools/common/run_finetune.py — the standalone low-level tool).
 
     python agents/vla-trainbot/trainbot.py run                 # resume (or start) the full pipeline
     python agents/vla-trainbot/trainbot.py run --reset         # wipe state, run from the beginning
@@ -35,7 +35,7 @@ def _find_workspace_root() -> Path:
 
 ROOT = _find_workspace_root()                            # workspace root
 sys.path.insert(0, str(ROOT))                            # project-level modules (if any)
-sys.path.insert(0, str(ROOT / "agents" / "tools"))       # workspace_paths helper
+sys.path.insert(0, str(ROOT / "agents" / "shared" / "tools"))       # workspace_paths helper
 from workspace_paths import ws_path                      # noqa: E402
 
 sys.path.insert(0, str(ws_path("common_tools")))         # pegasus / run_finetune / wifi_switch

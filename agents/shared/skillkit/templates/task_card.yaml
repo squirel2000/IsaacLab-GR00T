@@ -1,0 +1,96 @@
+# Task Card template (skillkit/task_card@1)
+#
+# Provenance: any value you are not certain of is written as a mapping
+#   {v: <value>, src: <source>, conf: high|med|low, ev: "<file + time/frame, doc, or reason>"}
+# src: demo_video | demo_glove | demo_tracker | demo_depth | robot_traj | script | spec | measured |
+#      prior | suggested | human
+# `skillkit.py check` lists every src: suggested / prior and conf: low as an open question.
+# Plain scalars are allowed only for facts that need no evidence (ids, names, enums).
+
+schema: skillkit/task_card@1
+status: proposed            # proposed -> signed (human only)
+signoff: {by: null, date: null}
+
+task:
+  id: <robot>-<hand>-<verb>-<object>
+  verb_family: <pour | insert | pick_place | pack | ...>
+  summary: "<one sentence: what moves where; what counts as done>"
+  embodiment: agents/shared/commons/embodiments/<robot>.yaml
+  objects:
+    - id: <object>
+      mesh: {v: null, src: spec, conf: high, ev: "CAD available? path or null"}
+      symmetric: {v: null, src: demo_video, conf: med, ev: ""}
+      textured: {v: null, src: demo_video, conf: med, ev: ""}
+      size_mm: {v: null, src: spec, conf: high, ev: ""}
+      mass_kg: {v: null, src: suggested, conf: low, ev: ""}
+      parts: []           # named parts with a frame each (opening, handle, long edge): feedback is written per part
+      initial_state: {v: null, src: demo_depth, conf: med, ev: "start of the demo"}
+      final_state: {v: null, src: demo_depth, conf: med, ev: "end of the demo"}
+
+demo:
+  sources:                  # raw files live in datasets/demos/<task>/<demo_id>/
+    - {kind: video, path: null, sha256: null, fps: null}
+  used_for: "phase order, boundaries and contact events only; numbers come from glove/tracker/robot/spec"
+
+phases:                     # one entry per phase, in order
+  - id: <reach>
+    intent: "<what the hand does>"
+    steps: []                # optional [{id, effector, action, object, contact?, end: {v, src, conf, ev}}]
+    start: {v: "<signal and condition>", src: demo_video, conf: med, ev: "<file t=..s>"}
+    end: {v: "<signal and condition>", src: demo_tracker, conf: med, ev: "<file t=..s>"}
+    contact: none           # none | approach | contact | sliding | insertion | release
+    required_obs:
+      - {signal: "<manifest channel id or id.derived>", need: "<accuracy, e.g. p95 <= 10 mm>", capability: null}
+      # optional on a camera signal, read by the S1 visibility check (default: whole_phase, full, this camera only):
+      #  visibility: {when: phase_start | whole_phase, view: full | partial, any_of: [<camera channel id>], src: human, conf: high, ev: ""}
+    post: {v: "<post-condition on deploy signals>", src: suggested, conf: med, ev: ""}
+    timeout_s: {v: null, src: suggested, conf: med, ev: "demo phase duration x 3; after S5: p99 nominal x 1.5"}
+    monitor: {v: null, src: suggested, conf: med, ev: "signal checked while the phase runs, period in steps"}
+    failure_modes: []       # imported from agents/shared/commons/failures/<verb>.yaml
+    recovery: null          # R0..R10 class or recovery slot id
+
+success:
+  deploy_predicate: {v: "<deploy-allowed signals only>", src: suggested, conf: med, ev: ""}
+  deploy_signals: []        # manifest channel ids the deploy predicate reads (checked)
+  grader_predicate: "<simulator truth; grader process only>"
+  tolerances: []            # [{name, v, unit, src, conf, ev}]
+
+dr:
+  items: []                 # [{param, range, dist, perturbs_pose: true|false, src, conf, ev}]
+  not_randomized: []        # explicit list; anything else unlisted is a gap
+
+fidelity_tiers:
+  screening: {obs: state_gt, envs: null, purpose: "DR bin sweeps, CMA-ES, RL; upper bound only"}
+  confirmation: {obs: deploy, envs: null, purpose: "fresh-seed admission"}
+
+admission:
+  target_success: 0.90
+  bound: wilson95_lower
+  trials: 50
+  dr: on
+  seeds: fresh
+  paired_with_parent: true  # parent version on the same seeds; discordant pairs explained
+  variants: []              # declared variants (objects, layouts, DR bins); seeds stratified over them
+
+budget:
+  rounds: {v: null, src: suggested, conf: med, ev: ""}
+  gpu_h: {v: null, src: suggested, conf: med, ev: ""}
+  tokens: {v: null, src: suggested, conf: med, ev: ""}
+  stop_rule: "3 rounds without improvement -> back to S0"
+
+exits:
+  infeasible_if: []         # conditions that end the task with Infeasible(reason)
+  sensor_requests: []       # [{signal, why, fidelity_needed}]
+
+known_failures: []          # signatures carried over from the verb family
+
+open_questions: []          # filled by the agent; the checker adds the rest
+
+# Optional when an admitted skill of the same verb family exists:
+# transfer:
+#   from: {skill: null, version: null, env: null}
+#   to_env: null
+#   applicability:
+#     - {id: null, verdict: null, ev: null, replacement: null} # met | unmet | uncertain
+#   phases:
+#     - {id: null, decision: null, why: null} # reuse | adapt | reimplement

@@ -9,8 +9,8 @@ driven by role-based agents. Locations are defined in [workspace.yaml](workspace
 
 - [agents/](agents/) — **control plane**: every action launches from an agent here.
   See [agents/README.md](agents/README.md) for the agent model and the full table.
-  Also hosts shared [agents/tools/](agents/tools/) and workspace docs
-  [agents/docs/](agents/docs/).
+  Holds role agents and [agents/shared/](agents/shared/) (method kit, shared facts
+  and shared tools). Workspace-level documentation lives in [docs/agents/](docs/agents/).
 - [engines/](engines/) — **execution plane**: the heavy repos (gitlinks), grouped by
   domain: [vla/](engines/vla/) (`Isaac-GR00T`, `Isaac-GR00T_n1d7`, `starVLA`),
   [vlm/](engines/vlm/) (`Isaac-GR00T-VLM`), [sim/](engines/sim/) (`IsaacLab`),
@@ -35,10 +35,10 @@ Each agent directory has a `README.md` (runbook), `charter.md` (role), and
 All bulk data lives under two roots; nothing large lives anywhere else in the tree.
 
 ```
-datasets/  -> /data/Datasets/IsaacLab-GR00T   (SATA SSD: random-read training data)
+datasets/  -> /data/Datasets/IsaacLab-GR00T            (SATA SSD)
   <dataset_name>/                    # LeRobot / hdf5 / jsonl datasets
   engines/<engine>/                  # data an engine expects inside its own repo
-artifacts/ -> /data/Artifacts/IsaacLab-GR00T  (HDD: written once, read whole)
+artifacts/ -> /data/Datasets/IsaacLab-GR00T-artifacts  (same SATA SSD)
   checkpoints/<family>/<run_name>/   # gr00t | starvla | fluxvla | opendm | ...
   outputs/                           # exported results
   runs/<agent>/<run>/                # bulk run outputs of an agent (videos, hdf5, episodes)
@@ -53,6 +53,9 @@ artifacts/ -> /data/Artifacts/IsaacLab-GR00T  (HDD: written once, read whole)
 - Engine repos are not edited: a data folder an engine hardcodes (e.g. `engines/sim/IsaacLab/output`) is a
   symlink into `datasets/engines/` or `artifacts/engines/`.
 - A dataset or checkpoint in active use may be copied to the NVMe for speed; the copy on the data disk stays
-  the reference. Deployed checkpoints also need an off-machine backup.
+  the reference. Deployed checkpoints and finished datasets are also archived to the OneDrive folder
+  `[Humanoid Robot] Artifacts and Datasets/{Artifacts,Datasets}` (rclone remote; credentials stay local).
+- `/data/Artifacts` (2.5" HDD) has bad sectors (SMART long test failed 2026-12-21): never keep the only copy
+  of anything there.
 
 Override the roots with `VLA_DATASETS_ROOT` and `VLA_CHECKPOINTS_ROOT`.

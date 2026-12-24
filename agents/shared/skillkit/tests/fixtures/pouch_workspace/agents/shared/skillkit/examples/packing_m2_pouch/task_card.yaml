@@ -1,0 +1,192 @@
+# Example Task Card: drafted from one human demonstration (SL1_HR episode 0), then filled with numbers from the
+# Packing Q-Latch work (sim, admitted 50/50). Shows which values come from the video, which from glove/tracker
+# signals, which from scripts and measurements, and which are suggestions waiting for a human.
+# Check: python agents/shared/skillkit/tools/skillkit.py check agents/shared/skillkit/examples/packing_m2_pouch
+
+schema: skillkit/task_card@1
+status: proposed
+signoff: {by: null, date: null}
+
+task:
+  id: openarm-o6-pack-m2-pouch
+  verb_family: pack
+  summary: "Right O6 hand pinches the M.2 screw pouch (Q-Latch) from the table and drops it into the tray; done when the pouch lies inside the tray opening."
+  embodiment: agents/shared/commons/embodiments/openarm_o6.yaml
+  objects:
+    - id: m2_pouch
+      mesh: {v: "none on the real side; sim TetMesh pouch in the Packing scene", src: spec, conf: high, ev: "Packing scene cfg; real dataset has no meshes (V2D note)"}
+      symmetric: {v: true, src: demo_video, conf: med, ev: "head video f60-90: flat rectangular bag, no visible print"}
+      textured: {v: false, src: demo_video, conf: med, ev: "head video: clear plastic with screws inside"}
+      size_mm: {v: "about 60 x 70 x 7.5 (thickness 7.5 from the sim asset)", src: script, conf: med, ev: "pick.pouch.m2_qlatch card: 7.5 mm pouch; planar size from SAM3 size test"}
+      mass_kg: {v: 0.02, src: suggested, conf: low, ev: "a few screws in a bag; weigh it"}
+    - id: tray
+      mesh: {v: "fixed fixture; pose from the head camera, then remembered", src: measured, conf: high, ev: "tray memory: 0.0 mm drift over 100 episodes (Packing R16)"}
+
+demo:
+  sources:
+    - {kind: video, path: "datasets/demos/packing/SL1_HR/videos/chunk-000/observation.images.head/episode_000000.mp4", sha256: null, fps: 30}
+    - {kind: video, path: "same episode, observation.images.wrist_R", sha256: null, fps: 30}
+    - {kind: glove, path: "same episode, observation.state[20:26] (R finger and thumb joints)", signals: [finger_closure, thumb_cmc_yaw]}
+    - {kind: tracker, path: "same episode, observation.state[7:14] (R arm joints)", signals: [arm_joint_speed]}
+  used_for: "phase order, boundaries and contact events only; numbers come from glove/tracker/robot/spec"
+
+phases:
+  - id: reach
+    intent: "Move the open right hand from rest to about 1 cm above the pouch"
+    steps:
+      - id: reach.approach
+        effector: R arm + hand
+        action: move above
+        object: m2_pouch
+        end: {v: "hand above pouch", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+      - id: reach.descend
+        effector: R arm
+        action: lower toward
+        object: m2_pouch edge
+        end: {v: "at closing height", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+    start: {v: "episode start", src: demo_video, conf: high, ev: "episode_000000 t=0.0 s"}
+    end: {v: "arm joint speed < 0.6 rad/s and finger closure starts to rise", src: demo_tracker, conf: med, ev: "state t=2.6 s: arm speed 0.60, closure 0.12 -> 0.15 at 2.8 s"}
+    contact: none
+    required_obs:
+      - {signal: head_cam.pouch_pose, need: "planar p95 within +-15 mm / +-10 deg in the pouch frame", capability: "perception.pouch_sam3.v1: admission median 6.4, max 13.2 mm"}
+    post: {v: "index tip <= 14 mm above the table at close onset", src: measured, conf: high, ev: "Packing R7-R8: failures started 16-27 mm high, successes <= 14 mm"}
+    timeout_s: {v: 8, src: suggested, conf: med, ev: "demo reach 2.6 s x 3"}
+    failure_modes: [joint1_limit_on_rotating_path, pouch_hidden_by_other_pouch]
+    recovery: R3
+
+  - id: pinch
+    intent: "Close thumb and index on the pouch edge and hold"
+    steps:
+      - id: pinch.close
+        effector: R thumb + index
+        action: close on
+        object: m2_pouch edge
+        end: {v: "closure plateau", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+      - id: pinch.lift
+        effector: R arm
+        action: lift
+        object: m2_pouch
+        end: {v: "pouch lifted", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+    start: {v: "finger closure rising", src: demo_glove, conf: high, ev: "state t=2.8 s: closure 0.15 -> 0.22 at 3.0 s"}
+    end: {v: "closure plateau and thumb yaw > 0.5 rad", src: demo_glove, conf: high, ev: "state t=3.6 s: closure 0.33, thumb yaw 0.58"}
+    contact: contact
+    required_obs:
+      - {signal: proprio.hand_joints, need: "commanded vs measured closure, 1 step", capability: null}
+      - {signal: head_cam.pouch_pose, need: "pouch still at the pick spot after lift (5 cm test)", capability: "verifier.pouch_lift.v1"}
+    post: {v: "pouch no longer within 5 cm of where it was planned (lifted)", src: script, conf: high, ev: "verifier.pouch_lift card, Packing R11"}
+    timeout_s: {v: 5, src: suggested, conf: med, ev: "demo pinch 0.8 s; sim closing ramp 30 steps plus dwell"}
+    failure_modes: [no_lift_missed_pinch, partial_pinch_slip]
+    recovery: R2
+
+  - id: carry
+    intent: "Lift and move the pouch over the tray, high enough to clear the tray wall"
+    steps:
+      - id: carry.raise
+        effector: R arm
+        action: raise
+        object: m2_pouch
+        end: {v: "clear tray wall", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+      - id: carry.transport
+        effector: R arm
+        action: carry over
+        object: tray
+        end: {v: "above tray opening", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+      - id: carry.lower
+        effector: R arm
+        action: lower toward
+        object: tray
+        end: {v: "at release pose", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+    start: {v: "closure held and arm speed rises", src: demo_tracker, conf: med, ev: "state t=3.8-4.0 s: arm speed 1.2 -> 1.9 rad/s, closure 0.33"}
+    end: {v: "arm speed minimum above the tray", src: demo_tracker, conf: med, ev: "state t=5.4 s: arm speed 0.39; head video f162 hand over tray"}
+    contact: none
+    required_obs:
+      - {signal: head_cam.tray_pose, need: "tray opening, remembered when the mask is missing", capability: "tray memory: 16/4,790 frames without a tray mask"}
+      - {signal: head_cam.pouch_pose, need: "drop seen as a pouch outside the tray in 2 looks", capability: "verifier.pouch_carry.v1"}
+    post: {v: "pouch still in hand; carry height >= tray wall + 40 mm", src: measured, conf: high, ev: "Packing R5: wall clearance 2.9 -> 41.5 mm, 60/60"}
+    timeout_s: {v: 6, src: suggested, conf: med, ev: "demo carry 1.6 s x 3, rounded up"}
+    failure_modes: [drop_under_forearm, pouch_scrapes_tray_wall]
+    recovery: R4
+
+  - id: release
+    intent: "Open the hand above the tray"
+    steps:
+      - id: release.open
+        effector: R thumb + index
+        action: open and release
+        object: m2_pouch
+        end: {v: "hand open", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+    start: {v: "finger closure falling", src: demo_glove, conf: high, ev: "state t=5.6-5.8 s: closure 0.25 -> 0.14"}
+    end: {v: "closure and thumb yaw back to zero", src: demo_glove, conf: high, ev: "state t=6.2 s: closure 0.00, thumb yaw 0.00"}
+    contact: release
+    required_obs:
+      - {signal: proprio.hand_joints, need: "hand open", capability: null}
+    post: {v: "hand open", src: script, conf: high, ev: "place.tray card"}
+    timeout_s: {v: 3, src: suggested, conf: med, ev: "demo release 0.6 s x 3, rounded up"}
+    failure_modes: [pouch_sticks_to_finger]
+    recovery: R1
+
+  - id: retreat
+    intent: "Move the hand out of the head camera's view so the tray check can see the pouch"
+    steps:
+      - id: retreat.clear
+        effector: R arm
+        action: move out of camera view of
+        object: tray
+        end: {v: "tray visible", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+      - id: retreat.rest
+        effector: R arm + hand
+        action: return to rest
+        object: none
+        end: {v: "home pose reached", src: suggested, conf: med, ev: "split of the phase intent; confirm against the demo"}
+    start: {v: "hand open", src: demo_glove, conf: high, ev: "state t=6.2 s"}
+    end: {v: "arm speed < 0.2 rad/s at the home pose", src: demo_tracker, conf: med, ev: "state t=8.0 s: arm speed 0.07"}
+    contact: none
+    required_obs:
+      - {signal: proprio.arm_joints, need: "home pose reached", capability: null}
+    post: {v: "hand outside the head camera view of the tray", src: prior, conf: high, ev: "Pour-Water F1: hand in view made the cup invisible in 13/49; 0/197 after clearing the view"}
+    timeout_s: {v: 6, src: suggested, conf: med, ev: "demo retreat 1.8 s x 3"}
+    failure_modes: []
+    recovery: R5
+
+success:
+  deploy_predicate: {v: "lying target pouch inside the perceived tray opening, seen from the home pose", src: script, conf: high, ev: "verifier.pouch_in_tray.v1 card"}
+  deploy_signals: [head_cam.pouch_pose, head_cam.tray_pose]
+  grader_predicate: "sim pouch nodal centroid within 60.5 mm (Chebyshev) of the tray centre"
+  tolerances:
+    - {name: pick_pose_error, v: "+-15 mm / +-10 deg planar, pouch frame", unit: "mm, deg", src: measured, conf: high, ev: "Packing R9: 40/40 with planar errors in the pouch frame"}
+    - {name: close_onset_height, v: 14, unit: mm, src: measured, conf: high, ev: "Packing R8"}
+
+dr:
+  items:
+    - {param: pick pose in the pouch frame, range: "+-15 mm, +-10 deg", dist: uniform, perturbs_pose: true, src: measured, conf: high, ev: "Packing R9 sweep (runtime/pick_perturb.py)"}
+    - {param: pouch planar placement on the table, range: "+-30 mm around the demo spot", dist: uniform, perturbs_pose: true, src: suggested, conf: low, ev: "demo shows one spot; Packing DR range to be read from the scene cfg"}
+    - {param: place approach height, range: ">= tray wall + 40 mm (bounded)", dist: uniform, perturbs_pose: true, src: measured, conf: high, ev: "Packing R4 -> R5 (unbounded sigma 20 mm caused wall scrapes)"}
+    - {param: head camera pose, range: "+-5 mm, +-1 deg", dist: uniform, perturbs_pose: false, src: prior, conf: med, ev: "Pour-Water head camera DR (verify with a render check)"}
+  not_randomized: [tray pose (fixed fixture), finger and pouch friction (fixed; never tuned for success), pouch mass]
+
+fidelity_tiers:
+  screening: {obs: state_gt, envs: 1, purpose: "pick-pose sweeps; Packing has one world until replicate_physics=True passes the multi-world smoke"}
+  confirmation: {obs: deploy, envs: 1, purpose: "fresh-seed admission, head camera only"}
+
+admission:
+  target_success: 0.90
+  bound: wilson95_lower
+  trials: 50
+  dr: on
+  seeds: fresh
+
+budget:
+  rounds: {v: 4, src: prior, conf: med, ev: "SATA and cable-tie bags took 4 rounds together with the reuse list (Packing R13-R16)"}
+  gpu_h: {v: 10, src: suggested, conf: low, ev: "about 5 h per 2 x 50 admission at 166.8 s per episode, plus two dev rounds"}
+  tokens: {v: "0 at run time; LLM only for graph edits", src: prior, conf: high, ev: "Packing graph v2 runs rules, no LLM in the loop"}
+  stop_rule: "3 rounds without improvement -> back to S0"
+
+exits:
+  infeasible_if: ["pouch hidden under another pouch at the pick: SAM3 merges stacked bags (Packing S7 seed 3751)"]
+  sensor_requests:
+    - {signal: "in-hand pouch presence during carry", why: "the head camera sees the pouch in only 67 % of the last looks; drops under the forearm are invisible", fidelity_needed: "F2: trained wrist-camera classifier with measured error (zero-shot SAM3 scores were inverted)"}
+
+known_failures: [no_lift_missed_pinch, drop_after_lift_over_30mm, off_tray, stacked_pouches_merged, tray_mask_missing]
+
+open_questions:
+  - "Is the SL1_HR head camera a ZED 2i, and is wrist_R the same mount as on the robot?"

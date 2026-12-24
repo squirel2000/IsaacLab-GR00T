@@ -15,7 +15,8 @@ handle makes the grasp direction-dependent, P4.3). Recovery skills do not run it
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from openarm_agent.runtime.robo_api import quat_wxyz_to_xyzw, tilt_deg
+from openarm_agent.runtime import quat
+from openarm_agent.runtime.robo_api import tilt_deg
 
 SHAKE_LIFT_M = 0.03
 SHAKE_AMP_M = 0.03
@@ -34,12 +35,11 @@ HELD_MIN_RISE_M = 0.01
 
 
 def _quat(rot: Rotation) -> np.ndarray:
-    x, y, z, w = rot.as_quat()
-    return np.array([w, x, y, z])
+    return quat.from_rotation(rot)
 
 
-def _rot(quat_wxyz) -> Rotation:
-    return Rotation.from_quat(quat_wxyz_to_xyzw(np.asarray(quat_wxyz, float)))
+def _rot(q) -> Rotation:
+    return quat.to_rotation(q)
 
 
 def relative_pose(hand_pos, hand_quat, obj_pos, obj_quat) -> tuple[np.ndarray, Rotation]:

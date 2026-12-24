@@ -1,0 +1,316 @@
+{
+ "id": "graph.collect.packing.tie_bag.v1",
+ "deployable": false,
+ "start": "plan",
+ "nodes": [
+  {
+   "id": "plan",
+   "op": "plan",
+   "component": [
+    "perception.pouch_sim_gt.v0",
+    "pick.pouch.tie_bag.v1",
+    "place.tray.tie_bag.v1"
+   ],
+   "args": {},
+   "outcomes": [
+    "planned"
+   ]
+  },
+  {
+   "id": "pick",
+   "op": "pick",
+   "component": [
+    "pick.pouch.tie_bag.v1"
+   ],
+   "args": {},
+   "outcomes": [
+    "lifted"
+   ]
+  },
+  {
+   "id": "hold_check",
+   "op": "hold_check",
+   "component": [
+    "verifier.pouch_lift_gt.v0",
+    "perception.pouch_sim_gt.v0"
+   ],
+   "args": {},
+   "outcomes": [
+    "held",
+    "missed"
+   ]
+  },
+  {
+   "id": "carry",
+   "op": "carry",
+   "component": [
+    "place.tray.tie_bag.v1",
+    "verifier.pouch_carry_gt.v0",
+    "perception.pouch_sim_gt.v0"
+   ],
+   "args": {},
+   "outcomes": [
+    "carried",
+    "dropped"
+   ]
+  },
+  {
+   "id": "place",
+   "op": "place",
+   "component": [
+    "place.tray.tie_bag.v1"
+   ],
+   "args": {},
+   "outcomes": [
+    "released"
+   ]
+  },
+  {
+   "id": "tray_gate",
+   "op": "tray_gate",
+   "component": [
+    "verifier.pouch_in_tray_gt.v0",
+    "perception.pouch_sim_gt.v0"
+   ],
+   "args": {},
+   "outcomes": [
+    "in_tray",
+    "outside"
+   ]
+  },
+  {
+   "id": "home",
+   "op": "play_rest",
+   "component": [],
+   "args": {},
+   "outcomes": [
+    "done"
+   ]
+  },
+  {
+   "id": "regrasp",
+   "op": "recover",
+   "component": [
+    "perception.pouch_sim_gt.v0",
+    "pick.pouch.tie_bag.v1",
+    "place.tray.tie_bag.v1"
+   ],
+   "args": {
+    "reason": "missed"
+   },
+   "outcomes": [
+    "retry",
+    "exhausted",
+    "lost"
+   ]
+  },
+  {
+   "id": "recover_drop",
+   "op": "recover",
+   "component": [
+    "perception.pouch_sim_gt.v0",
+    "pick.pouch.tie_bag.v1",
+    "place.tray.tie_bag.v1",
+    "verifier.pouch_in_tray_gt.v0"
+   ],
+   "args": {
+    "reason": "dropped"
+   },
+   "outcomes": [
+    "retry",
+    "in_tray",
+    "exhausted",
+    "lost"
+   ]
+  },
+  {
+   "id": "repick",
+   "op": "recover",
+   "component": [
+    "perception.pouch_sim_gt.v0",
+    "pick.pouch.tie_bag.v1",
+    "place.tray.tie_bag.v1"
+   ],
+   "args": {
+    "reason": "outside"
+   },
+   "outcomes": [
+    "retry",
+    "exhausted",
+    "lost"
+   ]
+  },
+  {
+   "id": "end",
+   "op": "end",
+   "component": [],
+   "args": {
+    "result": "success",
+    "reason": "pouch in the tray, wrist home"
+   },
+   "outcomes": []
+  },
+  {
+   "id": "end_exhausted",
+   "op": "end",
+   "component": [],
+   "args": {
+    "result": "failure",
+    "reason": "recovery budget exhausted"
+   },
+   "outcomes": []
+  },
+  {
+   "id": "end_lost",
+   "op": "end",
+   "component": [],
+   "args": {
+    "result": "failure",
+    "reason": "pouch off the table"
+   },
+   "outcomes": []
+  }
+ ],
+ "edges": [
+  {
+   "src": "plan",
+   "on": "planned",
+   "dst": "pick",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "pick",
+   "on": "lifted",
+   "dst": "hold_check",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "hold_check",
+   "on": "held",
+   "dst": "carry",
+   "verifier": "verifier.pouch_lift_gt.v0",
+   "gt": true
+  },
+  {
+   "src": "hold_check",
+   "on": "missed",
+   "dst": "regrasp",
+   "verifier": "verifier.pouch_lift_gt.v0",
+   "gt": true
+  },
+  {
+   "src": "carry",
+   "on": "carried",
+   "dst": "place",
+   "verifier": "verifier.pouch_carry_gt.v0",
+   "gt": true
+  },
+  {
+   "src": "carry",
+   "on": "dropped",
+   "dst": "recover_drop",
+   "verifier": "verifier.pouch_carry_gt.v0",
+   "gt": true
+  },
+  {
+   "src": "place",
+   "on": "released",
+   "dst": "tray_gate",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "tray_gate",
+   "on": "in_tray",
+   "dst": "home",
+   "verifier": "verifier.pouch_in_tray_gt.v0",
+   "gt": true
+  },
+  {
+   "src": "tray_gate",
+   "on": "outside",
+   "dst": "repick",
+   "verifier": "verifier.pouch_in_tray_gt.v0",
+   "gt": true
+  },
+  {
+   "src": "home",
+   "on": "done",
+   "dst": "end",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "regrasp",
+   "on": "retry",
+   "dst": "pick",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "regrasp",
+   "on": "exhausted",
+   "dst": "end_exhausted",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "regrasp",
+   "on": "lost",
+   "dst": "end_lost",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "recover_drop",
+   "on": "retry",
+   "dst": "pick",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "recover_drop",
+   "on": "in_tray",
+   "dst": "home",
+   "verifier": "verifier.pouch_in_tray_gt.v0",
+   "gt": true
+  },
+  {
+   "src": "recover_drop",
+   "on": "exhausted",
+   "dst": "end_exhausted",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "recover_drop",
+   "on": "lost",
+   "dst": "end_lost",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "repick",
+   "on": "retry",
+   "dst": "pick",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "repick",
+   "on": "exhausted",
+   "dst": "end_exhausted",
+   "verifier": null,
+   "gt": false
+  },
+  {
+   "src": "repick",
+   "on": "lost",
+   "dst": "end_lost",
+   "verifier": null,
+   "gt": false
+  }
+ ]
+}

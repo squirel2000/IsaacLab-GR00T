@@ -24,7 +24,7 @@ after any disconnect.
 
 - Local evaluation belongs to **evalbot**; this agent's EVAL stage runs evalbot's
   harness remotely on the H100 checkout.
-- Shared transport tools (`agents/tools/common/pegasus.py`, `run_finetune.py`) are
+- Shared transport tools (`agents/shared/tools/common/pegasus.py`, `run_finetune.py`) are
   consumed, not owned.
 
 ## Handoffs

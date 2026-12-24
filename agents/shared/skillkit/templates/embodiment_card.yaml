@@ -1,0 +1,15 @@
+# Embodiment Card template (skillkit/embodiment_card@1): one per robot, in agents/shared/commons/embodiments/.
+schema: skillkit/embodiment_card@1
+id: <robot>
+urdf: {path: null, sha256: null}
+usd: {path: null, sha256: null}
+arms: []                                  # [{side, dof, joint_limits_rad, vel_limits, torque_limits}]
+hands: []                                 # [{side, model, dof, actuated, grip_force_max_n}]
+control: {mode: null, rate_hz: null, latency_ms: null}
+conventions:
+  quaternion_order: null                  # wxyz | xyzw, per software stack (Isaac Lab 2.3.2 vs 3.0 differ)
+  world_frame: null
+  hand_axes: null                         # palm normal, finger direction; with a unit test path
+cameras:                                  # each with the render check that proved it
+  - {id: null, mount: null, resolution: null, fx: null, fy: null, cx: null, cy: null, extrinsic: null,
+     verified_by: "<render of calibration target: file + date>"}

@@ -1,0 +1,231 @@
+schema: skillkit/env_interface@1
+id: isaaclab30_openarm_o6
+status: proposed
+embodiment: agents/shared/commons/embodiments/openarm_o6.yaml
+platform:
+  kind: sim
+  stack: Isaac Lab / Newton, openarm_agent RoboAPI
+  version: '3.0'
+  source: agents/openarm-agentbot/docs/milestones/packing/PLAN.md:1
+  ev: agents/openarm-agentbot/docs/milestones/packing/PLAN.md:19
+episode_length_s:
+  v: 30.0
+  src: code
+  conf: high
+  ev: "packing_scene_0_env_cfg.py:353 (base_openarm_env_cfg.py:368 sets 60.0). The Packing runtime does not stop at
+    this time-out (M4 tie_bag episodes ran 42 s); S1 time_scale compares it with the summed phase timeouts."
+interface:
+- name: reset
+  signature: reset(self, seed=None, **info) -> dict
+  returns: 'dict: objects'
+  frame: null
+  units: null
+  raises: []
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:217
+- name: sync
+  signature: sync(self)
+  returns: None
+  frame: null
+  units: null
+  raises: []
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:224
+- name: obj_pose
+  signature: 'obj_pose(self, name: str) -> dict'
+  returns: 'dict: pos, quat, yaw_deg, source'
+  frame: world
+  units: m, deg
+  raises:
+  - KeyError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:255
+- name: rel_pose
+  signature: 'rel_pose(self, obj: str, xyz: Sequence[float], rpy: Sequence[float]) -> dict'
+  returns: 'dict: obj, xyz, rpy, pos, quat'
+  frame: object input; world output
+  units: m, xyz Euler deg
+  raises:
+  - KeyError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:270
+- name: move_hand
+  signature: 'move_hand(self, side: str, target, *, dry_run: bool=False) -> dict'
+  returns: 'dict: reached, pos_err_m, rot_err_deg, eef_pos, steps; preview for dry_run'
+  frame: world
+  units: m, deg, steps
+  raises:
+  - ValueError
+  - Blocked
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:281
+- name: set_fingers
+  signature: 'set_fingers(self, side: str, pattern) -> dict'
+  returns: 'dict: pattern, values, steps'
+  frame: null
+  units: joint targets, steps
+  raises:
+  - ValueError
+  - KeyError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:308
+- name: run_skills
+  signature: 'run_skills(self, flow: list, continuation: bool=False, pose_offsets: dict | None=None, object_poses:
+    dict | None=None, pick_monitor=None) -> dict'
+  returns: 'dict: waypoints, steps'
+  frame: null
+  units: steps
+  raises: []
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:324
+- name: play_waypoints
+  signature: 'play_waypoints(self, waypoints: list, continuation: bool=False, settle_steps: int=0) -> int'
+  returns: 'int: steps'
+  frame: null
+  units: steps
+  raises: []
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:344
+- name: run_skill_to_approach
+  signature: 'run_skill_to_approach(self, skill: str, continuation: bool=False, pose_offsets: dict | None=None,
+    object_poses: dict | None=None, clear_m: float | None=None, *, dry_run: bool=False) -> dict'
+  returns: 'dict: reached, pos_err_m, rot_err_deg, eef_pos, steps, optional legs; preview for dry_run'
+  frame: object input; world output
+  units: m, deg, steps
+  raises:
+  - Blocked
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:358
+- name: set_grasp_state
+  signature: 'set_grasp_state(self, side: str, pattern: str | None) -> None'
+  returns: None
+  frame: null
+  units: null
+  raises:
+  - ValueError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:408
+- name: vla_act
+  signature: 'vla_act(self, max_steps: int, until: Callable | None=None) -> dict'
+  returns: 'dict: policy result including steps'
+  frame: null
+  units: steps
+  raises:
+  - RuntimeError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:416
+- name: hand_pose
+  signature: 'hand_pose(self, side: str) -> dict'
+  returns: 'dict: pos, quat, measured_pos, measured_quat, fingers'
+  frame: world
+  units: m
+  raises:
+  - ValueError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:447
+- name: check
+  signature: check(self) -> dict
+  returns: 'dict: subtask, optional task_done, object lift/tilt and hand distances'
+  frame: world
+  units: m, deg
+  raises: []
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:464
+- name: check_quiet
+  signature: check_quiet(self) -> dict
+  returns: 'dict: same fields as check'
+  frame: world
+  units: m, deg
+  raises: []
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:472
+- name: show
+  signature: 'show(self, camera: str=''head'') -> dict'
+  returns: 'dict: camera, path, shape'
+  frame: null
+  units: null
+  raises:
+  - ValueError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:492
+- name: plan_actions
+  signature: 'plan_actions(self, waypoints: list, continuation: bool=False) -> list[np.ndarray]'
+  returns: 'list[np.ndarray]: environment actions'
+  frame: null
+  units: null
+  raises: []
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:555
+conventions:
+  world_frame: env origin; robot base at the env origin
+  units: m, xyz Euler deg for rel_pose
+  quaternion_order: xyzw
+  camera_convention: null # Camera axes are not specified in the embodiment card.
+  gripper: LinkerHand O6, six actuated joints per hand; named patterns or 5/6 values (index, middle, ring, pinky, thumb_pitch, optional thumb_yaw)
+  source:
+  - agents/shared/commons/embodiments/openarm_o6.yaml:56
+  - agents/shared/commons/embodiments/openarm_o6.yaml:55
+  - agents/shared/commons/embodiments/openarm_o6.yaml:36
+  - agents/shared/commons/embodiments/openarm_o6.yaml:41
+  - agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:271
+  - agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:309
+limits:
+  workspace:
+    v: null
+    src: null
+    ev: null
+  tcp_speed_mps:
+    v: null
+    src: null
+    ev: null
+  joint_vel_rad_s:
+    v: null
+    src: null
+    ev: null
+  grip_force_n:
+    v: null
+    src: null
+    ev: null
+failure_behavior:
+- call: obj_pose / rel_pose
+  condition: unknown object with ground truth source
+  result: KeyError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:250
+- call: move_hand / set_fingers / set_grasp_state / hand_pose
+  condition: invalid side
+  result: ValueError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:516
+- call: move_hand
+  condition: string target other than home
+  result: ValueError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:521
+- call: set_fingers
+  condition: unknown named pattern
+  result: KeyError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:535
+- call: set_fingers
+  condition: target values count other than 5 or 6
+  result: ValueError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:174
+- call: move_hand / run_skill_to_approach
+  condition: raise_on_failure and position error > 0.025 m
+  result: Blocked (motion ran and ended short)
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:403
+- call: vla_act
+  condition: no policy attached
+  result: RuntimeError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:423
+- call: show
+  condition: unknown camera
+  result: ValueError
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:495
+sim_only:
+- channel: object ground truth pose
+  fidelity: F0
+  deploy_allowed: false
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:247
+- channel: subtask terms, task_done, object lift and tilt, hand-object distances
+  fidelity: F0
+  deploy_allowed: false
+  source: agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:474
+- channel: _diag pouch_xyz_mm, tray_cheb_mm, in_tray
+  fidelity: F0
+  deploy_allowed: false
+  source: agents/openarm-agentbot/openarm_agent/runtime/packing_graph.py:311
+- channel: _diag rise_mm
+  fidelity: F0
+  deploy_allowed: false
+  source: agents/openarm-agentbot/openarm_agent/runtime/packing_graph.py:452
+- channel: _diag max_growth_mm
+  fidelity: F0
+  deploy_allowed: false
+  source: agents/openarm-agentbot/openarm_agent/runtime/packing_graph.py:491
+evidence:
+- agents/openarm-agentbot/docs/milestones/packing/PLAN.md:19
+- agents/shared/commons/embodiments/openarm_o6.yaml:54
+- agents/openarm-agentbot/openarm_agent/runtime/robo_api.py:186
+- agents/openarm-agentbot/openarm_agent/runtime/errors.py:21

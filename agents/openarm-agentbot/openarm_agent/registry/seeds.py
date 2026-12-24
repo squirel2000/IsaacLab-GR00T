@@ -7,11 +7,18 @@ from pathlib import Path
 def parse_seeds(value) -> set[int] | None:
     if isinstance(value, list) and all(type(seed) is int for seed in value):
         return set(value)
-    if isinstance(value, str) and (match := re.fullmatch(r"(-?\d+)-(-?\d+)", value)):
-        start, stop = map(int, match.groups())
-        if start <= stop:
-            return set(range(start, stop + 1))
-    return None
+    if not isinstance(value, str) or value.isdigit():  # a lone number is as likely a count as a seed
+        return None
+    out = set()  # "9100-9149" or "3420,3480,9500-9549"
+    for part in value.split(","):
+        match = re.fullmatch(r"(-?\d+)(?:-(-?\d+))?", part)
+        if not match:
+            return None
+        start, stop = int(match[1]), int(match[2] if match[2] is not None else match[1])
+        if start > stop:
+            return None
+        out.update(range(start, stop + 1))
+    return out
 
 
 def evidence_scope(node_id, entry):

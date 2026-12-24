@@ -4,14 +4,14 @@ Kind: perception
 
 | Version | Status | Deployable | dev seeds | admission seeds |
 | --- | --- | --- | --- | --- |
-| perception.bottle_cyl.v1 | candidate | True | — | — |
+| perception.bottle_cyl.v1 | admitted | True | — | 4300-4349 |
 
 **Pipelines**
 
 | Pipeline | Status |
 | --- | --- |
 | pipeline.collect_pour_water.v1 | candidate |
-| pipeline.pour_water.v4 | candidate |
+| pipeline.pour_water.v4 | admitted |
 
 **Edges**
 
@@ -58,4 +58,8 @@ _TODO_
 
 | Run | Split | Seeds | Pass/n | Passed | Gate | Report |
 | --- | --- | --- | --- | --- | --- | --- |
+| r1216_pour_check | calibration | "20 capture seeds" | 20/20 | True | pick/pour/place waypoint error within the skill tolerance | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
+| r1216_v4_fresh | admission | "4300-4349" | 50/50 | True | >= 90 % on fresh seeds (M1 admission) | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
+| r1216_v4_imp_b | rerun | "0-49" | 50/50 | True | >= 90 % on fresh seeds (M1 admission) | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
+| r1216_v4_imp_c | rerun | "4100-4149" | 49/50 | True | >= 90 % on fresh seeds (M1 admission) | agents/openarm-agentbot/var/runs/v4_admit_1216/REPORT.md |
 <!-- /card:gen:evidence -->

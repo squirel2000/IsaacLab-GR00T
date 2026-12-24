@@ -1,4 +1,4 @@
-"""Pour-Water episode buffers for the frozen GR00T collector."""
+"""Episode buffers in the GR00T collector's LeRobot format (Pour-Water collect mode and the task runner)."""
 
 from pathlib import Path
 
@@ -16,18 +16,29 @@ CAMERA_OBS = {"head": "rgb_image", "wrist_L": "wrist_L_image", "wrist_R": "wrist
 # Task-0 instruction of the existing Pour-Water training set (datasets/OpenArm_O6_PourWater_Sim_Dataset_0519/meta/
 # tasks.jsonl), so new and old episodes share one language condition. The snapshot catalog words it differently.
 INSTRUCTION_0519 = "take the mug on the mug mat, and pour water from the bottle into the mug."
+# Packing M4: the graph path of a clean episode (one look, one pick, every check passed once, into the tray).
+PACKING_CLEAN_PATH = ("plan:planned", "pick:lifted", "hold_check:held", "carry:carried", "place:released",
+                      "home:done", "tray_gate:in_tray")
+
+
+def packing_recovered(graph_record):
+    """Packing M4 split: any other path than PACKING_CLEAN_PATH (relook, regrasp, repick, a drop recovery, a wrong
+    or unusual end) is not clean -> `_recovered` when the task is done, `_failed` otherwise."""
+    path = tuple(f"{e['node']}:{e['outcome']}" for e in graph_record["events"])
+    return graph_record["end"] != "end" or path != PACKING_CLEAN_PATH
 
 
 class EpisodeRecorder:
     """Capture post-step observations and append to the appropriate dataset split."""
 
-    def __init__(self, dataset_dir, dataset_name, task_index, instruction, *, domain_rand):
+    def __init__(self, dataset_dir, dataset_name, task_index, instruction, *, domain_rand, tasks=None):
+        """tasks: [{"task_index", "task"}, ...] for a multi-task dataset (task runner); default one task."""
         self.task_index = task_index
         self.domain_rand = domain_rand
         self.collectors = {}
         self.episode = None
         self.success_count = 0
-        self.tasks = [{"task_index": task_index, "task": instruction}]
+        self.tasks = list(tasks) if tasks else [{"task_index": task_index, "task": instruction}]
         self.dataset_dir = Path(dataset_dir)
         self.dataset_name = dataset_name
         for suffix in ("", "_failed", "_recovered"):
@@ -44,7 +55,9 @@ class EpisodeRecorder:
             if suffix == "":
                 self.success_count = state["task_counts"].get(task_index, 0)
 
-    def start(self, seed):
+    def start(self, seed, task_index=None):
+        if task_index is not None:
+            self.task_index = task_index
         self.episode = {key: [] for key in (*CAMERA_OBS, "obs", "actions")}
         self.obs_delay = None
         if self.domain_rand:
@@ -79,11 +92,14 @@ class EpisodeRecorder:
         self.episode["obs"].append(state)
         self.episode["actions"].append(action)
 
-    def finish(self, passed, trace):
+    def finish(self, passed, trace, recovered=None):
+        """recovered: None = a recover_pick / recover_place node in the trace (Pour-Water collect); the Packing task
+        runner passes packing_recovered(graph_record)."""
         episode, self.episode = self.episode, None
         if not episode["obs"]:
             return {"frames": 0}
-        recovered = any(row["node"] in ("recover_pick", "recover_place") for row in trace)
+        if recovered is None:
+            recovered = any(row["node"] in ("recover_pick", "recover_place") for row in trace)
         # not poured -> _failed (recovered or not); poured after a recover node -> _recovered; clean -> main
         suffix = "_failed" if not passed else ("_recovered" if recovered else "")
         root = self.dataset_dir / (self.dataset_name + suffix)

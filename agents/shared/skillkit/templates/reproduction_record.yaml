@@ -1,0 +1,20 @@
+# Write to agents/<agent>/registry/records/<slot>/<version>/<date>_<env>.yaml.
+schema: skillkit/reproduction_record@1
+skill: null
+version: null
+verb: null
+env: null
+date: null
+transfer_of: null # Source skill/version, or null for a same-platform rerun.
+applicability: [] # {id, verdict: met|unmet|uncertain, ev, replacement}
+phases: []        # {id, decision: reuse|adapt|reimplement, why}
+changes: []       # {what, from, to, ev}
+cost: {agent_wall_h: null, tokens_m: null, sim_gpu_h: null, rounds: null}
+outcome:
+  split: null     # dev | admission
+  seeds: null
+  success: null   # k/n
+  wilson_lb: null
+  dr: null        # on/true
+new_failure_codes: []
+evidence: []      # Paths or run ids.

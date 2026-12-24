@@ -66,11 +66,14 @@ def check(run_dir, cal):
                 raise ValueError(f"seed {row['seed']}: duplicate {row['object']} row")
             objects[row["object"]] = row
     offsets = {}
+    gt_tables = {}  # simulator table frame (obs "cabinet") per seed: the GT side must not reuse POUR_TABLE_POSE
     episodes = run_dir / "episodes.jsonl"
     if episodes.exists():
         with episodes.open() as source:
             for line in source:
                 row = json.loads(line)
+                if "cabinet" in (row.get("objects") or {}):
+                    gt_tables[row["seed"]] = row["objects"]["cabinet"]
                 sampled = (row.get("dr") or {}).get("pose_offsets") or {}
                 offsets[row["seed"]] = {
                     action: {**terms, **{key: np.zeros_like(terms[key])
@@ -83,7 +86,7 @@ def check(run_dir, cal):
     for seed, objects in sorted(rows.items()):
         try:
             gt = {"mat": labeled_pose(objects["mug_mat"]), "bottle": labeled_pose(objects["bottle"]),
-                  "cabinet": POUR_TABLE_POSE}
+                  "cabinet": gt_tables[seed]}
             bottle_yaws.append(yaw_deg(gt["bottle"]["quat"]))
             # The bottle is a cylinder: its yaw has no meaning for the grasp. Both sides use the same fixed upright
             # orientation, so the comparison measures position error only (the measured yaw is printed, not gated).

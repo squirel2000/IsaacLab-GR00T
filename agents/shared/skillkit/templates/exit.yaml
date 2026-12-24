@@ -1,0 +1,15 @@
+# Exit record (skillkit/exit@1): write to tasks/<task>/exits/<YYYYMMDD>_<slug>.yaml and tell the human.
+schema: skillkit/exit@1
+kind: Infeasible                          # Infeasible | SensorRequest
+task: <task id>
+phase: <phase id>
+date: <YYYY-MM-DD>
+reason: "<one sentence>"
+evidence:                                 # numbers, files, seeds; enough for a human to check
+  - ""
+# SensorRequest only:
+signal: null                              # what is needed, e.g. "wrist force along insertion axis"
+why: null
+fidelity_needed: null                     # e.g. "F2, sigma <= 0.1 N, >= 200 Hz"
+options: []                               # alternatives you see (new sensor, changed spec, different grasp)
+decision: {by: null, date: null, outcome: null}   # filled by the human

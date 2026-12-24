@@ -1,0 +1,35 @@
+schema: skillkit/env_interface@1 # Schema version.
+id: null                        # Platform identifier.
+status: proposed                 # proposed | confirmed (human).
+embodiment: null                 # Repo-relative embodiment card path.
+platform:
+  kind: null                     # sim | real.
+  stack: null                    # Software or hardware stack.
+  version: null                  # Stack version.
+interface:                       # Public calls.
+  - name: null                   # Method name.
+    signature: null              # Python or tool signature.
+    returns: null                # Result type and fields.
+    frame: null                  # Coordinate frame.
+    units: null                  # Input/output units.
+    raises: []                   # Explicit exceptions.
+    source: null                 # File:line.
+conventions:
+  world_frame: null              # Origin and axes.
+  units: null                    # Length and angle units.
+  quaternion_order: null         # xyzw | wxyz.
+  camera_convention: null        # Camera axes and calibration convention.
+  gripper: null                  # Hand command convention.
+limits:
+  workspace: {v: null, src: null, ev: null}       # Reachable workspace.
+  tcp_speed_mps: {v: null, src: null, ev: null}   # TCP speed cap in m/s.
+  joint_vel_rad_s: {v: null, src: null, ev: null} # Joint velocity cap in rad/s.
+  grip_force_n: {v: null, src: null, ev: null}    # Grip force cap in N.
+# Each limit has value (v), provenance (src) and evidence (ev).
+failure_behavior:
+  - call: null                   # Call that fails.
+    condition: null              # When it fails.
+    result: null                 # Exception or returned status.
+    source: null                 # File:line.
+sim_only: []                     # F0 channels with sources; never deploy inputs.
+evidence: []                     # Source paths/lines or verification run ids.

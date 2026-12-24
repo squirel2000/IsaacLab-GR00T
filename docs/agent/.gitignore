@@ -1,2 +1,5 @@
 # runtime outputs of the dual-agent controller (prompts, raw logs, patches, locks)
 var/
+# per-round controller records (round/review/triage/gate/meta/completion JSON): local audit trail only;
+# the Task Packet tasks/<TASK-ID>/TASK.md stays versioned
+tasks/*/*.json

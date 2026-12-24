@@ -1,0 +1,141 @@
+# Embodiment Card: OpenArm bimanual + LinkerHand O6 (both hands). Values read from the Isaac Lab 3.0 task code on
+# 2026-12-14; limits, camera calibration and hand axes added 2026-12-22. Camera values are SIMULATION values: the
+# real robot must be measured again (each camera carries a `real:` note). Fields marked null are not verified yet
+# (fill with the source, do not guess).
+schema: skillkit/embodiment_card@1
+id: openarm_o6
+usd:
+  path: engines/sim/IsaacLab/local_models/openarm_linkerhand/openarm_linkerhand_o6.usd   # OPENARM_LINKERHAND_O6_CFG
+  sha256: null
+urdf: {path: agents/openarm-agentbot/assets/openarm_linkerhand_o6.urdf, sha256: 2205ff1cce18d7171781d55a30faa1be5dad1fb43f585e02aa09aad1d18f21d7}
+source: engines/sim/IsaacLab/asus_isaac/src/asus_lab/robots/openarm_o6.py
+arms:
+  # Limits from the URDF <limit> tags (agrees with engines/sim/IsaacLab/local_models/openarm_linkerhand/
+  # openarm_linkerhand_o6_kinematic.urdf). Order joint1..7; joint_limits_rad = [lower, upper]; vel rad/s; torque N m.
+  - side: left
+    dof: 7
+    joints: "openarm_left_joint1..7"
+    joint_limits_rad: [[-3.4906588, 1.3962629], [-3.3161253, 0.1745327], [-1.5707959, 1.5707959], [0.0, 2.4434607],
+                       [-1.5707959, 1.5707959], [-0.785398, 0.785398], [-1.5707959, 1.5707959]]
+    vel_limits: [16.7546644, 16.7546644, 5.4454257, 5.4454257, 20.9439446, 20.9439446, 20.9439446]
+    torque_limits: [40, 40, 27, 27, 7, 7, 7]
+    src: code
+    conf: high
+    ev: "agents/openarm-agentbot/assets/openarm_linkerhand_o6.urdf:172-214"
+  - side: right
+    dof: 7
+    joints: "openarm_right_joint1..7"
+    joint_limits_rad: [[-1.3962629, 3.4906588], [-0.1745327, 3.3161253], [-1.5707959, 1.5707959], [0.0, 2.4434607],
+                       [-1.5707959, 1.5707959], [-0.785398, 0.785398], [-1.5707959, 1.5707959]]
+    vel_limits: [16.7546644, 16.7546644, 5.4454257, 5.4454257, 20.9439446, 20.9439446, 20.9439446]
+    torque_limits: [40, 40, 27, 27, 7, 7, 7]
+    src: code
+    conf: high
+    ev: "agents/openarm-agentbot/assets/openarm_linkerhand_o6.urdf:226-268"
+hands:
+  - side: left
+    model: LinkerHand O6
+    dof: 6
+    actuated: [L_index_mcp_pitch, L_middle_mcp_pitch, L_ring_mcp_pitch, L_pinky_mcp_pitch, L_thumb_cmc_pitch, L_thumb_cmc_yaw]
+    grip_force_max_n: null
+  - side: right
+    model: LinkerHand O6
+    dof: 6
+    actuated: [R_index_mcp_pitch, R_middle_mcp_pitch, R_ring_mcp_pitch, R_pinky_mcp_pitch, R_thumb_cmc_pitch, R_thumb_cmc_yaw]
+    grip_force_max_n: null
+    note: "thumb_cmc_yaw rest is 1.05 rad (constants.finger default); an env reset without it knocked bottles over"
+state_vector: "26-D on the real dataset (SL1_HR): 14 arm joints + 12 hand joints; right MCP at state[20:24]"
+control:
+  mode: "Pink IK on both arms (OPENARM_IK_ACTION_CFG) + hand joint targets"
+  sim_rate_hz: 120          # sim.dt = 1/120
+  policy_rate_hz: 30        # decimation 4
+  real_rate_hz: 30          # demo / dataset rate
+  latency_ms: null
+conventions:
+  quaternion_order: {isaaclab_3_0: xyzw, isaaclab_2_3_2: wxyz}   # gr00t_script follows the stack it runs under
+  world_frame: "env origin; robot base at the env origin"
+  hand_axes:
+    v:
+      right:
+        frame: R_hand_base_link
+        finger_dir: [0, 0, 1]      # measured (0.017, -0.023, 1.0)
+        palm_normal: [1, 0, 0]     # measured (1.0, 0.002, -0.017); palm side, where the thumb base sits
+        index_side: "+y (pinky on -y)"
+      left: null                   # not measured; no Packing phase uses the left hand
+    src: measured
+    conf: med
+    ev: "hand_body_pos / hand_body_quat in var/runs/packing/m4_collect/collect/run/episodes/0_300*_cam/01_plan.npz (163 samples, std ~0); S1 conventions test confirms"
+cameras:
+  # Simulation calibration. zed_left/zed_right K read from the captured left_K/right_K (perception/zed2i.py: fx 357 px,
+  # HFOV 84 deg from the USD aperture). Head extrinsic = camera in the ZED_X rig (ROS optical axes, mean of 20 captures;
+  # about 5 mm spread from head-camera DR) + rig in world. Wrist K is derived from the PinholeCameraCfg.
+  - id: zed_left
+    mount: head (ZED_X prim)
+    resolution: [640, 480]
+    intrinsics:
+      v: {fx: 357.0526, fy: 357.0526, cx: 320.0, cy: 240.0}
+      src: measured
+      conf: high
+      ev: "left_K in agents/openarm-agentbot/var/runs/packing/m4_collect/collect/run/episodes/0_30000_cam/01_plan.npz"
+    extrinsic:
+      v:
+        parent: ZED_X rig
+        pos_m: [0.0152, 0.0598, 0.0151]
+        quat_xyzw: [-0.5, 0.5, -0.5, 0.5]
+        axes: ros_optical
+        rig_in_world: {pos_m: [0.040, 0.0, 1.153], quat_xyzw: [0.0, 0.462, 0.0, 0.887], note: "55 deg pitch"}
+      src: measured
+      conf: med
+      ev: "rig pose asus_lab/robots/openarm_o6.py zed_pose; camera-in-rig mean of 20 capture npz poses (DR spread ~5 mm)"
+    verified_by: "capture npz left_K (sim)"
+    real: "pending: read the ZED 2i SN calibration file (zed2i.py HD720_FX_PLACEHOLDER = 530) and measure the head mount; the head camera may become a RealSense D435i"
+  - id: zed_right
+    mount: head (ZED_X prim)
+    resolution: [640, 480]
+    intrinsics:
+      v: {fx: 357.0526, fy: 357.0526, cx: 320.0, cy: 240.0}
+      src: measured
+      conf: high
+      ev: "right_K in the same capture npz"
+    extrinsic:
+      v:
+        parent: ZED_X rig
+        pos_m: [0.0153, -0.0602, 0.0151]
+        quat_xyzw: [-0.5, 0.5, -0.5, 0.5]
+        axes: ros_optical
+        baseline_m: 0.12
+      src: measured
+      conf: med
+      ev: "mean of 20 capture npz poses; baseline matches perception/pose.py (0.12 m)"
+    verified_by: "capture npz right_K (sim)"
+    real: "pending: ZED 2i SN calibration file"
+  - id: left_wrist
+    mount: openarm_left_link7/wrist_cam_left
+    resolution: [640, 480]
+    intrinsics:
+      v: {fx: 320.0, fy: 320.0, cx: 320.0, cy: 240.0, focal_length_mm: 10.0, horizontal_aperture_mm: 20.0}
+      src: code
+      conf: high
+      ev: "asus_lab/robots/openarm_o6.py _wrist_camera; fx = 10 / 20 * 640"
+    extrinsic:
+      v: {parent: openarm_left_link7, pos_m: [0.1, 0.055, 0.1], quat_xyzw: [-0.627, -0.627, -0.327, -0.327], axes: opengl}
+      src: code
+      conf: med
+      ev: "asus_lab/robots/openarm_o6.py _wrist_camera OffsetCfg; quaternion order taken as Isaac Lab 3.0 xyzw, not yet checked against a render"
+    verified_by: null
+    real: "pending: RealSense D405 planned (may change); hand-eye calibration on the robot"
+  - id: right_wrist
+    mount: openarm_right_link7/wrist_cam_right
+    resolution: [640, 480]
+    intrinsics:
+      v: {fx: 320.0, fy: 320.0, cx: 320.0, cy: 240.0, focal_length_mm: 10.0, horizontal_aperture_mm: 20.0}
+      src: code
+      conf: high
+      ev: "asus_lab/robots/openarm_o6.py _wrist_camera; fx = 10 / 20 * 640"
+    extrinsic:
+      v: {parent: openarm_right_link7, pos_m: [0.1, -0.055, 0.1], quat_xyzw: [-0.627, -0.627, -0.327, -0.327], axes: opengl}
+      src: code
+      conf: med
+      ev: "asus_lab/robots/openarm_o6.py _wrist_camera OffsetCfg; quaternion order taken as Isaac Lab 3.0 xyzw, not yet checked against a render"
+    verified_by: null
+    real: "pending: RealSense D405 planned (may change); hand-eye calibration on the robot"

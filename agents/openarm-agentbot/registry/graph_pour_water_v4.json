@@ -24,7 +24,7 @@
    "id": "vla_pick",
    "op": "vla_segment",
    "component": [
-    "policy.vla_n17_150k.v1",
+    "policy.vla_n17_150k.v2",
     "stop.vla_proprio.v1",
     "verifier.holding_g1.v1"
    ],
@@ -69,7 +69,7 @@
    "id": "vla_place",
    "op": "vla_segment",
    "component": [
-    "policy.vla_n17_150k.v1",
+    "policy.vla_n17_150k.v2",
     "stop.vla_proprio.v1",
     "verifier.holding_g1.v1"
    ],

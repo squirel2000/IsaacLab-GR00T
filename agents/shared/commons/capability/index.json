@@ -1,0 +1,30 @@
+{
+ "key_order": [
+  "library",
+  "object",
+  "sensor",
+  "calibration",
+  "view",
+  "lighting",
+  "condition",
+  "metric"
+ ],
+ "entries": {
+  "sam3|m2_qlatch_pouch|head_cam.rgb+head_cam.depth (sim render)|sim|head|sim default|pouch on table, before pick|plan_pose_error_mm": [
+   {
+    "id": "meas-0001",
+    "date": "2026-12-09",
+    "version": "openarm-agentbot develop (Packing R12, code frozen after R11)",
+    "verdict": "pass"
+   }
+  ],
+  "sam3|packing_tray|head_cam.rgb+head_cam.depth (sim render)|sim|head|sim default|fixed fixture, views during carry and place|tray_pose_drift_mm": [
+   {
+    "id": "meas-0002",
+    "date": "2026-12-10",
+    "version": "openarm-agentbot develop (Packing S8 round 2, tray memory)",
+    "verdict": "pass"
+   }
+  ]
+ }
+}

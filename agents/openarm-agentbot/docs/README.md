@@ -1,9 +1,9 @@
 # OpenArm + LinkerHand O6 Pour-Water skill system: overview
 
-> **Current stage: M5 complete. Deployed: `graph.pour_water.v3` / `pipeline.pour_water.v3` (chosen by the user
-> 2026-11-23 18:28).** v4 (pour targets from live perception instead of simulator poses) is complete offline and its
-> perception gates pass; its admission waits for new VLA weights, because the deployed 150k checkpoint was deleted on
-> 2026-12-04 and has to be retrained on Pegasus. The next milestone, M6 "demonstration → skill", has not started.
+> **Current stage: M5 complete. Deployed: `graph.pour_water.v4` / `pipeline.pour_water.v4` (chosen by the user
+> 2026-12-19).** v4 = v3 with pour targets from live perception instead of simulator poses, run with the retrained
+> VLA weights `policy.vla_n17_150k.v2` (the original 150k checkpoint was deleted on 2026-12-04). The next milestone,
+> M6 "demonstration → skill", has not started.
 >
 > Full HTML report of the deployed version (flow charts, skill library, scripts, lessons):
 > https://claude.ai/artifact/PZ5DPTCAwo8Qcg7H2vUU68 (source `reports/report_deploy/index.html`, built from the registry
@@ -29,13 +29,13 @@ SAM3 perception, joint proprioception); simulator truth is used only for scoring
 |---|---|---|---|
 | v1 (M3, straight approach) | 4150–4199: 48/50 | — | admitted |
 | v2 (M4, by hand: 3 cm above + straight fallback) | 4200–4249: 50/50 | 4100–4149: 48/50; 0–49: 50/50 | admitted (alternative) |
-| **v3 (M5, LLM proposal: 1 cm above, no fallback)** | **4250–4299: 50/50** | **4100–4149: 49/50; 0–49: 50/50** | **admitted, deployed** |
-| v4 (v3 + perceived pour targets) | not run (4300–4349 reserved) | not run | candidate: bottle capture 20/20 within 4.4 mm xy; pour waypoints within 4.6 mm of the ground-truth ones |
+| v3 (M5, LLM proposal: 1 cm above, no fallback) | 4250–4299: 50/50 | 4100–4149: 49/50; 0–49: 50/50 | admitted (alternative); retrained weights: same 50/49/50 |
+| **v4 (v3 + perceived pour targets, retrained VLA)** | **4300–4349: 50/50** | **4100–4149: 49/50; 0–49: 50/50** | **admitted, deployed**; bottle xy error ≤ 4.2 mm |
 
-- v3's only failure on 4100–4149, seed 4127, is a **kinematic limit**: a joint is at its hard limit and no approach
+- The only failure on 4100–4149 (v3 and v4), seed 4127, is a **kinematic limit**: a joint is at its hard limit and no approach
   path can reach. Such seeds are labeled "not tested" but stay in the denominator.
-- Registry (2026-12-06): 43 nodes (28 admitted, 7 rejected, 3 retired, 5 candidates) and 44 edges; 18 skill cards.
-- Offline tests: 444 passed; `offline-check` and `skill-lint` pass.
+- Registry (2026-12-19): 44 nodes (32 admitted, 7 rejected, 3 retired, 2 candidates) and 44 edges; 18 skill cards.
+- Offline tests: 445 passed; `offline-check` and `skill-lint` pass.
 
 ## 3. Document map
 
@@ -62,8 +62,7 @@ Milestones (start only with the user's approval):
 | M9 real-robot residual fine-tuning | real measurement interface, safety limits | to be defined |
 
 Open items:
-- Retrain the VLA (150k) on Pegasus → `policy.vla_n17_150k.v2` → v3 baseline rerun → v4 admission
-  (runbook 4.3).
+- Back up the retrained 150k checkpoint (`policy.vla_n17_150k.v2` artifact) on a second machine.
 - Data collection: 2-seed smoke and the 20-vs-20 equivalence test against `data_collect_agent.py` (`COLLECT.md`).
 - Repair prompt `.deploy` variants before enabling `--repair` in deploy mode (runbook section 6).
 - Review the 18 draft skill cards; fill the 15 `_TODO_` sections.

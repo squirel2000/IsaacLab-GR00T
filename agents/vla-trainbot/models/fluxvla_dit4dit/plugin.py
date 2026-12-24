@@ -16,7 +16,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parent.parent.parent / "harness" / "core"))
-sys.path.insert(0, str(_HERE.parents[3] / "tools" / "common"))
+sys.path.insert(0, str(_HERE.parents[3] / "shared" / "tools" / "common"))
 from fluxvla_dit4dit_plugin import (FluxVLADiT4DiTPluginBase, SLIM_SAFETENSORS,  # noqa: E402,F401
                                     SLIM_TOOL_REL)
 

@@ -34,7 +34,7 @@ __pycache__/
 
 # Auto-generated per-run scratch (pegasus.py wrapper.sh, regenerated from a template + the
 # active model's cfg on every training launch — never meaningful to diff or commit).
-agents/tools/common/tmp/
+agents/shared/tools/common/tmp/
 
 # Automation pipeline: local config (may hold LAN credentials)
 /config.yaml
@@ -52,11 +52,14 @@ var/**/report*
 
 # Local environment files
 cookies.txt
-agents/docs/eval-reports/.mathjax-tex-svg.js
-agents/docs/eval-reports/*.artifact.html
+docs/agents/eval-reports/.mathjax-tex-svg.js
+docs/agents/eval-reports/*.artifact.html
 
 # Local Playwright artifacts (screenshots, videos, traces)
 /.playwright-mcp/*
 
 # Local housekeeping records at the repository root
 /var/DELETED_*.txt
+
+# Skill Studio design: review screenshots are regenerated from the mockups (assets/*.jpg stay tracked)
+agents/shared/skillkit/studio/design/*.png

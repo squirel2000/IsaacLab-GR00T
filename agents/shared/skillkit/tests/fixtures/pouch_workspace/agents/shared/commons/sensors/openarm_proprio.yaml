@@ -1,0 +1,21 @@
+schema: skillkit/sensor_rows@1
+device: OpenArm joint encoders + LinkerHand O6 joint readback
+rows:
+  - id: proprio.arm_joints
+    status: confirmed
+    real: true
+    sim: true
+    native: "14 arm joint positions @ 30 Hz"
+    sim_model: "articulation joint state"
+    noise: {sigma: "encoder quantisation", latency_ms: 0, rate_hz: 30, source: measured}
+    fidelity: F3
+    deploy_allowed: true
+  - id: proprio.hand_joints
+    status: confirmed
+    real: true
+    sim: true
+    native: "12 hand joint positions @ 30 Hz"
+    sim_model: "articulation joint state"
+    noise: {sigma: "encoder quantisation", latency_ms: 0, rate_hz: 30, source: "measured (commanded vs measured thumb gap used by deploy verifiers)"}
+    fidelity: F3
+    deploy_allowed: true

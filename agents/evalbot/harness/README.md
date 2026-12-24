@@ -40,7 +40,7 @@ edit `configs/eval_config.yaml` — every field has a comment.
 ## Run it on Pegasus
 
 **Full walkthrough, environment inventory, and the four bugs this surfaced: [PEGASUS.md](PEGASUS.md).**
-Short version, from a machine that already has `agents/tools/common/pegasus.py` working (any
+Short version, from a machine that already has `agents/shared/tools/common/pegasus.py` working (any
 checkout of this repo, once you have the Pegasus password — see that module):
 
 ```bash

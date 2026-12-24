@@ -66,7 +66,8 @@ the active Task Packet `docs/agent/tasks/<TASK-ID>/TASK.md` → as the task need
    in `STATUS.md`.
 3. Single writer: `write_owner` in `STATUS.md` names the only agent allowed to change the task worktree.
    Never start a second writer while an executor runs.
-4. One initial review, then at most two fix → test → re-review rounds; after that a Human decides.
+4. One initial review, then at most three fix → test → re-review rounds (`max_fix_rounds`); after that a Human
+   decides. Fix rounds carry the accepted review findings plus the Orchestrator's own findings (`triage --add`).
 5. Evidence over claims: "done" means a diff plus executed validation commands with exit codes. A required
    check that did not run blocks the gate.
 6. `SPEC.md` (requirements) wins over `PLAN.md` (scope). On a conflict, stop and report to the Orchestrator.

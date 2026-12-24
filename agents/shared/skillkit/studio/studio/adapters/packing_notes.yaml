@@ -1,0 +1,56 @@
+directions:
+  - title: {en: Close the pinch further, zh: 加深捏合}
+    text: {en: "Increase closure from 0.53 to 0.56 (pick_close056): paired 34/40 vs 23/40, 11 recovered, zero regressions.", zh: "閉合從 0.53 到 0.56（pick_close056）：配對 34/40 對 23/40，復原 11 次，零退步。"}
+    status: adopted
+    src: "Packing M2 — simulated demonstrations → object-centric prior (`m2_sim_prior`) | M2.3 R7 pinch closure"
+  - title: {en: Compare bag sizes, zh: 比較袋子大小}
+    text: {en: "Use larger_than_other to avoid discarding the full-size target when the other bag is partly occluded. S7 offline: 9 of 2339 views change, all fixes.", zh: "使用 larger_than_other，避免另一袋被遮住時誤排除完整目標。S7 離線 2339 張中 9 張改變，皆修正。"}
+    status: adopted
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S7 fixes"
+  - title: {en: Look again from home, zh: 回原位再看}
+    text: {en: "Relook from home when the hand covers the first look. S7 relook_check: all 178 covered looks found above the clearance threshold.", zh: "手遮住第一眼時回原位再看。S7 relook_check：超過間隙門檻的 178 次皆找到。"}
+    status: adopted
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S7 fixes"
+  - title: {en: Remember the tray, zh: 記住托盤}
+    text: {en: "Use the plan tray mask when a later look lacks it: fixed tray, 4 of 4790 cached views changed, all fixes (S8 round-2).", zh: "後續缺托盤遮罩時用規劃觀測：托盤固定，S8 第二回合 4790 張中 4 張改變且皆修正。"}
+    status: adopted
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S8 round-2 fixes"
+  - title: {en: Stacked bags, zh: 袋子堆疊}
+    text: {en: The merged instance is a known limit of the injected place miss, zh: 合併成單一實例是注入放偏的已知限制}
+    status: limit
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S7 fixes"
+  - title: {en: Raise and pace transport, zh: 抬高並放慢搬運}
+    text: {en: "M2.3c place_carry adds clearance, pacing and a vertical descent. Wall crossing improved and all 60 runs succeeded, including the paired failure 2017.", zh: "M2.3c place_carry 增加間隙、節奏與垂直下降。越牆高度改善，60 次皆成功，包含配對失敗種子 2017。"}
+    status: adopted
+    src: "Packing M2 — simulated demonstrations → object-centric prior (`m2_sim_prior`) | M2.3c (`place_carry`"
+signatures:
+  - seeds: [3650, 3651, 3750]
+    round: pouch_rounds
+    task: [1, 1, 2]
+    title: {en: Repick lost, zh: 重撿找不到}
+    root: {en: Repick, zh: 重撿}
+    judgment: {en: The full-size bag was discarded as the other bag, zh: 完整大小的袋子被當成另一個袋子排除}
+    change: {en: "larger_than_other: 9 of 2339 cached views fixed; all three seeds recovered in round 2.", zh: "larger_than_other：2339 張中修正 9 張；三個種子第二回合皆復原。"}
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S6 = graph v1"
+    fix_src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S7 fixes"
+  - seeds: [3701]
+    round: pouch_rounds
+    task: [2]
+    title: {en: First look lost, zh: 第一眼找不到}
+    root: {en: Plan, zh: 規劃}
+    judgment: {en: The reset left the hand over the bag, zh: 重置後手遮住袋子}
+    change: {en: "Relook at home: all 178 covered first looks found above threshold; seed 3701 succeeded in round 2.", zh: "回原位再看：超過門檻的 178 次皆找到；3701 第二回合成功。"}
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S6 = graph v1"
+    fix_src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S7 fixes"
+  - seeds: [3631, 3731, 3720]
+    round: pouch_rounds
+    task: [1, 2, 2]
+    title: {en: Recovered by tray gate, zh: 托盤檢查復原}
+    judgment: {en: Drops or a miss under the moving arm were recovered by the tray gate., zh: 移動手臂下的掉落或抓取失誤由托盤檢查復原。}
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S6 = graph v1"
+  - seeds: [3751]
+    round: round2
+    task: [2]
+    title: {en: Merged instance, zh: 合併實例}
+    judgment: {en: The bag landed on the other bag and SAM3 merged them into one instance; known limit., zh: 袋子落在另一袋上，SAM3 合併為一個實例；已知限制。}
+    src: "SATA cable bag (task 1) and cable-tie bag (task 2): M2 (`m2_sim_prior/`), recipe `SKILL_RECIPE.md` | S7 fixes"

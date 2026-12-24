@@ -2,7 +2,7 @@
 """Launch run_eval.py on Pegasus against a config already deployed there (see pegasus_deploy.py),
 detached so it survives this process disconnecting, on a GPU chosen because it's actually idle
 rather than hardcoded — this box is shared, and a hardcoded device has cost real runs before
-(see agents/tools/common/README.md).
+(see agents/shared/tools/common/README.md).
 
 Usage:
     python agents/evalbot/harness/pegasus_launch.py --config configs/pegasus/eval_config_phase1_comparison.yaml
@@ -24,7 +24,7 @@ def _root() -> Path:
 
 
 ROOT = _root()
-sys.path.insert(0, str(ROOT / "agents" / "tools" / "common"))
+sys.path.insert(0, str(ROOT / "agents" / "shared" / "tools" / "common"))
 
 import h100  # noqa: E402
 import pegasus  # noqa: E402

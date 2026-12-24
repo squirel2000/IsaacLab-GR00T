@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 TOOLS_DIR = HERE.parent / "harness" / "tools"
 sys.path.insert(0, str(TOOLS_DIR))
 sys.path.insert(0, str(HERE.parent / "harness" / "core"))
-sys.path.insert(0, str(HERE.parent.parent / "tools" / "common"))
+sys.path.insert(0, str(HERE.parent.parent / "shared" / "tools" / "common"))
 
 import eval_intermediate as ei  # noqa: E402
 
