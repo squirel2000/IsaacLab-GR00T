@@ -12,3 +12,4 @@ cd "$LAB"
 export UV_PROJECT_ENVIRONMENT="$ROOT/$(key tactilebot)/var/hdmi_env/venv"
 export UV_HTTP_TIMEOUT=600 UV_HTTP_RETRIES=8 # the CUDA packages are large; the defaults time out
 uv sync --frozen --extra ovrtx --extra importers
+uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" --no-deps opencv-python-headless==4.12.0.88 # for the depth noise model of openarm_agent

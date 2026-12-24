@@ -1,0 +1,22 @@
+# Marvin arms, gripper and cell layout. Units: m, rad, N, N m. Every value: v, src (spec | measured | human | suggested), ev.
+usd: {v: src/tianji_gripper_description/isaac/tianji_gripper_gripper.usd, src: human, ev: "2026-12-24; below workspace.yaml key tianji_gripper, commit fa200f1"}
+usd_sha256: {v: 85aa7fdef2e7696356f32444e46e7e443036af5edfed0bcb82147870f7b996e9, src: spec, ev: "sha256 of that file"}
+side: {v: left, src: suggested, ev: "the real gripper and all force measurements are on the left arm"}
+base_height: {v: 1.2, src: suggested, ev: "base_link above the floor; the real stand is not measured"}
+table_top: {v: 0.75, src: suggested, ev: "common table height"}
+table_size: {v: [0.8, 1.6, 0.03], src: suggested, ev: "office desk in front of the robot"}
+table_centre: {v: [0.65, 0.0], src: suggested, ev: "office desk in front of the robot"}
+socket_xy: {v: [0.45, 0.15], src: suggested, ev: "socket centre; good joint margins and head view"}
+socket_height: {v: 0.0125, src: suggested, ev: "mouth above the table, thickness of the desk socket box"}
+hover: {v: 0.04, src: suggested, ev: "plug tip above the mouth at the start"}
+start_joints: {v: [-0.3564, -1.2259, 0.9362, -1.4733, -1.0947, 0.5495, -0.7047], src: suggested, ev: "operating arm above the socket, wrist camera on the outer side; seed of the inverse kinematics"}
+parked_joints: {v: [-0.9599, -1.1345, 1.2217, -1.0472, -1.0472, 0.0, 0.0], src: suggested, ev: "other arm, out of the head view"}
+arm_stiffness: {v: [26000, 26000, 26000, 25000, 8000, 8000, 8000], src: measured, ev: "report 1223 p.2: J1 456-510 and J4 428-443 N m/deg in position following; J2, J3 as J1 and J5-J7 assumed"}
+arm_damping: {v: [400, 400, 300, 300, 60, 60, 60], src: suggested, ev: "close to critical damping"}
+arm_armature: {v: 0.1, src: suggested, ev: "motor inertia not known; keeps the stiff joints stable"}
+finger_stiffness: {v: 4000, src: spec, ev: "drive of the supplied USD"}
+finger_damping: {v: 120, src: spec, ev: "drive of the supplied USD"}
+finger_force: {v: 40, src: spec, ev: "both fingers share it: 20 N each, the GF220 rating"}
+finger_stroke: {v: 0.0474, src: spec, ev: "gripper linkage, one finger from gel contact"}
+plug_half_thickness: {v: 0.0055, src: suggested, ev: "overmold 11 mm thick; the specification allows up to 11.45 mm"}
+plug_z: {v: 0.168, src: suggested, ev: "front of the overmold in the gripper base frame, 2.5 mm past the finger tips (165.5 mm)"}

@@ -1,0 +1,29 @@
+# Look of the room, for the cameras only: nothing here has contacts. Units: m, deg. Every value: v, src (spec | measured | human | suggested), ev.
+downloads: # stored in var/hdmi_env/assets/library, checked by md5
+  v:
+    oak_diff.jpg: [ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_diff_2k.jpg, 0ad13b8daf8dc00318a437f56e54c484]
+    oak_rough.jpg: [ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_rough_2k.jpg, cacab0148320161ceced18ae909e3ada]
+    oak_normal.jpg: [ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg, a6b8dd99a4407aa5dd24d5eee25492d3]
+    floor_diff.jpg: [ph-assets/Textures/jpg/2k/laminate_floor_02/laminate_floor_02_diff_2k.jpg, e106d121c9abb78f80e72cb5bd003295]
+    floor_rough.jpg: [ph-assets/Textures/jpg/2k/laminate_floor_02/laminate_floor_02_rough_2k.jpg, 06663cee617c49b117e0e9466fd1486d]
+    floor_normal.jpg: [ph-assets/Textures/jpg/2k/laminate_floor_02/laminate_floor_02_nor_gl_2k.jpg, ef2dc661cf7a24fa1c2577fd10754014]
+    room.hdr: [ph-assets/HDRIs/hdr/2k/small_empty_room_3_2k.hdr, 0404409b925a4c7b9921c3ef261380df]
+    plant.usdc: [ph-assets/Models/usd/2k/potted_plant_04/potted_plant_04_2k.usdc, d973728ab083e0ed407cc93b29d06d9f]
+    textures/potted_plant_04_diff_2k.jpg: [ph-assets/Models/jpg/2k/potted_plant_04/potted_plant_04_diff_2k.jpg, 5027506c5e268ac90a12c59af29fdd6b]
+    textures/potted_plant_04_nor_gl_2k.exr: [ph-assets/Models/exr/2k/potted_plant_04/potted_plant_04_nor_gl_2k.exr, 89afbad566bde91b6dc5acabcd8abebc]
+    textures/potted_plant_04_rough_2k.exr: [ph-assets/Models/exr/2k/potted_plant_04/potted_plant_04_rough_2k.exr, 843a8eba3f2f37a128ac0814de39297c]
+  src: suggested
+  ev: "Poly Haven, https://dl.polyhaven.org/file/, licence CC0"
+objects: # x, y on the table and turn about z; files of the public Isaac 6.3 library
+  v:
+    monitor: [Environments/Office/Props/SM_MonitorPC_ON_2.usd, 0.88, -0.10, 180]
+    keyboard: [Environments/Office/Props/SM_KeyboardPC.usd, 0.52, -0.24, 180]
+    mouse_pad: [Environments/Office/Props/SM_MousePadPC.usd, 0.50, -0.58, 0]
+    mouse: [Environments/Office/Props/SM_MousePC.usd, 0.50, -0.58, 0]
+    notebook: [Environments/Office/Props/SM_NotebookOpen.usd, 0.52, 0.52, 80]
+    books: [Environments/Office/Props/SM_BooksSet_01.usd, 1.00, 0.38, 0]
+    mug: [Props/Mugs/SM_Mug_C1.usd, 0.74, 0.36, 40]
+  src: suggested
+  ev: "ordinary office desk; kept away from the socket and the path of the arm"
+plant: {v: [0.90, -0.62, 0], src: suggested, ev: "potted plant on the table"}
+light: {v: {room: 1000.0, ceiling: 5000.0}, src: suggested, ev: "brightness chosen by eye"}

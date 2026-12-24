@@ -39,6 +39,8 @@ hdmi_skill: agents/tactilebot/hdmi_skill
 hdmi_gates: agents/tactilebot/hdmi_gates
 isaaclab31: engines/sim/IsaacLab-3.1
 hdmi_env: agents/tactilebot/hdmi_env
+# supplied robot model, proprietary: outside this repository on purpose
+tianji_gripper: ~/Gits/temp/tianji_gripper_ros2
 openarm_ros2: engines/robot/openarm_ros2
 openarm_teleop: engines/robot/openarm_teleop
 gallop_teleop: engines/robot/gallop_teleop

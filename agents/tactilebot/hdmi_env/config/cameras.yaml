@@ -1,0 +1,10 @@
+# Cameras. Units: m, deg, pixels. Every value: v, src (spec | measured | human | suggested), ev. Mounts are not fixed yet: change them here.
+size: {v: [640, 480], src: suggested, ev: "width and height of every image"}
+head_model: {v: zed2i, src: human, ev: "2026-12-24; left eye RGB plus depth. d435i is prepared as an alternative"}
+head_position: {v: [0.1113, 0.06, 0.2489], src: suggested, ev: "from base_link: mount of the supplied URDF, 60 mm to the left for the left eye"}
+head_tilt: {v: 55.0, src: suggested, ev: "downwards; same as asus_lab/robots/openarm_o6.py"}
+head_hfov: {v: {zed2i: 84.0, d435i: 55.0}, src: spec, ev: "zed2i: 2.1 mm lens, fx 357 px at 640x480; d435i: 69 x 42 deg cropped to 4:3"}
+wrist_model: {v: d405, src: human, ev: "2026-12-24"}
+wrist_tilt: {v: 0.0, src: suggested, ev: "added to the 66 deg mark of the real bracket; positive looks further towards the palm"}
+wrist_hfov: {v: 73.3, src: suggested, ev: "D405 87 x 58 deg cropped to 4:3; replace with the real intrinsics"}
+wrist_min_distance: {v: 0.070, src: spec, ev: "D405 closest depth"}

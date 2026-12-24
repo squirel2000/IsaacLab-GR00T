@@ -1,0 +1,11 @@
+# Hand force estimate of the real arm in position following. Base frame: x forward, y left, z up. Units: N, N m, s.
+# Order of the lists: Fx, Fy, Fz, Mx, My, Mz. Only Fx and Fz were checked with a force gauge; the other four are for reference.
+gain: {v: [1.037, 1.0, 1.008, 1.0, 1.0, 1.0], src: measured, ev: "report 1223 p.1-2: Fx 1.036-1.038, Fz 1.006-1.010; others not measured"}
+noise: {v: [0.19, 0.19, 0.09, 0.03, 0.03, 0.03], src: measured, ev: "report 1223 p.1-2, method B at rest: Fx 0.19, Fz 0.09; others assumed"}
+hysteresis: {v: [0.71, 0.71, 1.1, 0.0, 0.0, 0.0], src: measured, ev: "report 1223 p.1: 0.71 N on Fx, Fy assumed equal; Fz chosen so that its total error is the measured 0.5-0.7 N"}
+drift: {v: [0.0, 0.0, 6.0, 0.0, 0.0, 0.0], src: measured, ev: "report 1223 p.5: Fz reads 5-7 N without load before taring"}
+delay: {v: 0.005, src: measured, ev: "report 1223 p.3: at most 5 ms"}
+error_x: {v: [0.9, 1.8], src: measured, ev: "report 1223 p.4: RMS error of Fx up to 45 N, not corrected"}
+error_z: {v: [0.5, 0.7], src: measured, ev: "report 1223 p.4: RMS error of Fz up to 45 N, not corrected"}
+flange_x: {v: 0.004, src: measured, ev: "report 1223 p.1: flange movement along x, mm per N"}
+flange_z: {v: 0.015, src: measured, ev: "report 1223 p.2: 1.4-1.5 mm at 94-98 N along z, mm per N"}
