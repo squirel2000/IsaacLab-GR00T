@@ -1,7 +1,7 @@
 # 天機 Marvin Pro HDMI 插拔環境（Isaac Lab 3.1）— 設計 spec
 
 - 日期：2026-12-24
-- 狀態：第 8 版（2026-12-25）。G0–G3 都在 asus-4090 通過，結果見 §10。這一版更新：改用共用的 `engines/sim/IsaacLab`（已是 3.1.0）、G3 調過的階段表與導納阻尼、插座第二道金屬邊、GF220 補量清單
+- 狀態：第 9 版（2026-12-25）。G0–G3 都在 asus-4090 通過，結果見 §10。這一版更新：本案搬到新的 `agents/marvin-agentbot`；使用者確認預設用導納；Task Card 已簽核；§9 改為實機測試前必做的校正
 - 前身：`agents/tactilebot` 的 HDMI 插入環境（UniVTAC／Isaac Sim 5.1），本案不修改它
 
 ## 1. 目標與範圍
@@ -39,7 +39,7 @@
 | 滑移判定 | 放鬆後才量，門檻 0.3 mm 不變（使用者 2026-12-25 確認） |
 | 完成判定與力上限 | 同時看深度與力；力上限在插座座標檢查（使用者 2026-12-25 確認） |
 | 插拔力 | 預設調低為量測平均的 0.85 倍，因為量測用的插頭近全新、偏緊（使用者 2026-12-25 要求稍微調降；0.85 是本案選的值） |
-| 控制方式 | 除了位置控制，還要有阻抗、導納或順應性控制（使用者 2026-12-25）。做法見 §4.11 |
+| 控制方式 | 除了位置控制，還要有阻抗、導納或順應性控制（使用者 2026-12-25）。**預設用導納**（使用者 2026-12-25 確認）。做法見 §4.11 |
 | 力曲線 | 採 Real-to-Sim：把實機量到的力曲線放進模擬修正（使用者 2026-12-25）。做法見 §4.4 |
 | 示範內容 | 必須包含碰邊、退回、重試（使用者 2026-12-25）。環境要能產生並標記這些狀態，見 §4.12 |
 | 執行主機 | asus-4090。等 `feature/agentic_skill_2_policy` 測試完並整合進 `develop` 後，再從 `develop` 開 `feature/marvin-hdmi` 分支與獨立 worktree |
@@ -49,22 +49,24 @@
 
 ```
 engines/sim/IsaacLab/                          # 團隊共用的 fork，commit abcca013 起為 3.1.0；只引用，不修改
-agents/tactilebot/hdmi_env/                    # 本案程式（追蹤）
+agents/marvin-agentbot/hdmi_env/               # 本案程式（追蹤）
   assets/                                      # 素材產生腳本、來源與授權紀錄
   physics/                                     # 接觸設定、插拔力模型、夾持設定
   config/                                      # 尺寸參數、量測值 measured.yaml
   sensors/                                     # GF220 影像、六維力估測、相機設定
   env/                                         # 環境設定、成功判定、環境檢查動作
   tests/                                       # 不需 GPU 的單元測試
-agents/tactilebot/tasks/hdmi-insert/           # task_card、sensor_manifest、s1_preflight（skillkit 格式）
+agents/marvin-agentbot/docs/                   # 實機測試前的 Real-to-Sim 校正
+agents/marvin-agentbot/tasks/hdmi-insert/      # task_card、sensor_manifest、s1_preflight（skillkit 格式）
 agents/shared/commons/embodiments/             # 新增 Marvin 的 Embodiment Card
 agents/shared/commons/environments/            # 新增本環境的介面卡
 agents/shared/commons/sensors/                 # 新增 GF220 與手臂力估測；沿用 zed2i、d405_wrist
 agents/shared/commons/failures/                # 新增 insert、unplug 的失敗代碼
-agents/tactilebot/var/hdmi_env/                # 虛擬環境、產生的 USD、執行輸出（不追蹤）
+agents/marvin-agentbot/var/hdmi_env/           # 虛擬環境、產生的 USD、執行輸出（不追蹤）
 ```
 
-- `workspace.yaml` 新增 `hdmi_env` 和 `tianji_gripper` 兩個路徑，程式一律由此解析。Isaac Lab 用既有的 `isaaclab` 路徑。
+- **一個機器人一個 agent。** 本案原本放在 `agents/tactilebot`，2026-12-25 搬到 `agents/marvin-agentbot`：前者是另一台機器人、Isaac Sim 5.1，有自己的 registry 和不可修改的准入證據，混在一起容易用錯技能。資料夾結構同 `openarm-agentbot`，之後的技能程式和 `registry/` 也放這裡。
+- `workspace.yaml` 新增 `marvin_agentbot`、`hdmi_env` 和 `tianji_gripper` 三個路徑，程式一律由此解析。Isaac Lab 用既有的 `isaaclab` 路徑。
 - 共用的 `engines/sim/IsaacLab` 在 2026-12-24 升級為 3.1.0：`source/` 等於官方 v3.1.0 加一個和本案無關的修補，團隊自己的程式移到 `asus_isaac/`。本案原本另放一份 `IsaacLab-3.1`，已移除。
 - 用 `uv` 建 Python 3.12 環境，安裝 `newton` 與 `ovrtx`，不安裝 Isaac Sim。
 - 不修改 `engines/sim/IsaacLab` 的內容與 `env_isaaclab`，也不動 asus-4090 上 `openarm-agentbot` 正在使用的 3.1 環境。
@@ -244,10 +246,10 @@ agents/tactilebot/var/hdmi_env/                # 虛擬環境、產生的 USD、
 | 模式 | 做法 | 用途 |
 |---|---|---|
 | 位置 | 直接追蹤目標位置 | 自由移動、對照組 |
-| **導納（建議）** | 外層讀末端六維力，修正送給手臂的目標位置：`M a + B v + K (x − x_ref) = w − w_target` | 接觸、插入、拔出 |
+| **導納（預設）** | 外層讀末端六維力，修正送給手臂的目標位置：`M a + B v + K (x − x_ref) = w − w_target` | 接觸、插入、拔出 |
 | 阻抗 | 下關節力矩：`F = K (x_ref − x) − D v + F_ff` | 對照，以及之後實機支援時使用 |
 
-- **預設用導納。** 附件（1223）量測顯示，手臂切到原生阻抗模式時，外力估計誤差 3–4 N、零點偏移 −3.7 到 +3.0 N、延遲 20–45 ms；位置跟隨時是 0.6–1.8 N、≤ 5 ms。導納架在位置跟隨上，柔順與準確的力可以兼得。
+- **預設用導納**（使用者 2026-12-25 確認），設在 `config/control.yaml` 的 `mode`。附件（1223）量測顯示，手臂切到原生阻抗模式時，外力估計誤差 3–4 N、零點偏移 −3.7 到 +3.0 N、延遲 20–45 ms；位置跟隨時是 0.6–1.8 N、≤ 5 ms。導納架在位置跟隨上，柔順與準確的力可以兼得。
 - 側向放軟，軸向保持較硬。插入力用 `w_target`／`F_ff` 加上去，不靠目標點超前：500 N/m 時，單靠彈簧推到 28.9 N 要超前 58 mm。
 - 導納阻尼：側向 600、軸向 1500 N·s/m，虛擬質量 2 kg。下限約 `(2/π) × 接觸剛性 × 延遲`，但延遲要算整圈：力的 5 ms 加手臂跟隨的約 15 ms。第 7 版只算 5 ms，得到 130–160；模擬中 160 會抖動。延遲若是阻抗模式的 45 ms，側向迴路會不穩定。
 - 力的讀值用整個控制步的平均關節力矩（`physics/joint_path.py`）。只取頭尾兩點平均時，手臂移動中會多出約 3 N 的假力。
@@ -297,7 +299,7 @@ agents/tactilebot/var/hdmi_env/                # 虛擬環境、產生的 USD、
 1. **Embodiment Card**（`skillkit/embodiment_card@1`）：模型雜湊、關節與力矩限制、控制模式、握力上限、座標慣例、相機內外參。
 2. **環境介面卡**（`skillkit/env_interface@1`）：每個函式的簽章、單位、座標系與失敗行為。
 3. **感測器資料列與 Sensor Manifest**（`skillkit/sensor_rows@1`）：可用性、誤差、保真度等級，以及能否用於部署。未和實機比對的通道標為 F1，不可用於部署決策。
-4. **Task Card 草稿：** 各階段需要的觀測、成功條件與來源、會被隨機化的項目。由使用者簽核。
+4. **Task Card：** 各階段的步驟、需要的觀測、成功條件與來源、會被隨機化的項目。使用者 2026-12-25 簽核；之後改動數值要重新簽核。
 5. **失敗代碼：** `insert`、`unplug` 兩個動詞，例如卡住、假到底、手中滑移。
 
 **Skill Studio：** 新增一份設定檔，指向本案的任務資料夾與環境卡。依目前程式，S0、S1 的文件與檢查可由設定帶入；分析圖表的讀取程式是針對 Packing 寫的，哪些需要新增轉接器，等新分支建立後實際打開頁面確認。
@@ -336,16 +338,20 @@ G0 未通過前不開始 G1。每階段交付影片、數值檔與一頁結果�
 - 需要 GPU：每個階段一支檢查程式，1 分鐘左右完成，輸出是否通過與數值。
 - 錯誤處理：量測檔缺漏、素材雜湊不符、感測器沒有輸出時直接停止，不用預設值代替。
 
-## 9. 需要使用者提供（不阻擋開工）
+## 9. 實機測試前必做的 Real-to-Sim 校正
 
-1. 凝膠與插頭膠殼的摩擦係數，或實機前置測試 B 段的滑動結果。
-2. 夾頭鎖緊後重量的插入力，以及插拔力對深度的曲線。深度直接量，25 mm/min 與作業速度各至少插拔 10 次，保留每次原始資料，新舊插頭各一組。
-3. GF220 的校正資料：完整 10 × 7 標記點影像，同時記錄當下的力。交給 `tools/fit_gel.py`（輸入 `presses.csv`）。
-   - 每次按壓前一張沒有接觸的影像。
-   - 已知半徑的球面、平面各至少三種力（例如 5、10、20 N）；靠近四個角落各按一次。
-   - 故意加側向力一次，並記下大小；只按一側一次，用來確認左右是否鏡像。
-4. HDMI 官方規格書的 Type A 圖面（取得後核對尺寸）。
-5. 頭部與手腕相機的實際安裝位置，確定後再改設定檔。
+原本列在這裡的補量清單，已和「HDMI 實機前置測試計畫 v3」（A–D 段）整合成一份：[real_to_sim_calibration.html](../../../agents/marvin-agentbot/docs/real_to_sim_calibration.html)。待辦與進度記在 `agents/marvin-agentbot/README.md`。
+
+| 段 | 量什麼 | 換掉的假設 |
+|---|---|---|
+| E | GF220 完整標記點影像與力 | 凝膠軟硬、左右鏡像 |
+| A | HDMI 插拔力對深度曲線 | 曲線形狀、峰值 |
+| B | 夾持滑移（放鬆後量）；最後才是手臂第一次實插 B2 | 凝膠摩擦係數、插入力上限 |
+| C、D | GF220 判讀能力、壓痕姿態精度 | 凝膠殘留、壓痕可見範圍 |
+| F | Fy 與力矩、延遲、相機位置、尺寸與重量（含 HDMI 官方圖面核對） | 對應的設定值 |
+
+- 全部完成、G0–G3 用實測值重跑通過後，才開始實機測試。
+- 已知衝突：B 段的標準是夾持撐得住 1.5 倍峰值力。GF220 標示每指最多 20 N，兩指合計 40 N，所以峰值要低於 26.7 N 才可能達到，而現有量測平均是 34.0 N。A 段量完後由使用者決定：加擋肩（建議）、向原廠確認 20 N 的意義，或降低餘裕。
 
 ## 10. 結果
 

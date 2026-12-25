@@ -7,7 +7,7 @@ codes:
     signals: [gf220.markers, marvin.wrench, marvin.joints]
     status: stalled
     recovery: R2
-    seen_in: [tactilebot/hdmi_env start grip_slip]
+    seen_in: [marvin-agentbot/hdmi_env start grip_slip]
   - code: UNPLUG_STUCK
     meaning: "the pull reaches its limit and the plug does not move"
     signals: [marvin.wrench, marvin.joints]

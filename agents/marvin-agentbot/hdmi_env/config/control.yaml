@@ -1,5 +1,6 @@
 # How the hand moves in contact. Units: N, m, s, rad. Socket frame: z out of the socket. Every value: v, src (spec | measured | human | suggested), ev.
 # Stiffness is [sideways, along the socket axis].
+mode: {v: admittance, src: human, ev: "2026-12-25: default for the skill work; position and impedance stay available for comparison"}
 phases:
   v:
     approach: {stiffness: [2000, 2000], limit: 10}

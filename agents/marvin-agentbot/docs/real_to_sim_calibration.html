@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>HDMI 實機測試前的 Real-to-Sim 校正</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#000;--surface:#0e0e0e;--fg:#f2f2f2;--muted:#ababab;--rule:#303030;--code-bg:#1c1c1c;--v:#82aae6;--v-soft:#1f2730;--t:#e3a64a;--t-soft:#2e2413;--f:#6fc495;--f-soft:#14281d;--act:#c79be6;--act-soft:#281f30;--p:#b4bec9;--p-soft:#26282b;--miss:#ef8a80;--miss-soft:#331c1a;--f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--f-mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 var(--f-body);overflow-x:clip}
+.wrap{max-width:68rem;margin-inline:auto;display:flex;flex-direction:column;gap:1.35rem;padding:0 16px 5rem}
+header{padding:2.6rem 0 .4rem;display:flex;flex-direction:column;gap:.8rem}
+h1{font-size:clamp(1.9rem,4.4vw,2.9rem);line-height:1.2;margin:0;text-wrap:balance}
+h2{font-size:clamp(1.4rem,2.8vw,1.85rem);line-height:1.35;margin:2.6rem 0 0;text-wrap:balance}
+h3{font-size:1.12rem;margin:.9rem 0 0}p{margin:0;max-width:46rem}
+nav{position:sticky;top:0;background:#000;border-bottom:1px solid var(--rule);z-index:2}
+nav div{max-width:68rem;margin:auto;padding:0 16px;display:flex;gap:20px;overflow-x:auto}
+nav a{flex:none;color:var(--fg);text-decoration:none;line-height:48px;font-size:15px}nav a:hover{color:var(--t)}
+.lead{font-size:1.12rem;max-width:44rem}.sub{color:var(--muted);font-size:.9rem}
+.use{border-left:0;color:var(--muted)}.use b{color:var(--fg);margin-right:.5em}
+.k{display:inline-block;min-width:1.5em;text-align:center;border-radius:6px;color:#000;margin-right:.25em}.k.f{background:var(--f)}.k.a{background:var(--act)}.k.t{background:var(--t)}.k.p{background:var(--p)}
+.new{display:inline-block;font-size:.75rem;line-height:1.5;padding:0 .45em;margin-left:.3em;border:1px solid var(--t);color:var(--t);border-radius:4px;vertical-align:.1em;font-weight:400}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px 36px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:18px}
+.calc .in{display:grid;gap:12px;align-content:start}.calc label{display:grid;grid-template-columns:1fr auto;font-size:.95rem}.calc output{font-variant-numeric:tabular-nums;font-weight:700}
+.calc input{grid-column:1/3;width:100%;height:32px;accent-color:var(--t)}.calc svg{width:100%;height:auto;display:block}.calc #say{margin-top:6px;font-weight:700}
+@media(max-width:720px){#bars text{font-size:19px}.calc{grid-template-columns:minmax(0,1fr)}th{white-space:normal}.tbl table{min-width:560px}}
+:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+ul, ol { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: .3rem; max-width: 64rem; }
+li ul { margin-top: .3rem; }
+.eyebrow { font-size: .78rem; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
+code, .mono { font-family: var(--f-mono); font-size: .86em; background: var(--code-bg); padding: .05rem .35rem; border-radius: 4px; overflow-wrap: anywhere; }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { background: var(--code-bg); white-space: nowrap; font-weight: 700; }
+tr:last-child td { border-bottom: none; }
+figure { margin: 0; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+figcaption { color: var(--muted); font-size: .9rem; line-height: 1.65; max-width: 64rem; }
+.diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); padding: .6rem; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+a { color: var(--v); }
+a:focus-visible { outline: 2px solid var(--v); outline-offset: 2px; }
+/* SVG classes (page CSS so both themes apply) */
+.sv-band-v { fill: var(--v-soft); } .sv-band-t { fill: var(--t-soft); } .sv-band-f { fill: var(--f-soft); }
+.sv-band-p { fill: var(--p-soft); } .sv-band-g { fill: var(--code-bg); } .sv-band-a { fill: var(--act-soft); } .sv-band-m { fill: var(--miss-soft); }
+.sv-chip-v { fill: var(--v); } .sv-chip-t { fill: var(--t); } .sv-chip-f { fill: var(--f); } .sv-chip-p { fill: var(--p); }
+.sv-chip-a { fill: var(--act); } .sv-chip-g { fill: var(--muted); } .sv-chip-k { fill: var(--fg); } .sv-chip-m { fill: var(--miss); }
+.sv-box { fill: var(--surface); stroke-width: 1.4; }
+.sv-v { stroke: var(--v); } .sv-t { stroke: var(--t); } .sv-f { stroke: var(--f); } .sv-p { stroke: var(--p); }
+.sv-g { stroke: var(--muted); } .sv-a { stroke: var(--act); } .sv-k { stroke: var(--fg); } .sv-m { stroke: var(--miss); }
+.sv-dash { stroke-dasharray: 5 4; } .sv-dot { stroke-dasharray: 2 3; }
+.sv-line { fill: none; stroke-width: 1.6; } .sv-thin { stroke-width: 1; } .sv-w3 { stroke-width: 3; } .sv-w2 { stroke-width: 2.2; }
+.sv-half { fill-opacity: .6; }
+.sv-txt { fill: var(--fg); font-family: var(--f-body); font-size: 13px; }
+.sv-ttl { fill: var(--fg); font-family: var(--f-body); font-size: 14px; font-weight: 700; }
+.sv-sub { fill: var(--muted); font-family: var(--f-body); font-size: 12px; }
+.sv-head { fill: var(--muted); font-family: var(--f-body); font-size: 12.5px; font-weight: 700; letter-spacing: .04em; }
+.sv-chiptxt { fill: var(--surface); font-family: var(--f-body); font-size: 12.5px; font-weight: 700; }
+.sv-mk-v { fill: var(--v); } .sv-mk-t { fill: var(--t); } .sv-mk-f { fill: var(--f); } .sv-mk-a { fill: var(--act); }
+.sv-mk-g { fill: var(--muted); } .sv-mk-k { fill: var(--fg); } .sv-mk-m { fill: var(--miss); }
+.sv-tx-t { fill: var(--t); } .sv-tx-m { fill: var(--miss); } .sv-tx-f { fill: var(--f); } .sv-tx-v { fill: var(--v); }
+.diagram{scrollbar-color:#444 #0e0e0e}.sv-chiptxt{fill:#000}.sv-ttl{font-size:14px}figcaption{max-width:46rem}
+</style></head><body>
+<nav aria-label="章節"><div><a href="#why">為什麼</a><a href="#order">順序</a><a href="#rules">共同規則</a><a href="#e">E 標記點</a><a href="#a">A 力曲線</a><a href="#b">B 滑移</a><a href="#c">C 判讀</a><a href="#d">D 壓痕</a><a href="#f">F 手臂與尺寸</a><a href="#update">更新模擬</a><a href="#b2">第一次實插</a><a href="#diff">差異</a></div></nav>
+<div class="wrap">
+<header><h1>HDMI 實機測試前的 Real-to-Sim 校正</h1>
+<p class="lead">手臂真的插 HDMI 之前，先用實測值換掉模擬裡的假設。六段量測做完、模擬重驗通過，才開始實機測試。</p>
+<p class="sub">2026-12-25。整合「HDMI 實機前置測試計畫 v3」（A–D 段）與新增的 GF220 標記點（E 段）、手臂與尺寸（F 段）。進度記在 <code>agents/marvin-agentbot/README.md</code>。</p></header>
+
+<h2 id="why">為什麼要先校正</h2>
+<p>模擬環境的檢查都通過了，但那只代表模擬照設定運作。下面這些值還是假設，或只來自一個數字。</p>
+<div class="tbl"><table>
+<thead><tr><th>模擬現在用的值</th><th>從哪裡來</th><th>錯了會怎樣</th><th>哪一段量</th></tr></thead>
+<tbody>
+<tr><td>力曲線：直線升到峰值，再降到 70%</td><td>假設</td><td>「卡住」和「到底」判錯</td><td><a href="#a">A</a></td></tr>
+<tr><td>插入／拔出峰值 28.9／11.0 N</td><td>手持量測 20 次的平均 × 0.85</td><td>推力上限、夾持力設錯</td><td><a href="#a">A</a></td></tr>
+<tr><td>凝膠與插頭的摩擦係數 1.0</td><td>假設</td><td>插頭在手中滑掉</td><td><a href="#b">B</a></td></tr>
+<tr><td>凝膠一放開就完全回復</td><td>模型沒有這個效果</td><td>放鬆後量滑移會有誤差</td><td><a href="#c">C</a></td></tr>
+<tr><td>壓痕只看得到膠殼後緣</td><td>模擬預測</td><td>高估或低估觸覺的用處</td><td><a href="#d">D</a></td></tr>
+<tr><td>凝膠軟硬、影像左右方向</td><td>由 0.15 px/N 推出；方向是假設</td><td>側向力方向判反、力判太小</td><td><a href="#e">E</a></td></tr>
+<tr><td>Fy、力矩、延遲、相機位置、重量</td><td>假設或設計值</td><td>導納抖動、對不準</td><td><a href="#f">F</a></td></tr>
+</tbody>
+</table></div>
+
+
+<h2 id="order">順序</h2>
+<p>E、A、F 可以同時開始。C、D 要等 B 找到夾持力。</p>
+
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 322" role="img" aria-label="整體流程：E、A、F 三段可以同時做；E 和 A 的結果用在 B；B 的夾持力用在 C 和 D；全部結果更新模擬並重驗 G0 到 G3；通過後手臂第一次實插，再開始實機測試。">
+<defs><marker id="f0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<rect x="16" y="20" width="196" height="84" rx="8" class="sv-box sv-t"/>
+<rect x="30" y="32" width="35" height="22" rx="11" class="sv-chip-t"/>
+<text x="47.5" y="48" text-anchor="middle" class="sv-chiptxt">E</text>
+<text x="73" y="48" class="sv-ttl">標記點與凝膠</text>
+<text x="30" y="74" class="sv-sub">完整標記點影像＋力</text>
+<text x="30" y="92" class="sv-sub">換掉凝膠軟硬、左右方向</text>
+<rect x="16" y="120" width="196" height="84" rx="8" class="sv-box sv-f"/>
+<rect x="30" y="132" width="35" height="22" rx="11" class="sv-chip-f"/>
+<text x="47.5" y="148" text-anchor="middle" class="sv-chiptxt">A</text>
+<text x="73" y="148" class="sv-ttl">插拔力曲線</text>
+<text x="30" y="174" class="sv-sub">力對深度，新舊插頭</text>
+<text x="30" y="192" class="sv-sub">峰值決定要夾多緊</text>
+<rect x="16" y="220" width="196" height="84" rx="8" class="sv-box sv-p"/>
+<rect x="30" y="232" width="35" height="22" rx="11" class="sv-chip-p"/>
+<text x="47.5" y="248" text-anchor="middle" class="sv-chiptxt">F</text>
+<text x="73" y="248" class="sv-ttl">手臂、相機、尺寸</text>
+<text x="30" y="274" class="sv-sub">Fy、力矩、延遲</text>
+<text x="30" y="292" class="sv-sub">安裝位置、重量</text>
+<rect x="262" y="70" width="172" height="84" rx="8" class="sv-box sv-a"/>
+<rect x="276" y="82" width="35" height="22" rx="11" class="sv-chip-a"/>
+<text x="293.5" y="98" text-anchor="middle" class="sv-chiptxt">B</text>
+<text x="319" y="98" class="sv-ttl">會不會滑</text>
+<text x="276" y="124" class="sv-sub">放鬆後量滑移</text>
+<text x="276" y="142" class="sv-sub">找出夾持力 G*</text>
+<rect x="484" y="20" width="172" height="84" rx="8" class="sv-box sv-t"/>
+<rect x="498" y="32" width="35" height="22" rx="11" class="sv-chip-t"/>
+<text x="515.5" y="48" text-anchor="middle" class="sv-chiptxt">C</text>
+<text x="541" y="48" class="sv-ttl">GF220 判讀</text>
+<text x="498" y="74" class="sv-sub">轉正、鬆力、換邊</text>
+<text x="498" y="92" class="sv-sub">反應時間、殘留</text>
+<rect x="484" y="120" width="172" height="84" rx="8" class="sv-box sv-t"/>
+<rect x="498" y="132" width="35" height="22" rx="11" class="sv-chip-t"/>
+<text x="515.5" y="148" text-anchor="middle" class="sv-chiptxt">D</text>
+<text x="541" y="148" class="sv-ttl">壓痕姿態</text>
+<text x="498" y="174" class="sv-sub">先看得到邊（D0）</text>
+<text x="498" y="192" class="sv-sub">再量精度（D1）</text>
+<rect x="706" y="20" width="238" height="184" rx="8" class="sv-box sv-k"/>
+<text x="825" y="48" text-anchor="middle" class="sv-ttl">更新模擬並重驗</text>
+<text x="825" y="76" text-anchor="middle" class="sv-sub">實測值寫進設定檔</text>
+<text x="825" y="98" text-anchor="middle" class="sv-sub">G0 力與夾持</text>
+<text x="825" y="118" text-anchor="middle" class="sv-sub">G1 手臂、相機、力估測</text>
+<text x="825" y="138" text-anchor="middle" class="sv-sub">G2 觸覺影像</text>
+<text x="825" y="158" text-anchor="middle" class="sv-sub">G3 手臂插拔</text>
+<text x="825" y="186" text-anchor="middle" class="sv-txt sv-tx-f">全部通過才往下</text>
+<rect x="484" y="236" width="172" height="68" rx="8" class="sv-box sv-a"/>
+<text x="570" y="264" text-anchor="middle" class="sv-ttl">手臂第一次實插（B2）</text>
+<text x="570" y="286" text-anchor="middle" class="sv-sub">兩種夾持力，各 10 次</text>
+<rect x="262" y="236" width="172" height="68" rx="8" class="sv-chip-f"/>
+<text x="348" y="275" text-anchor="middle" class="sv-chiptxt">開始實機測試</text>
+<line x1="212" y1="62" x2="260" y2="96" class="sv-line sv-k " marker-end="url(#f0)"/>
+<line x1="212" y1="162" x2="260" y2="130" class="sv-line sv-k " marker-end="url(#f0)"/>
+<line x1="434" y1="100" x2="482" y2="66" class="sv-line sv-k " marker-end="url(#f0)"/>
+<line x1="434" y1="124" x2="482" y2="158" class="sv-line sv-k " marker-end="url(#f0)"/>
+<line x1="656" y1="62" x2="704" y2="62" class="sv-line sv-k " marker-end="url(#f0)"/>
+<line x1="656" y1="162" x2="704" y2="162" class="sv-line sv-k " marker-end="url(#f0)"/>
+<path d="M212,262 H226 Q236,262 236,252 V226 Q236,216 246,216 H672 Q682,216 682,206 V200 Q682,190 692,190 H704" class="sv-line sv-k " marker-end="url(#f0)"/>
+<path d="M825,204 V260 Q825,270 815,270 H658" class="sv-line sv-k " marker-end="url(#f0)"/>
+<line x1="484" y1="270" x2="436" y2="270" class="sv-line sv-k " marker-end="url(#f0)"/>
+</svg></div>
+<figcaption>圖 1 · 六段量測的順序。E、A、F 互不相關，可以同時做。B 需要 A 的峰值力和 E 的凝膠軟硬。C、D 用 B 找到的夾持力 G*。所有數值寫回模擬、G0–G3 重驗通過，手臂才第一次實插。顏色：綠＝推拉力計，紫＝夾爪與手臂，橘＝GF220，灰＝安裝與尺寸。</figcaption>
+</figure>
+
+<h2 id="rules">共同規則</h2>
+<ul>
+<li><strong>插頭與插座</strong>：使用任務用的同型號 HDMI Type A，每組編號；記錄每組已插拔的次數。近全新和用舊的插頭各準備一組：手上的量測全部來自近全新的插頭，偏緊。</li>
+<li><strong>力的參考</strong>：推拉力計（ALGOL HF-10）配絲桿台，接上電腦用現有的記錄程式存 CSV。深度用千分錶（0.01 mm）直接頂著插頭量，不用絲桿圈數換算，因為轉接件受力會變形。</li>
+<li><strong>夾爪</strong>：夾爪 C，馬達估力的誤差約 ±2 N。B、C、D、E 段都要用之後裝在天機左臂上的那一組夾爪和手指。每指夾持力不超過 20 N，這是 GF220 標示的最大值。</li>
+<li><strong>GF220 錄製</strong>：
+  <ul>
+  <li>開相機後等 ≥ 30 s 再歸零；每次夾取前重新歸零。</li>
+  <li>確認兩顆都穩定 30 fps（buffer ≥ 4）。</li>
+  <li>存原始 MJPG、背景、時間戳、SDK 版本和權重的 SHA256。</li>
+  <li>marker 位移先過 3 幀中位數。</li>
+  <li>不使用 SDK 的力。</li>
+  </ul></li>
+<li><strong>原始資料</strong>：放在 <code>artifacts/runs/marvin-agentbot/real_to_sim/&lt;日期&gt;_&lt;段&gt;/</code>，不進 git。整理後的小檔案（例如力曲線）放進 <code>hdmi_env/config/</code>。</li>
+<li><strong>每次記錄</strong>：日期、樣本編號、夾持位置（用 SDK 深度重心換算）、室內光照條件。</li>
+</ul>
+
+
+
+<h2 id="e"><span class="k t">E</span> GF220 標記點與凝膠（台架）</h2>
+<p class="use"><b>換掉模擬的</b>凝膠軟硬（剪切模數 0.135 MPa、蒲松比 0.47），目前只由一個平均數字 0.15 px/N 推出；還有影像左右是否鏡像。</p>
+<p>現在的模擬在平面按壓時，標記點移動比實機少約四分之一。凝膠的軟硬、壓縮性、厚度在合理範圍內怎麼調，平面的移動量都只有球面的 0.52–0.80 倍，實機紀錄卻是 1.0 倍。最可能的原因是按壓時帶了約一成的側向力，但只有平均數字，沒辦法確認。</p>
+<h3>E0 先找舊資料</h3>
+<p>1215 報告做過 53 次按壓（平面直徑 15 mm、球面、圓尖頭，1–30 N），每次都有影片和逐幀 CSV。如果還留著完整影像和當時的力，直接放進校正工具，只補缺的部分。</p>
+<h3>E1 台架按壓</h3>
+<ul>
+<li><strong>形狀和力</strong>：球面（半徑 6 mm）4、8、12 N；平面（直徑 15 mm）5、10、15 N；都在中央，各 3 次。四個角落用球面 8 N。</li>
+<li><strong>已知側向力</strong>：平面 10 N，手指下面墊 6° 楔塊，推頭也斜切 6°，讓兩面平貼。側向力就是推力的 10%。</li>
+<li><strong>左右方向</strong>：手指只按左側一次，看畫面亮在哪一側。</li>
+<li><strong>兩顆手指分開做</strong>。1215 報告顯示，同樣受力時兩顆影像的變化差 1.4 倍。</li>
+<li><strong>每次按之前</strong>先拍一張沒有接觸的影像。放開後會有殘留，舊的背景不能重用。</li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 322" role="img" aria-label="E 段的按法和位置：球面、平面、墊 6 度楔塊三種按法；中央、四個角落、只按左側共六個位置。">
+<defs><marker id="g0f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-f"/></marker><marker id="g0k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker><marker id="g0t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-t"/></marker></defs>
+<text x="20" y="22" class="sv-head">三種按法（側視）</text>
+<rect x="20" y="200" width="130" height="16" rx="2" class="sv-chip-t"/>
+<rect x="20" y="216" width="130" height="34" rx="3" class="sv-band-a sv-a"/>
+<circle cx="85" cy="176" r="26" class="sv-band-p sv-p"/>
+<line x1="85" y1="92" x2="85" y2="148" class="sv-line sv-f sv-w2" marker-end="url(#g0f)"/>
+<text x="85" y="82" text-anchor="middle" class="sv-txt">4、8、12 N</text>
+<text x="85" y="272" text-anchor="middle" class="sv-txt">球面 半徑 6 mm</text>
+<rect x="180" y="200" width="130" height="16" rx="2" class="sv-chip-t"/>
+<rect x="180" y="216" width="130" height="34" rx="3" class="sv-band-a sv-a"/>
+<rect x="212" y="168" width="66" height="32" rx="2" class="sv-band-p sv-p"/>
+<line x1="245" y1="92" x2="245" y2="166" class="sv-line sv-f sv-w2" marker-end="url(#g0f)"/>
+<text x="245" y="82" text-anchor="middle" class="sv-txt">5、10、15 N</text>
+<text x="245" y="272" text-anchor="middle" class="sv-txt">平面 直徑 15 mm</text>
+<g transform="rotate(6 405 200)"><rect x="340" y="200" width="130" height="16" rx="2" class="sv-chip-t"/><rect x="340" y="216" width="130" height="34" rx="3" class="sv-band-a sv-a"/><rect x="372" y="168" width="66" height="32" rx="2" class="sv-band-p sv-p"/></g>
+<polygon points="332,268 478,268 478,253" class="sv-band-g sv-g"/>
+<line x1="405" y1="92" x2="405" y2="162" class="sv-line sv-f sv-w2" marker-end="url(#g0f)"/>
+<text x="405" y="82" text-anchor="middle" class="sv-txt">10 N</text>
+<text x="405" y="290" text-anchor="middle" class="sv-txt">墊 6° 楔塊</text>
+<text x="405" y="308" text-anchor="middle" class="sv-sub">側向力＝推力的 10%</text>
+<text x="20" y="304" class="sv-sub">手指固定在台座，推拉力計由上往下壓</text>
+<text x="540" y="22" class="sv-head">按的位置（正視感測面，每顆手指都做）</text>
+<rect x="610" y="44" width="162.36" height="244.36" rx="4" class="sv-band-t sv-t"/>
+<circle cx="643.5" cy="76.2" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="76.2" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="76.2" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="76.2" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="76.2" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="76.2" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="76.2" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="94.4" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="94.4" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="94.4" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="94.4" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="94.4" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="94.4" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="94.4" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="112.6" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="112.6" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="112.6" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="112.6" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="112.6" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="112.6" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="112.6" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="130.8" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="130.8" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="130.8" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="130.8" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="130.8" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="130.8" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="130.8" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="149.0" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="149.0" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="149.0" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="149.0" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="149.0" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="149.0" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="149.0" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="167.2" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="167.2" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="167.2" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="167.2" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="167.2" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="167.2" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="167.2" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="185.4" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="185.4" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="185.4" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="185.4" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="185.4" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="185.4" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="185.4" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="203.7" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="203.7" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="203.7" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="203.7" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="203.7" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="203.7" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="203.7" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="221.9" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="221.9" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="221.9" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="221.9" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="221.9" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="221.9" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="221.9" r="2" class="sv-mk-g"/>
+<circle cx="643.5" cy="240.1" r="2" class="sv-mk-g"/>
+<circle cx="659.9" cy="240.1" r="2" class="sv-mk-g"/>
+<circle cx="676.2" cy="240.1" r="2" class="sv-mk-g"/>
+<circle cx="692.5" cy="240.1" r="2" class="sv-mk-g"/>
+<circle cx="708.8" cy="240.1" r="2" class="sv-mk-g"/>
+<circle cx="725.1" cy="240.1" r="2" class="sv-mk-g"/>
+<circle cx="741.4" cy="240.1" r="2" class="sv-mk-g"/>
+<circle cx="691.2" cy="166.2" r="11" class="sv-chip-f"/>
+<text x="691.18" y="170.68" text-anchor="middle" class="sv-chiptxt">1</text>
+<circle cx="659.2" cy="101.4" r="11" class="sv-chip-f"/>
+<text x="659.2" y="105.9" text-anchor="middle" class="sv-chiptxt">2</text>
+<circle cx="723.2" cy="101.4" r="11" class="sv-chip-f"/>
+<text x="723.16" y="105.9" text-anchor="middle" class="sv-chiptxt">3</text>
+<circle cx="659.2" cy="231.0" r="11" class="sv-chip-f"/>
+<text x="659.2" y="235.46" text-anchor="middle" class="sv-chiptxt">4</text>
+<circle cx="723.2" cy="231.0" r="11" class="sv-chip-f"/>
+<text x="723.16" y="235.46" text-anchor="middle" class="sv-chiptxt">5</text>
+<circle cx="644.4" cy="166.2" r="11" class="sv-chip-m"/>
+<text x="644.44" y="170.68" text-anchor="middle" class="sv-chiptxt">6</text>
+<text x="602" y="54" text-anchor="end" class="sv-sub">出線側</text>
+<text x="602" y="286.36" text-anchor="end" class="sv-sub">指尖側</text>
+<text x="790" y="74" class="sv-txt">1 中央</text>
+<text x="790" y="94" class="sv-sub">球面、平面、楔塊都在這裡</text>
+<text x="790" y="126" class="sv-txt">2–5 靠近四角</text>
+<text x="790" y="146" class="sv-sub">球面 8 N 各一次</text>
+<text x="790" y="178" class="sv-txt sv-tx-m">6 只按左側</text>
+<text x="790" y="198" class="sv-sub">確認畫面有沒有左右鏡像</text>
+<text x="790" y="230" class="sv-txt">每次按之前</text>
+<text x="790" y="250" class="sv-sub">先拍一張沒有接觸的影像</text>
+</svg></div>
+<figcaption>圖 2 · E 段的按法。楔塊讓側向力有已知的大小，才能檢查校正工具估得對不對。位置 6 只按左側，用來確認影像有沒有左右相反。位置圖照凝膠實際比例（19.8 × 29.8 mm）畫，灰點是 10 × 7 標記點。</figcaption>
+</figure>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 342" role="img" aria-label="模擬算出的標記點移動：球面往外推；平面中央幾乎不動；加上一成側向力，多出來的移動整片偏向一側。">
+<defs><marker id="h0t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-t"/></marker></defs>
+<text x="142" y="328" text-anchor="middle" class="sv-sub">箭頭放大 4 倍</text>
+<text x="142" y="24" text-anchor="middle" class="sv-ttl">球面 8 N</text>
+<text x="142" y="44" text-anchor="middle" class="sv-sub">從按壓點往外推</text>
+<rect x="60" y="62" width="164" height="246" rx="4" class="sv-band-g sv-g"/>
+<circle cx="84.7" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="102.8" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="120.9" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="139.0" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="157.2" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="175.3" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="193.4" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="84.7" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="102.8" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="107.8" x2="102" y2="105.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="107.8" x2="120.5" y2="105.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="107.8" x2="139.1" y2="104.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="107.8" x2="157.7" y2="105.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="107.8" x2="176" y2="105.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="84.7" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="84.7" y1="128" x2="83.2" y2="125.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="102.8" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="128" x2="101" y2="124.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="128" x2="119.7" y2="122.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="128" x2="139.1" y2="122.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="128" x2="158.5" y2="122.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="128" x2="177.1" y2="124.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="193.4" y1="128" x2="194.9" y2="125.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="84.7" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="84.7" y1="148.2" x2="81.5" y2="145" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="102.8" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="148.2" x2="98.8" y2="142.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="148.2" x2="118" y2="139.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="148.2" x2="139.3" y2="139" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="148.2" x2="160.4" y2="140" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="148.2" x2="179.1" y2="142.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="193.4" y1="148.2" x2="196.4" y2="145.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="84.7" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="84.7" y1="168.4" x2="79.8" y2="165.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="102.8" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="168.4" x2="96.1" y2="163.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="168.4" x2="114.3" y2="171.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="168.4" x2="139.7" y2="177.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="168.4" x2="164" y2="168.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="168.4" x2="181.9" y2="163.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="193.4" y1="168.4" x2="198" y2="165.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="84.7" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="84.7" y1="188.6" x2="79.1" y2="187.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="102.8" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="188.6" x2="94.5" y2="188.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="188.6" x2="111.9" y2="206" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="188.6" x2="140" y2="213.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="188.6" x2="166.8" y2="203.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="188.6" x2="183.1" y2="187.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="193.4" y1="188.6" x2="198.7" y2="187.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="84.7" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="84.7" y1="208.8" x2="80.1" y2="209.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="102.8" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="208.8" x2="96.2" y2="211" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="208.8" x2="115.1" y2="220.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="208.8" x2="139.6" y2="228.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="208.8" x2="163.4" y2="218" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="208.8" x2="181.7" y2="210.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="193.4" y1="208.8" x2="197.8" y2="209.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="84.7" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="84.7" y1="229" x2="82" y2="230.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="102.8" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="229" x2="99.3" y2="231.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="229" x2="118.2" y2="233.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="229" x2="139.4" y2="235.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="229" x2="160.2" y2="233.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="229" x2="178.8" y2="231.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="193.4" y1="229" x2="196.1" y2="230.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="84.7" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="84.7" y1="249.2" x2="83.4" y2="250.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="102.8" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="249.2" x2="101.2" y2="251.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="249.2" x2="119.8" y2="252.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="249.2" x2="139.2" y2="252.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="249.2" x2="158.4" y2="252.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="175.3" y1="249.2" x2="176.7" y2="251.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="193.4" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="193.4" y1="249.2" x2="194.9" y2="250.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="84.7" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="102.8" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="102.8" y1="269.4" x2="102" y2="270.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="120.9" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="120.9" y1="269.4" x2="120.5" y2="271.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="139.0" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="139" y1="269.4" x2="139.1" y2="271.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="157.2" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="157.2" y1="269.4" x2="157.6" y2="270.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="175.3" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="193.4" cy="269.4" r="1.7" class="sv-mk-g"/>
+<text x="452" y="328" text-anchor="middle" class="sv-sub">箭頭放大 8 倍</text>
+<text x="452" y="24" text-anchor="middle" class="sv-ttl">平面 10 N</text>
+<text x="452" y="44" text-anchor="middle" class="sv-sub">往外推，中央幾乎不動</text>
+<rect x="370" y="62" width="164" height="246" rx="4" class="sv-band-g sv-g"/>
+<circle cx="394.7" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="87.6" x2="393.1" y2="84.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="87.6" x2="411.8" y2="83.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="87.6" x2="430.3" y2="83" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="87.6" x2="449" y2="82.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="87.6" x2="467.9" y2="83.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="87.6" x2="486.3" y2="83.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="87.6" x2="504.6" y2="84.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="107.8" x2="392.4" y2="103.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="107.8" x2="410.5" y2="101.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="107.8" x2="429.9" y2="100.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="107.8" x2="449.2" y2="100.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="107.8" x2="468.5" y2="100.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="107.8" x2="487.4" y2="101.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="107.8" x2="506" y2="103.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="128" x2="390.9" y2="122.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="128" x2="408.4" y2="122.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="128" x2="427.9" y2="123.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="128" x2="449.4" y2="123" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="128" x2="470.3" y2="123.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="128" x2="489.7" y2="122" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="128" x2="507.4" y2="122.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="148.2" x2="386.5" y2="147.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="148.2" x2="406.4" y2="146.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="148.2" x2="427.5" y2="146" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="148.2" x2="449.2" y2="146.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="148.2" x2="470.7" y2="146" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="148.2" x2="492.2" y2="146.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="148.2" x2="511" y2="145.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="168.4" x2="385.2" y2="170.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="168.4" x2="406.2" y2="170.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="168.4" x2="427.5" y2="170.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="168.4" x2="449.3" y2="170.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="168.4" x2="470.9" y2="170.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="168.4" x2="492.6" y2="170.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="168.4" x2="513.6" y2="170.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="188.6" x2="385.2" y2="194.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="188.6" x2="406.1" y2="194.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="188.6" x2="427.6" y2="194.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="188.6" x2="449.4" y2="194.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="188.6" x2="471.1" y2="194.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="188.6" x2="492.4" y2="194.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="188.6" x2="513.6" y2="194.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="208.8" x2="385.6" y2="217.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="208.8" x2="406" y2="218.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="208.8" x2="427.4" y2="218.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="208.8" x2="449.1" y2="218.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="208.8" x2="470.6" y2="218.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="208.8" x2="492.4" y2="218.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="208.8" x2="513.2" y2="217.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="229" x2="387.3" y2="238.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="229" x2="406.5" y2="242.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="229" x2="427.7" y2="242.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="229" x2="449.3" y2="242.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="229" x2="471.3" y2="242.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="229" x2="491.8" y2="241.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="229" x2="510.1" y2="235.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="249.2" x2="391" y2="252.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="249.2" x2="409.1" y2="256.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="249.2" x2="428.2" y2="264.7" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="249.2" x2="449.2" y2="265" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="249.2" x2="470.1" y2="264.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="249.2" x2="489.2" y2="255.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="249.2" x2="507.5" y2="252" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="394.7" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="394.7" y1="269.4" x2="392.8" y2="272" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="412.8" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="412.8" y1="269.4" x2="410.5" y2="273" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="430.9" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="430.9" y1="269.4" x2="429.8" y2="273.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="449.0" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="449" y1="269.4" x2="449.3" y2="274.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="467.2" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="467.2" y1="269.4" x2="468.3" y2="273.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="485.3" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="485.3" y1="269.4" x2="487.5" y2="272.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="503.4" cy="269.4" r="1.7" class="sv-mk-g"/>
+<line x1="503.4" y1="269.4" x2="505.3" y2="271.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<text x="762" y="328" text-anchor="middle" class="sv-sub">箭頭放大 16 倍</text>
+<text x="762" y="24" text-anchor="middle" class="sv-ttl">平面再加側向 1 N，多出來的移動</text>
+<text x="762" y="44" text-anchor="middle" class="sv-sub">整片偏向同一邊</text>
+<rect x="680" y="62" width="164" height="246" rx="4" class="sv-band-g sv-g"/>
+<circle cx="704.7" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="704.7" y1="87.6" x2="703.4" y2="88.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="722.8" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="87.6" x2="720.6" y2="88.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="87.6" r="1.7" class="sv-mk-g"/>
+<circle cx="759.0" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="87.6" x2="757.5" y2="87.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="87.6" x2="775.5" y2="87" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="87.6" x2="793.9" y2="86.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="87.6" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="87.6" x2="811.8" y2="86.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="722.8" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="740.9" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="759.0" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="777.2" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="795.3" cy="107.8" r="1.7" class="sv-mk-g"/>
+<circle cx="813.4" cy="107.8" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="107.8" x2="811.9" y2="106.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="704.7" y1="128" x2="706" y2="129.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="722.8" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="128" x2="727.5" y2="129.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="740.9" y1="128" x2="749.1" y2="128.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="759.0" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="128" x2="766.7" y2="127.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="128" x2="785.3" y2="127.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="128" x2="798.7" y2="126.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="128.0" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="128" x2="814.4" y2="126" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="704.7" y1="148.2" x2="712" y2="149.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="722.8" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="148.2" x2="732" y2="148.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="740.9" y1="148.2" x2="752.4" y2="148.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="759.0" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="148.2" x2="770.9" y2="148.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="148.2" x2="788.4" y2="148" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="148.2" x2="804.9" y2="147.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="148.2" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="148.2" x2="818.6" y2="146.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="704.7" y1="168.4" x2="714.4" y2="169.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="722.8" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="168.4" x2="733.5" y2="169" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="740.9" y1="168.4" x2="754" y2="169.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="759.0" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="168.4" x2="772.6" y2="168.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="168.4" x2="790" y2="168" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="168.4" x2="806.4" y2="166.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="168.4" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="168.4" x2="821.3" y2="166.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="704.7" y1="188.6" x2="714.2" y2="189.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="722.8" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="188.6" x2="735.5" y2="189.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="740.9" y1="188.6" x2="754.3" y2="189" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="759.0" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="188.6" x2="773.3" y2="188.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="188.6" x2="790.4" y2="188.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="188.6" x2="807" y2="187.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="188.6" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="188.6" x2="821.7" y2="188.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="704.7" y1="208.8" x2="713.6" y2="209.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="722.8" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="208.8" x2="733.6" y2="209.4" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="740.9" y1="208.8" x2="754" y2="209.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="759.0" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="208.8" x2="772.4" y2="208.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="208.8" x2="789.9" y2="208.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="208.8" x2="806.5" y2="207.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="208.8" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="208.8" x2="821.7" y2="208.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="704.7" y1="229" x2="711.6" y2="230.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="722.8" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="229" x2="732.1" y2="229.5" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="740.9" y1="229" x2="751.8" y2="229.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="759.0" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="229" x2="770.5" y2="228.8" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="229" x2="786.7" y2="228.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="229" x2="804.3" y2="228.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="229.0" r="1.7" class="sv-mk-g"/>
+<line x1="813.4" y1="229" x2="818.1" y2="229.2" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="704.7" cy="249.2" r="1.7" class="sv-mk-g"/>
+<circle cx="722.8" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="722.8" y1="249.2" x2="726" y2="248.9" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="740.9" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="740.9" y1="249.2" x2="748.2" y2="249.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="759.0" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="759" y1="249.2" x2="766.8" y2="249.1" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="777.2" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="777.2" y1="249.2" x2="784.5" y2="249.3" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="795.3" cy="249.2" r="1.7" class="sv-mk-g"/>
+<line x1="795.3" y1="249.2" x2="798.3" y2="249.6" class="sv-line sv-t " marker-end="url(#h0t)"/>
+<circle cx="813.4" cy="249.2" r="1.7" class="sv-mk-g"/>
+<circle cx="704.7" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="722.8" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="740.9" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="759.0" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="777.2" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="795.3" cy="269.4" r="1.7" class="sv-mk-g"/>
+<circle cx="813.4" cy="269.4" r="1.7" class="sv-mk-g"/>
+</svg></div>
+<figcaption>圖 3 · 為什麼要整片標記點。這是目前模擬算出來的移動。只看一個平均數字時，「凝膠比較軟」和「按歪了」分不出來；看整片就分得出來，因為側向力多出來的移動幾乎都朝同一邊。灰點是沒有接觸時的位置。</figcaption>
+</figure>
+<h3>E2 裝在夾爪上再量一次</h3>
+<p>1215 報告的結論是：在中央標定的換算，裝上夾爪後低 2–4 倍。所以要在真正的使用狀態再量：兩指夾住薄型荷重元，夾持力 5、10、15、20 N，各 3 次；再夾住插頭做同樣的力。模擬用同一個插頭、同一個夾持力算一次，直接比整片標記點。</p>
+<h3>交付與通過標準</h3>
+<div class="tbl"><table>
+<thead><tr><th>項目</th><th>內容</th></tr></thead>
+<tbody>
+<tr><td>影像</td><td>SDK 拉正後的 300 × 200 PNG，每次按壓一張，加上按壓前的背景</td></tr>
+<tr><td>presses.csv</td><td>欄位 <code>name,shape,radius_mm,force_n,u_mm,v_mm,file,rest</code>；u 從出線側量，v 從左側量</td></tr>
+<tr><td>校正</td><td><code>python -m hdmi_env.tools.fit_gel &lt;資料夾&gt;</code>，會同時估出每次按壓的側向力</td></tr>
+<tr><td>通過（建議值）</td><td>同一組凝膠參數下，球面、平面、角落的標記點位移都和實測差 ≤ 15%；墊楔塊那次估出的側向力和 10% 差不到 3 個百分點</td></tr>
+</tbody>
+</table></div>
+<p class="sub">15% 取自實機本身的換算誤差（±15%）。校正工具用合成影像試過：剪切模數真值 0.170、估出 0.173，厚度真值 2.60 mm、估出 2.62 mm。</p>
+
+
+<h2 id="a"><span class="k f">A</span> 插拔力曲線（台架，不用手臂）</h2>
+<p class="use"><b>換掉模擬的</b>力對深度的曲線形狀（假設），以及 28.9／11.0 N 的峰值（手持量測平均 × 0.85）。</p>
+<h3>A1 對準時的插拔曲線</h3>
+<ul>
+<li><strong>架設</strong>：插座固定在台座上；插頭用 3D 列印轉接件剛性固定在推拉力計的推桿上，兩者軸線對齊。</li>
+<li><strong>插入</strong>：從第一次接觸開始，前 4 mm 每次前進 0.1 mm、之後 0.25 mm，停 2 s 再讀數，一直到插到底；<span class="new">改</span>到底後再前進 0.5 mm，或力到 50 N 就停，不超過 60 N。</li>
+<li><strong>拔出</strong>：反向用同樣的步距，記錄拉力。</li>
+<li><strong>先量治具的變形</strong>：把插頭換成實心塊，推到 45 N，記下每牛頓退多少。深度要扣掉這一段。<span class="new">改</span></li>
+<li><strong>重複</strong>：每組 10 次循環，新插頭和舊插頭都做。</li>
+<li><strong>記錄</strong>：力對深度的表，欄位 <code>depth_mm,in_n,out_n</code>，每次循環一個檔，保留原始資料。到底前若有一小段力先升再降，標出深度：那可能是插座裡的第二道金屬邊。</li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 310" role="img" aria-label="A1 架設與程序：推拉力計裝在手轉絲桿台的滑台上，推桿經 3D 列印轉接件夾住插頭，對準固定的插座；千分錶量滑台位移。每步前進 0.25 mm、停 2 s 後讀數，得到力對深度的曲線。">
+<defs><marker id="m1k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<text x="20" y="22" class="sv-head">架設（側視）</text>
+<line x1="262" y1="159" x2="470" y2="159" class="sv-line sv-g sv-thin sv-dash"/>
+<rect x="20" y="252" width="480" height="12" rx="2" class="sv-band-g sv-g sv-thin"/>
+<rect x="60" y="218" width="290" height="34" rx="3" class="sv-band-p sv-p sv-thin"/>
+<text x="205" y="240" text-anchor="middle" class="sv-sub">手轉絲桿台</text>
+<circle cx="44" cy="235" r="14" class="sv-box sv-p"/><circle cx="44" cy="235" r="3" class="sv-chip-p"/>
+<text x="44" y="284" text-anchor="middle" class="sv-sub">手輪</text>
+<rect x="160" y="190" width="90" height="28" rx="3" class="sv-box sv-p"/><text x="205" y="209" text-anchor="middle" class="sv-sub">滑台</text>
+<rect x="150" y="128" width="110" height="62" rx="6" class="sv-box sv-f"/>
+<text x="205" y="155" text-anchor="middle" class="sv-txt">推拉力計</text><text x="205" y="174" text-anchor="middle" class="sv-sub">ALGOL・0.001 kg</text>
+<line x1="260" y1="159" x2="300" y2="159" class="sv-line sv-f sv-w3"/>
+<rect x="300" y="146" width="24" height="26" rx="2" class="sv-band-p sv-p"/>
+<text x="312" y="118" text-anchor="middle" class="sv-sub">3D 列印轉接件</text><line x1="312" y1="124" x2="312" y2="145" class="sv-line sv-g sv-thin"/>
+<rect x="324" y="151" width="52" height="16" rx="2" class="sv-chip-v"/>
+<text x="350" y="194" text-anchor="middle" class="sv-sub">HDMI 插頭</text><line x1="350" y1="168" x2="350" y2="182" class="sv-line sv-g sv-thin"/>
+<rect x="390" y="142" width="40" height="34" rx="2" class="sv-box sv-k"/><rect x="391" y="151" width="27" height="16" class="sv-band-g"/>
+<text x="404" y="134" text-anchor="middle" class="sv-sub">插座</text>
+<rect x="430" y="118" width="50" height="134" rx="2" class="sv-band-p sv-p sv-thin"/>
+<text x="455" y="284" text-anchor="middle" class="sv-sub">插座治具（固定）</text>
+<circle cx="120" cy="203" r="14" class="sv-box sv-g"/><line x1="120" y1="203" x2="120" y2="193" class="sv-line sv-k sv-thin"/>
+<line x1="134" y1="203" x2="160" y2="203" class="sv-line sv-g"/>
+<text x="100" y="182" text-anchor="end" class="sv-sub">千分錶</text><text x="100" y="197" text-anchor="end" class="sv-sub">0.01 mm</text>
+<line x1="165" y1="104" x2="245" y2="104" class="sv-line sv-k" marker-start="url(#m1k)" marker-end="url(#m1k)"/>
+<text x="205" y="92" text-anchor="middle" class="sv-sub">插入、拔出用同樣的步距</text>
+<text x="600" y="22" class="sv-head">A1 位移：走一步、停 2 s 後讀數</text>
+<line x1="610" y1="125" x2="610" y2="36" class="sv-line sv-k sv-thin" marker-end="url(#m1k)"/>
+<line x1="610" y1="125" x2="936" y2="125" class="sv-line sv-k sv-thin" marker-end="url(#m1k)"/>
+<text x="618" y="44" class="sv-sub">深度</text><text x="934" y="141" text-anchor="end" class="sv-sub">時間</text>
+<path d="M610,118 H650 V106 H690 V94 H730 V82 H770 V70 H810 V58 H850 V52 H890" class="sv-line sv-v sv-w2"/>
+<circle cx="648" cy="118" r="3.2" class="sv-mk-f"/><circle cx="688" cy="106" r="3.2" class="sv-mk-f"/><circle cx="728" cy="94" r="3.2" class="sv-mk-f"/>
+<circle cx="768" cy="82" r="3.2" class="sv-mk-f"/><circle cx="808" cy="70" r="3.2" class="sv-mk-f"/><circle cx="848" cy="58" r="3.2" class="sv-mk-f"/>
+<text x="622" y="64" class="sv-sub">前 4 mm 每步 0.1 mm</text><text x="622" y="80" class="sv-sub">停 2 s 後讀數 <tspan class="sv-tx-f">●</tspan></text>
+<text x="600" y="152" class="sv-sub">到底後再 +0.5 mm，或力到 50 N 即停（上限 60 N）</text>
+<text x="600" y="182" class="sv-head">力–深度曲線（形狀示意，數值待實測）</text>
+<line x1="610" y1="300" x2="610" y2="192" class="sv-line sv-k sv-thin" marker-end="url(#m1k)"/>
+<line x1="610" y1="248" x2="906" y2="248" class="sv-line sv-k sv-thin" marker-end="url(#m1k)"/>
+<text x="618" y="200" class="sv-sub">力</text><text x="900" y="240" text-anchor="end" class="sv-sub">深度</text>
+<path d="M612,248 C630,248 642,214 660,212 C676,210 690,227 710,228 H850 L868,226 L888,198" class="sv-line sv-f sv-w2"/>
+<path d="M888,248 C880,250 870,282 850,283 H700 C680,283 660,262 640,255 L612,248" class="sv-line sv-m sv-w2 sv-dash"/>
+<text x="664" y="203" class="sv-sub">插入峰值（規格 ≤ 44.1 N）</text>
+<text x="906" y="206" class="sv-sub">到底</text><text x="906" y="221" class="sv-sub">力急升</text>
+<text x="760" y="302" text-anchor="middle" class="sv-sub">拔出峰值（規格 9.8–39.2 N）</text>
+</svg></div>
+<figcaption>圖 4 · A1 的架設與程序。左：推拉力計裝在手轉絲桿台的滑台上，推桿經 3D 列印轉接件剛性夾住插頭，和固定在治具上的插座同軸；千分錶量位移，實際架設時改頂在插頭上。右上：每走一步（前 4 mm 為 0.1 mm）停 2 s 讓讀數穩定再記錄。右下：預期的力–深度曲線形狀（綠實線＝插入，紅虛線＝拔出，畫在負側），只是示意，實際形狀和數值就是 A1 要量的。</figcaption>
+</figure>
+
+<h3>A2 偏差條件</h3>
+<ul>
+<li>先量治具的側向剛性。側偏時的力主要由它決定：模擬用 50 N/mm，偏 0.5 mm 時推力會從 28.9 N 升到約 45 N。<span class="new">改</span></li>
+<li>橫向偏 0.2 mm、0.5 mm；用墊片傾斜 0.5°、1.0°。每種各 5 次。</li>
+<li>記錄是否卡住（力超過對準時峰值的 2 倍、位移卻不再前進），以及卡住時的力和深度。</li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 250" role="img" aria-label="A2：插頭相對插座橫向偏 e 或傾斜 θ；卡住的判斷是力超過對準時峰值的 2 倍而深度不再前進。">
+<defs><marker id="m2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<text x="20" y="22" class="sv-head">橫向偏移（正視孔口，放大示意）</text>
+<path d="M60,58 H260 V104 L242,128 H78 L60,104 Z" class="sv-box sv-k sv-w2"/>
+<path d="M88,66 H266 V102 L251,120 H103 L88,102 Z" class="sv-band-v sv-v sv-half"/>
+<line x1="160" y1="44" x2="160" y2="150" class="sv-line sv-k sv-thin sv-dash"/>
+<line x1="177" y1="44" x2="177" y2="150" class="sv-line sv-v sv-thin sv-dash"/>
+<line x1="160" y1="162" x2="177" y2="162" class="sv-line sv-k sv-thin" marker-start="url(#m2k)" marker-end="url(#m2k)"/>
+<text x="168" y="186" text-anchor="middle" class="sv-txt">e = 0.2、0.5 mm</text>
+<text x="168" y="206" text-anchor="middle" class="sv-sub">白＝孔口、藍＝插頭；各 5 次</text>
+<text x="340" y="22" class="sv-head">傾斜（側視，放大示意）</text>
+<line x1="380" y1="125" x2="560" y2="125" class="sv-line sv-k sv-thin sv-dash"/>
+<g transform="rotate(10 520 125)">
+<rect x="404" y="112" width="26" height="26" rx="2" class="sv-band-p sv-p"/>
+<rect x="430" y="117" width="90" height="16" rx="2" class="sv-chip-v"/>
+<line x1="380" y1="125" x2="520" y2="125" class="sv-line sv-v sv-thin sv-dash"/>
+</g>
+<path d="M380,125 A140,140 0 0 1 382.1,100.7" class="sv-line sv-k"/>
+<text x="372" y="118" text-anchor="end" class="sv-txt">θ</text>
+<polygon points="396,124 396,140 448,140" class="sv-band-p sv-p"/>
+<text x="422" y="160" text-anchor="middle" class="sv-sub">墊片</text>
+<rect x="540" y="104" width="40" height="42" rx="2" class="sv-box sv-k"/><rect x="541" y="115" width="27" height="20" class="sv-band-g"/>
+<rect x="580" y="70" width="40" height="140" rx="2" class="sv-band-p sv-p sv-thin"/>
+<text x="490" y="226" text-anchor="middle" class="sv-txt">θ = 0.5°、1.0°（各 5 次）</text>
+<text x="660" y="22" class="sv-head">卡住判斷（力–深度）</text>
+<line x1="680" y1="220" x2="680" y2="36" class="sv-line sv-k sv-thin" marker-end="url(#m2k)"/>
+<line x1="680" y1="220" x2="936" y2="220" class="sv-line sv-k sv-thin" marker-end="url(#m2k)"/>
+<text x="688" y="46" class="sv-sub">力</text><text x="934" y="238" text-anchor="end" class="sv-sub">深度</text>
+<line x1="680" y1="112" x2="930" y2="112" class="sv-line sv-m sv-thin sv-dash"/>
+<text x="930" y="104" text-anchor="end" class="sv-sub">2 × 對準峰值</text>
+<path d="M682,220 C700,220 708,168 724,166 C740,164 750,183 770,184 H900" class="sv-line sv-k sv-w2"/>
+<text x="930" y="202" text-anchor="end" class="sv-sub">對準</text>
+<path d="M682,220 C698,220 704,176 718,172 L742,170 L748,52" class="sv-line sv-m sv-w2"/>
+<circle cx="746.6" cy="112" r="4.5" class="sv-mk-m"/>
+<text x="758" y="132" class="sv-sub">卡住：力 &gt; 2 × 峰值</text><text x="758" y="148" class="sv-sub">而深度不再前進</text>
+<text x="758" y="164" class="sv-sub">→ 記錄當下的力與深度</text>
+</svg></div>
+<figcaption>圖 5 · A2 的兩種偏差和卡住判斷。左：插頭中心（藍虛線）比孔口中心（白虛線）橫向偏 e，偏移量放大畫。中：用墊片讓插頭軸線比插座軸線傾斜 θ，角度放大畫。右：對準時的曲線（白）和卡住的曲線（紅）；力越過「2 × 對準峰值」而深度不再前進，就記為卡住。</figcaption>
+</figure>
+
+<h3>A3 速度（原本選做，改為必做）<span class="new">改</span></h3>
+<p>金屬彈片的阻力可能隨速度改變，而手臂是一邊移動一邊推，所以等速的曲線才能放進模擬。用電動台做 25 mm/min（EIA-364-13 的測試速度）和 1–2 mm/s，各 10 次。力計每秒約記錄 40 筆，25 mm/min 時約每 0.01 mm 一筆，夠看出小峰。</p>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 190" role="img" aria-label="A3：以電動台等速推進，和 A1 的階梯推進比較，看插入峰值力與卡住力是否隨速度改變。">
+<defs><marker id="m3k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<text x="20" y="22" class="sv-head">深度對時間（不按比例）</text>
+<line x1="60" y1="160" x2="60" y2="34" class="sv-line sv-k sv-thin" marker-end="url(#m3k)"/>
+<line x1="60" y1="160" x2="600" y2="160" class="sv-line sv-k sv-thin" marker-end="url(#m3k)"/>
+<text x="68" y="44" class="sv-sub">深度</text><text x="598" y="178" text-anchor="end" class="sv-sub">時間</text>
+<path d="M60,158 H100 V146 H140 V134 H180 V122 H220 V110 H260 V98 H300 V86 H340 V74 H380 V62 H420" class="sv-line sv-g sv-w2"/>
+<text x="428" y="66" class="sv-sub">A1 階梯（手轉）</text>
+<line x1="60" y1="158" x2="250" y2="48" class="sv-line sv-f sv-w2"/>
+<text x="258" y="50" class="sv-sub">25 mm/min</text>
+<line x1="60" y1="158" x2="120" y2="48" class="sv-line sv-v sv-w2"/>
+<text x="128" y="50" class="sv-sub">1–2 mm/s</text>
+<text x="640" y="56" class="sv-txt">• 電動台等速推進，取代手轉絲桿</text>
+<text x="640" y="82" class="sv-txt">• 25 mm/min＝EIA-364-13 的測試速度</text>
+<text x="640" y="108" class="sv-txt">• 1–2 mm/s＝接近手臂實插的速度</text>
+<text x="640" y="134" class="sv-txt">• 比較：插入峰值力、卡住力是否隨速度變</text>
+</svg></div>
+<figcaption>圖 6 · A3 只換推進方式：A1 是走一步停一下（灰），A3 是等速推進（綠＝標準測試速度，藍＝接近手臂實插的速度），其餘量法相同。若峰值力隨速度明顯改變，B 段和接觸段的力上限要用實插速度下的數字。</figcaption>
+</figure>
+
+<h3>A 段的量測品質與產出</h3>
+<div class="tbl"><table>
+<thead><tr><th>項目</th><th>標準</th></tr></thead>
+<tbody>
+<tr><td>重複性</td><td>對準時插入峰值力，10 次的變異係數 ≤ 10%；超過就列出分布並檢查磨損或配合</td></tr>
+<tr><td>規格核對</td><td>插入峰值 ≤ 44.1 N；拔出 9.8–39.2 N；超出要標記</td></tr>
+<tr><td>產出</td><td>力–深度曲線、插入峰值與發生深度、到底時的力上升斜率、拔出峰值、偏差條件下的卡住力</td></tr>
+</tbody>
+</table></div>
+<p>這些數字直接用在：</p>
+<ul>
+<li>B 段的夾持力目標；</li>
+<li>插入力上限：對準時 p95 再加 20%，但不超過 B 段撐得住的力 × 0.9，也不超過規格 44.1 N；</li>
+<li>卡住判斷（力上升但位移不前進）；</li>
+<li>到底判斷的特徵；</li>
+<li>模擬的彈片阻力：曲線檔直接匯入，不用再假設形狀。</li>
+</ul>
+
+
+
+<h2 id="b"><span class="k a">B</span> 夾持中會不會滑（夾爪＋GF220）</h2>
+<p class="use"><b>換掉模擬的</b>凝膠與插頭膠殼的摩擦係數 1.0（假設），以及由它推出的插入力上限 36 N。</p>
+<h3>B1 台架上的軸向推拉</h3>
+<ul>
+<li><strong>架設</strong>：夾爪固定在台座上，用規劃的抓法夾住插頭：長邊、接觸在中央；另做沿手指方向偏 ±3 mm 的兩種。</li>
+<li><strong>夾持力</strong>：每指 6、8、10、12、15、20 N。20 N 是 GF220 標示的最大值，不再往上加。</li>
+<li><strong>加力</strong>：分成兩組，插入方向（把插頭推回手裡）和拔出方向（把插頭拉出手）各做。位移用外部相機加插頭上的標記點。<span class="new">改</span>
+  <ul>
+  <li><b>B1a 階梯加力，量 F_slip</b>：每級多 2 N，停 1 s，放鬆到 1 N 以下再讀位移。放鬆後的位移第一次超過 0.3 mm，那一級的力就是 F_slip。</li>
+  <li><b>B1b 連續加力，量警報</b>：約 1 N/s 緩升到滑動，只用來看 GF220 多早發現。</li>
+  <li>兩組的總推力都先停在 40 N（每指 20 N 切向力）。要再往上，先確認原廠的 20 N 是量程還是損壞上限。</li>
+  </ul></li>
+<li><strong>重複</strong>：每個夾持力、每個方向各 5 次。</li>
+<li><strong>記錄</strong>：開始滑動的力 F_slip、受力時與放鬆後的位移、等效摩擦係數 μ = F_slip ÷ (2 × 夾持力)、GF220 原始影像。</li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 330" role="img" aria-label="B1：夾爪固定在台座，兩指的 GF220 夾住插頭；推拉力計沿插頭軸向一級一級加力，每一級都放鬆一次；放鬆後的位移第一次超過 0.3 mm 才算滑動。">
+<defs>
+<marker id="m4k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker>
+<marker id="m4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-a"/></marker>
+<marker id="m4f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-f"/></marker>
+</defs>
+<text x="20" y="22" class="sv-head">架設（正視）</text>
+<rect x="100" y="30" width="240" height="12" rx="2" class="sv-band-g sv-g sv-thin"/><text x="92" y="40" text-anchor="end" class="sv-sub">台座</text>
+<rect x="120" y="42" width="200" height="34" rx="4" class="sv-band-a sv-a"/>
+<text x="220" y="64" text-anchor="middle" class="sv-txt">夾爪 C（固定）</text>
+<rect x="150" y="76" width="28" height="140" rx="3" class="sv-band-a sv-a"/>
+<rect x="262" y="76" width="28" height="140" rx="3" class="sv-band-a sv-a"/>
+<rect x="186" y="96" width="68" height="110" rx="4" class="sv-band-v sv-v"/>
+<rect x="196" y="206" width="48" height="40" rx="2" class="sv-chip-v"/>
+<rect x="178" y="120" width="8" height="64" rx="1" class="sv-chip-t"/>
+<rect x="254" y="120" width="8" height="64" rx="1" class="sv-chip-t"/>
+<text x="300" y="112" class="sv-sub sv-tx-t">GF220 凝膠</text>
+<line x1="306" y1="128" x2="306" y2="176" class="sv-line sv-k sv-thin" marker-start="url(#m4k)" marker-end="url(#m4k)"/>
+<text x="316" y="148" class="sv-sub">抓取位置</text><text x="316" y="164" class="sv-sub">中央、沿手指 ±3 mm</text>
+<line x1="102" y1="196" x2="148" y2="196" class="sv-line sv-a sv-w2" marker-end="url(#m4a)"/>
+<line x1="338" y1="196" x2="292" y2="196" class="sv-line sv-a sv-w2" marker-end="url(#m4a)"/>
+<text x="96" y="192" text-anchor="end" class="sv-sub">夾持力 G</text><text x="96" y="208" text-anchor="end" class="sv-sub">每指 6–20 N</text>
+<circle cx="220" cy="226" r="4" class="sv-chip-k"/>
+<line x1="226" y1="226" x2="432" y2="226" class="sv-line sv-g sv-dash"/>
+<rect x="432" y="212" width="44" height="28" rx="4" class="sv-box sv-k"/><circle cx="432" cy="226" r="6" class="sv-box sv-k"/>
+<text x="454" y="262" text-anchor="middle" class="sv-sub">外部相機＋標記點</text><text x="454" y="278" text-anchor="middle" class="sv-sub">（或千分錶）量手中位移</text>
+<line x1="220" y1="246" x2="220" y2="264" class="sv-line sv-f sv-w3"/>
+<rect x="150" y="264" width="140" height="40" rx="5" class="sv-box sv-f"/>
+<text x="220" y="289" text-anchor="middle" class="sv-sub">推拉力計＋絲桿台</text>
+<line x1="128" y1="228" x2="128" y2="296" class="sv-line sv-f sv-w2" marker-start="url(#m4f)" marker-end="url(#m4f)"/>
+<text x="118" y="236" text-anchor="end" class="sv-sub">推回手裡</text>
+<text x="118" y="266" text-anchor="end" class="sv-sub">階梯加力</text>
+<text x="118" y="296" text-anchor="end" class="sv-sub">拉出手外</text>
+<text x="580" y="22" class="sv-head">B1a：每加一級就放鬆，看有沒有回來</text>
+<line x1="600" y1="130" x2="600" y2="34" class="sv-line sv-k sv-thin" marker-end="url(#m4k)"/>
+<line x1="600" y1="130" x2="936" y2="130" class="sv-line sv-k sv-thin" marker-end="url(#m4k)"/>
+<text x="608" y="44" class="sv-sub">軸向力</text>
+<circle cx="664" cy="260" r="3.4" class="sv-mk-t"/>
+<circle cx="722" cy="260" r="3.4" class="sv-mk-t"/>
+<circle cx="780" cy="259" r="3.4" class="sv-mk-t"/>
+<circle cx="838" cy="258" r="3.4" class="sv-mk-t"/>
+<circle cx="896" cy="224" r="3.4" class="sv-mk-t"/>
+<path d="M600,130 L616,130 L622,108 H648 L654,130 L674,130 L680,94 H706 L712,130 L732,130 L738,80 H764 L770,130 L790,130 L796,66 H822 L828,130 L848,130 L854,52 H880 L886,130 H926" class="sv-line sv-f sv-w2"/>
+<line x1="600" y1="260" x2="600" y2="160" class="sv-line sv-k sv-thin" marker-end="url(#m4k)"/>
+<line x1="600" y1="260" x2="936" y2="260" class="sv-line sv-k sv-thin" marker-end="url(#m4k)"/>
+<text x="608" y="170" class="sv-sub">手中位移</text>
+<line x1="600" y1="236" x2="930" y2="236" class="sv-line sv-m sv-thin sv-dash"/>
+<text x="612" y="229" class="sv-sub">0.3 mm</text>
+<path d="M600,260 L616,260 L622,250 H648 L654,260 L674,260 L680,243 H706 L712,260 L732,260 L738,236 H764 L770,259 L790,259 L796,229 H822 L828,258 L848,258 L854,198 H880 L886,224 H926" class="sv-line sv-v sv-w2"/>
+<text x="926" y="60" text-anchor="end" class="sv-sub">F_slip</text>
+<text x="934" y="276" text-anchor="end" class="sv-sub">時間</text>
+<text x="600" y="300" class="sv-txt">受力時的位移含凝膠變形，不算滑移</text>
+<circle cx="606" cy="318" r="3.4" class="sv-mk-t"/>
+<text x="616" y="322" class="sv-sub">放鬆後的讀數。第一次超過 0.3 mm 的那一級就是 F_slip</text>
+</svg></div>
+<figcaption>圖 7 · B1 的架設與判定。左：夾爪固定在台座，兩指的 GF220 凝膠（橘）夾住插頭；推拉力計沿插頭軸向推（把插頭推回手裡＝插入時的受力方向）或拉（拉出手外＝拔出時的受力方向）。右：每加一級就放鬆一次。受力時的位移包含凝膠變形，模擬在 28.9 N 時就有 0.39 mm，卻完全沒有滑；所以只看放鬆後的讀數（橘點）。</figcaption>
+</figure>
+<p>受力時的位移也要留著：它除以力就是凝膠的剛性，可以直接和模擬的 0.39 mm（28.9 N）比。</p>
+
+<h3>B 段通過標準</h3>
+<div class="tbl"><table>
+<thead><tr><th>項目</th><th>通過標準</th></tr></thead>
+<tbody>
+<tr><td>夾持力</td><td>存在一個夾持力 G*（每指 ≤ 20 N），在插入和拔出兩個方向都滿足 F_slip ≥ 1.5 × A 段 p95 峰值力，10/10 次</td></tr>
+<tr><td>GF220 滑動偵測</td><td>用 B1b：滑動量（扣掉凝膠變形）到 0.5 mm 前 ≥ 100 ms 發出警報，滑動試次中 ≥ 9/10；在 80% F_slip 下持壓不滑時，誤報 ≤ 1/10</td></tr>
+</tbody>
+</table></div>
+<h3 id="calc">先算算看：1.5 倍餘裕做得到嗎</h3>
+<p>「撐得住 1.5 倍峰值」這個標準，在每指 20 N 的限制下，只有峰值低於 26.7 N 才可能做到。現有的量測平均就有 34.0 N。所以 A 段量完要馬上回來看這裡。</p>
+<div class="calc">
+<div class="in">
+<label>插入峰值 p95 <output id="o1"></output><input id="i1" type="range" min="10" max="50" step="0.1" value="40.7"></label>
+<label>每指夾持力 <output id="o2"></output><input id="i2" type="range" min="5" max="20" step="0.5" value="20"></label>
+<label>摩擦係數 <output id="o3"></output><input id="i3" type="range" min="0.3" max="2" step="0.05" value="1"></label>
+<label>餘裕倍數 <output id="o4"></output><input id="i4" type="range" min="1" max="1.5" step="0.05" value="1.5"></label>
+</div>
+<div class="out"><svg id="bars" viewBox="0 0 560 122" role="img" aria-label="需要的力、夾得住的力、感測器標示上限"></svg><p id="need" class="sub"></p><p id="say" aria-live="polite"></p></div>
+</div>
+<p class="sub">預設的 40.7 N 是手持量測 20 次的最大值，先拿來代替 p95。摩擦係數 1.0 是假設。</p>
+<p>做不到時有三條路，由你決定：</p>
+<ul>
+<li><strong>在夾爪加擋肩（建議）</strong>：讓硬的擋塊頂住插頭尾端，插入力不再靠摩擦。拔出只有約 13 N，摩擦足夠。</li>
+<li>問原廠 20 N 是量程還是損壞上限；若只是量程，可以夾更緊。</li>
+<li>降低餘裕倍數，接受偶爾會滑，並靠 GF220 發現。</li>
+</ul>
+<h3>滑動指標與 D0</h3>
+<p>滑動指標事先固定，不用訓練：marker 位移場扣掉剛體平移和旋轉後的殘差（GelSlim 的做法），或外圈和中央位移的比值。</p>
+<p>B1 的台架架好後，接著做 D0（約 30 分鐘，見 D 段）；D0 的結果可能要求調整抓取位置，調整後的抓法要回頭用 B1 確認不會滑。</p>
+
+
+
+<h2 id="c"><span class="k t">C</span> GF220 能否判讀鬆力、轉正、換邊（台架）</h2>
+<p class="use"><b>換掉模擬的</b>凝膠沒有殘留也沒有潛變（假設）。實機放開後影像還殘留 15–21%。</p>
+<p>前置條件：</p>
+<ul>
+<li>E 段已完成。同事的 T6 九宮格和 T8 切向力測試若已經有原始影像和力，可以直接當 E 段的資料；</li>
+<li>使用 B 段的抓法和 G*；</li>
+<li>特徵一律在 SDK 拉正後的影像座標上計算。</li>
+</ul>
+<h3>C1 歪斜力矩的方向（轉正）</h3>
+<ul>
+<li><strong>架設</strong>：夾住插頭，或尖端帶槓桿銷的 HDMI 形狀剛性模型。在距手指中心 L = 10 mm、20 mm 處，用推拉力計橫向加力，產生兩個歪斜軸的力矩：
+  <ul><li>軸 1：力在指面平面內、垂直於插頭軸；</li><li>軸 2：力垂直於指面。</li></ul></li>
+<li><strong>大小</strong>：涵蓋 A2 量到的卡住力矩，先暫定 20、50、100 N·mm，A2 之後再調整。</li>
+<li><strong>重複</strong>：每個（軸、正負、大小、L）組合 10 次；只算 L = 10 mm 共 120 次。</li>
+<li><strong>特徵</strong>：事先固定，不用學習。
+  <ul><li>每指的接觸重心（深度重心）沿插頭軸的位移；</li><li>每指 marker 場的旋度；</li><li>左右指的差。</li></ul></li>
+<li><strong>通過</strong>：
+  <ul><li>中、高兩個大小下，兩個軸的正負判對率都 ≥ 95%，判斷規則用同一條；</li><li>三個大小的排序一致（Spearman ρ ≥ 0.9）；</li><li>不要求力矩的絕對值。</li></ul></li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 400" role="img" aria-label="C1：在距手指中心 L 處橫向加力 F，產生力矩 M = F × L。軸 1 的力在指面平面內，預期 marker 場出現旋轉，旋向隨 M 的正負改變；軸 2 的力垂直於指面，預期兩指的接觸重心沿插頭軸往相反方向移動。">
+<defs>
+<marker id="m6k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker>
+<marker id="m6f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-f"/></marker>
+<marker id="m6t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-t"/></marker>
+</defs>
+<text x="20" y="22" class="sv-head">軸 1：力在指面平面內（正視指面）</text>
+<rect x="70" y="40" width="110" height="150" rx="6" class="sv-band-a sv-a"/>
+<rect x="85" y="62" width="80" height="96" rx="4" class="sv-band-t sv-t"/>
+<rect x="105" y="48" width="40" height="152" rx="3" class="sv-band-v sv-v sv-half"/>
+<rect x="113" y="200" width="24" height="30" rx="2" class="sv-chip-v"/>
+<line x1="117" y1="110" x2="133" y2="110" class="sv-line sv-k sv-thin"/><line x1="125" y1="102" x2="125" y2="118" class="sv-line sv-k sv-thin"/>
+<path d="M99,110 A26,26 0 0 1 151,110" class="sv-line sv-k" marker-end="url(#m6k)"/>
+<line x1="184" y1="222" x2="139" y2="222" class="sv-line sv-f sv-w2" marker-end="url(#m6f)"/>
+<text x="190" y="226" class="sv-txt">F</text>
+<line x1="56" y1="110" x2="100" y2="110" class="sv-line sv-g sv-thin sv-dot"/>
+<line x1="56" y1="222" x2="112" y2="222" class="sv-line sv-g sv-thin sv-dot"/>
+<line x1="60" y1="110" x2="60" y2="222" class="sv-line sv-k sv-thin" marker-start="url(#m6k)" marker-end="url(#m6k)"/>
+<text x="50" y="170" text-anchor="end" class="sv-txt">L</text>
+<text x="125" y="256" text-anchor="middle" class="sv-txt">M = F × L</text>
+<text x="125" y="274" text-anchor="middle" class="sv-sub">20、50、100 N·mm（A2 後調整）</text>
+<text x="270" y="22" class="sv-head">軸 2：力垂直於指面（側視）</text>
+<rect x="330" y="40" width="20" height="150" rx="3" class="sv-band-a sv-a"/>
+<rect x="420" y="40" width="20" height="150" rx="3" class="sv-band-a sv-a"/>
+<rect x="350" y="70" width="6" height="80" class="sv-chip-t"/><rect x="414" y="70" width="6" height="80" class="sv-chip-t"/>
+<rect x="356" y="48" width="58" height="152" rx="3" class="sv-band-v sv-v"/>
+<rect x="373" y="200" width="24" height="30" rx="2" class="sv-chip-v"/>
+<line x1="377" y1="110" x2="393" y2="110" class="sv-line sv-k sv-thin"/><line x1="385" y1="102" x2="385" y2="118" class="sv-line sv-k sv-thin"/>
+<line x1="456" y1="222" x2="399" y2="222" class="sv-line sv-f sv-w2" marker-end="url(#m6f)"/>
+<text x="462" y="226" class="sv-txt">F</text>
+<line x1="306" y1="110" x2="372" y2="110" class="sv-line sv-g sv-thin sv-dot"/>
+<line x1="306" y1="222" x2="372" y2="222" class="sv-line sv-g sv-thin sv-dot"/>
+<line x1="310" y1="110" x2="310" y2="222" class="sv-line sv-k sv-thin" marker-start="url(#m6k)" marker-end="url(#m6k)"/>
+<text x="300" y="170" text-anchor="end" class="sv-txt">L</text>
+<text x="385" y="256" text-anchor="middle" class="sv-txt">L = 10、20 mm</text>
+<text x="385" y="274" text-anchor="middle" class="sv-sub">每種大小 × 正負</text>
+<text x="550" y="22" class="sv-head">預期訊號（C1 要驗證的假設）</text>
+<text x="550" y="86" class="sv-ttl">軸 1</text><text x="550" y="106" class="sv-sub">marker 場旋度</text><text x="550" y="124" class="sv-sub">（每指各算）</text>
+<rect x="690" y="50" width="70" height="90" rx="5" class="sv-band-t sv-t"/>
+<rect x="800" y="50" width="70" height="90" rx="5" class="sv-band-t sv-t"/>
+<g class="sv-mk-g">
+<circle cx="704" cy="64" r="2"/><circle cx="725" cy="64" r="2"/><circle cx="746" cy="64" r="2"/><circle cx="704" cy="126" r="2"/><circle cx="725" cy="126" r="2"/><circle cx="746" cy="126" r="2"/>
+<circle cx="814" cy="64" r="2"/><circle cx="835" cy="64" r="2"/><circle cx="856" cy="64" r="2"/><circle cx="814" cy="126" r="2"/><circle cx="835" cy="126" r="2"/><circle cx="856" cy="126" r="2"/>
+</g>
+<path d="M703,95 A22,22 0 1 1 725,117" class="sv-line sv-t sv-w2" marker-end="url(#m6t)"/>
+<path d="M857,95 A22,22 0 1 0 835,117" class="sv-line sv-t sv-w2" marker-end="url(#m6t)"/>
+<text x="725" y="158" text-anchor="middle" class="sv-txt">+M</text><text x="835" y="158" text-anchor="middle" class="sv-txt">−M</text>
+<text x="550" y="236" class="sv-ttl">軸 2（+M 時）</text><text x="550" y="256" class="sv-sub">接觸重心沿插頭軸</text><text x="550" y="274" class="sv-sub">−M 時方向相反</text>
+<rect x="690" y="200" width="70" height="90" rx="5" class="sv-band-t sv-t"/>
+<rect x="800" y="200" width="70" height="90" rx="5" class="sv-band-t sv-t"/>
+<ellipse cx="725" cy="245" rx="20" ry="32" class="sv-box sv-t"/><ellipse cx="835" cy="245" rx="20" ry="32" class="sv-box sv-t"/>
+<line x1="725" y1="245" x2="725" y2="268" class="sv-line sv-k sv-w2" marker-end="url(#m6k)"/><circle cx="725" cy="245" r="3" class="sv-chip-k"/>
+<line x1="835" y1="245" x2="835" y2="222" class="sv-line sv-k sv-w2" marker-end="url(#m6k)"/><circle cx="835" cy="245" r="3" class="sv-chip-k"/>
+<text x="725" y="310" text-anchor="middle" class="sv-sub">左指：重心往尖端</text><text x="835" y="310" text-anchor="middle" class="sv-sub">右指：重心往後端</text>
+<line x1="900" y1="206" x2="900" y2="284" class="sv-line sv-g sv-thin" marker-end="url(#m6k)"/>
+<text x="908" y="212" class="sv-sub">後端</text><text x="908" y="288" class="sv-sub">尖端</text>
+<rect x="20" y="334" width="920" height="56" rx="8" class="sv-box sv-f"/>
+<text x="36" y="358" class="sv-txt">通過：中、高兩個大小下兩軸的正負判對都 ≥ 95%（同一條規則）；三個大小的排序一致（Spearman ρ ≥ 0.9）；不要求力矩絕對值。</text>
+<text x="36" y="379" class="sv-sub">次數：每個（軸、正負、大小、L）組合 10 次；只算 L = 10 mm 共 120 次。</text>
+</svg></div>
+<figcaption>圖 8 · C1 的加力方式與預期訊號。左：在距手指中心 L 的位置橫向加力 F，產生歪斜力矩 M = F × L；軸 1 的力在指面平面內（正視指面），軸 2 的力垂直於指面（側視兩指）。右：事先寫好的預期——軸 1 讓 marker 場旋轉，旋向隨 M 的正負改變；軸 2 的力把尖端推向左指，插頭繞夾持中心微轉，靠尖端的一段壓左指、靠後端的一段壓右指，所以兩指的接觸重心沿插頭軸往相反方向移動。這些是待驗證的假設，C1 量的就是它們在實機上是否成立、是否穩定。</figcaption>
+</figure>
+
+<h3>C2 卸力確認（鬆力）</h3>
+<ul>
+<li><strong>加力</strong>：沿插入方向加 5、10、20、30 N（在 G* 不滑的範圍內），持壓 3 s，先降到峰值的 25%，再降到 0。每個大小 10 次。</li>
+<li><strong>潛變</strong>：10 N 持壓 60 s。</li>
+</ul>
+<div class="tbl"><table>
+<thead><tr><th>項目</th><th>通過標準</th></tr></thead>
+<tbody>
+<tr><td>「已卸到 ≤ 25% 峰值」的判斷</td><td>推拉力計到達該值後 200 ms 內判對，≥ 95% 的循環</td></tr>
+<tr><td>完全放開後的殘差</td><td>1 s 內 ≤ 峰值的 10%</td></tr>
+<tr><td>60 s 潛變</td><td>≤ 10%</td></tr>
+</tbody>
+</table></div>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 280" role="img" aria-label="C2：推拉力計加到峰值 P、持壓 3 s、降到 0.25 P、再放開。GF220 特徵要在推拉力計到達 0.25 P 後 200 ms 內判出已卸力，放開後 1 s 內殘差 ≤ 0.1 P；另做 10 N 持壓 60 s，GF220 特徵漂移 ≤ 10%。">
+<defs><marker id="m7k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<text x="20" y="22" class="sv-head">卸力循環（P = 5、10、20、30 N，各 10 次）</text>
+<line x1="60" y1="200" x2="60" y2="36" class="sv-line sv-k sv-thin" marker-end="url(#m7k)"/>
+<line x1="60" y1="200" x2="576" y2="200" class="sv-line sv-k sv-thin" marker-end="url(#m7k)"/>
+<text x="68" y="46" class="sv-sub">力</text><text x="574" y="216" text-anchor="end" class="sv-sub">時間</text>
+<line x1="60" y1="70" x2="120" y2="70" class="sv-line sv-g sv-thin sv-dot"/>
+<line x1="60" y1="167.5" x2="250" y2="167.5" class="sv-line sv-g sv-thin sv-dot"/>
+<text x="52" y="74" text-anchor="end" class="sv-sub">P</text><text x="52" y="172" text-anchor="end" class="sv-sub">0.25 P</text>
+<path d="M60,200 L120,70 H240 L250,167.5 H360 L370,200 H560" class="sv-line sv-k sv-w2"/>
+<path d="M60,200 L124,76 H244 L262,164 H364 L380,190 C400,196 430,198 470,198.5 H560" class="sv-line sv-t sv-w2 sv-dash"/>
+<text x="180" y="62" text-anchor="middle" class="sv-sub">持壓 3 s</text>
+<line x1="400" y1="56" x2="424" y2="56" class="sv-line sv-k sv-w2"/><text x="430" y="60" class="sv-sub">推拉力計（參考）</text>
+<line x1="400" y1="78" x2="424" y2="78" class="sv-line sv-t sv-w2 sv-dash"/><text x="430" y="82" class="sv-sub">GF220 特徵</text>
+<line x1="250" y1="130" x2="250" y2="210" class="sv-line sv-k sv-thin sv-dash"/>
+<line x1="250" y1="150" x2="262" y2="150" class="sv-line sv-t sv-w2"/>
+<text x="270" y="146" class="sv-sub">到達 0.25 P 後 ≤ 200 ms 內判出「已卸力」</text>
+<line x1="370" y1="180" x2="370" y2="258" class="sv-line sv-k sv-thin sv-dash"/>
+<line x1="370" y1="252" x2="430" y2="252" class="sv-line sv-k sv-thin" marker-start="url(#m7k)" marker-end="url(#m7k)"/>
+<text x="438" y="256" class="sv-sub">放開後 1 s 內殘差 ≤ 0.1 P</text>
+<text x="620" y="22" class="sv-head">潛變（10 N 持壓 60 s）</text>
+<line x1="650" y1="200" x2="650" y2="36" class="sv-line sv-k sv-thin" marker-end="url(#m7k)"/>
+<line x1="650" y1="200" x2="936" y2="200" class="sv-line sv-k sv-thin" marker-end="url(#m7k)"/>
+<text x="658" y="46" class="sv-sub">讀數</text>
+<rect x="660" y="87" width="240" height="26" class="sv-band-g"/>
+<line x1="660" y1="100" x2="900" y2="100" class="sv-line sv-k sv-w2"/>
+<path d="M660,100 C720,104 800,108 900,110" class="sv-line sv-t sv-w2 sv-dash"/>
+<text x="906" y="104" class="sv-sub">±10%</text>
+<text x="660" y="216" class="sv-sub">0</text><text x="900" y="216" text-anchor="middle" class="sv-sub">60 s</text>
+<text x="780" y="244" text-anchor="middle" class="sv-sub">GF220 特徵在 60 s 內的漂移要留在 ±10% 帶內</text>
+</svg></div>
+<figcaption>圖 9 · C2 的加力曲線與判定點。左：白線是推拉力計（參考），橘虛線是 GF220 特徵。白線到達 0.25 P 後 200 ms 內，GF220 要判出「已卸力」；完全放開後 1 s 內，GF220 特徵要回到 0.1 P 以下。右：10 N 持壓 60 s，GF220 特徵的漂移要留在 ±10% 帶內，否則「持壓多久」會被誤讀成「卸了多少」。</figcaption>
+</figure>
+
+<p>放開後 1 s 的殘差若超過 10%，模擬的凝膠就要加上黏彈性；現在的模型一放開就完全回復。</p>
+
+<h3>C3 方向翻轉（換邊）</h3>
+<ul>
+<li><strong>加力順序</strong>：+M → 0 → −M，以及 +M 直接到 −M；有卸力和沒卸力各做。每個軸 20 組。</li>
+<li><strong>通過</strong>：
+  <ul><li>參考力矩換號後 ≤ 100 ms（3 幀）內判出翻轉，≥ 95% 的序列；</li><li>力矩維持同號時，誤判翻轉 ≤ 1/20。</li></ul></li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 290" role="img" aria-label="C3：兩種加力順序，+M 經過 0 到 −M，以及 +M 直接到 −M；GF220 判出的正負要在參考力矩換號後 100 ms 內跟著翻轉，維持同號時不可誤判翻轉。">
+<defs><marker id="m8k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<text x="20" y="22" class="sv-head">順序 1：+M → 0 → −M</text>
+<line x1="60" y1="100" x2="450" y2="100" class="sv-line sv-g sv-thin sv-dot"/>
+<text x="52" y="64" text-anchor="end" class="sv-sub">+M</text><text x="52" y="104" text-anchor="end" class="sv-sub">0</text><text x="52" y="144" text-anchor="end" class="sv-sub">−M</text>
+<path d="M60,100 L80,60 H180 L190,100 H260 L270,140 H440" class="sv-line sv-k sv-w2"/>
+<text x="60" y="174" class="sv-sub">GF220 判出的正負</text>
+<rect x="84" y="182" width="110" height="22" class="sv-band-v"/><text x="139" y="198" text-anchor="middle" class="sv-txt">＋</text>
+<rect x="194" y="182" width="92" height="22" class="sv-band-g"/><text x="240" y="198" text-anchor="middle" class="sv-txt">0</text>
+<rect x="286" y="182" width="154" height="22" class="sv-band-t"/><text x="363" y="198" text-anchor="middle" class="sv-txt">−</text>
+<line x1="270" y1="50" x2="270" y2="216" class="sv-line sv-k sv-thin sv-dash"/>
+<line x1="270" y1="224" x2="286" y2="224" class="sv-line sv-k sv-thin"/>
+<text x="278" y="244" text-anchor="middle" class="sv-sub">≤ 100 ms</text>
+<text x="490" y="22" class="sv-head">順序 2：+M 直接到 −M</text>
+<line x1="530" y1="100" x2="920" y2="100" class="sv-line sv-g sv-thin sv-dot"/>
+<text x="522" y="64" text-anchor="end" class="sv-sub">+M</text><text x="522" y="104" text-anchor="end" class="sv-sub">0</text><text x="522" y="144" text-anchor="end" class="sv-sub">−M</text>
+<path d="M530,100 L550,60 H660 L680,140 H910" class="sv-line sv-k sv-w2"/>
+<text x="530" y="174" class="sv-sub">GF220 判出的正負</text>
+<rect x="554" y="182" width="132" height="22" class="sv-band-v"/><text x="620" y="198" text-anchor="middle" class="sv-txt">＋</text>
+<rect x="686" y="182" width="224" height="22" class="sv-band-t"/><text x="798" y="198" text-anchor="middle" class="sv-txt">−</text>
+<line x1="670" y1="50" x2="670" y2="216" class="sv-line sv-k sv-thin sv-dash"/>
+<line x1="670" y1="224" x2="686" y2="224" class="sv-line sv-k sv-thin"/>
+<text x="678" y="244" text-anchor="middle" class="sv-sub">≤ 100 ms</text>
+<text x="20" y="276" class="sv-sub">每個軸 20 組，有卸力、沒卸力各做。換號後 ≤ 100 ms（3 幀）內判出翻轉，≥ 95% 的序列；維持同號時誤判翻轉 ≤ 1/20。</text>
+</svg></div>
+<figcaption>圖 10 · C3 的兩種加力順序。白線是推拉力計施加的參考力矩，下方色條是 GF220 判出的正負（藍＝正、灰＝零、橘＝負）。參考力矩一換號（虛線），GF220 的判讀要在 100 ms（約 3 幀）內跟著翻轉；力矩維持同號的時段不可出現翻轉。</figcaption>
+</figure>
+
+
+
+<h2 id="d"><span class="k t">D</span> 抓取壓痕讀不讀得出插頭在手中的位置和角度（台架）</h2>
+<p class="use"><b>換掉模擬的</b>壓痕裡看得到什麼。模擬預測只看得到膠殼後緣的一條線，因為膠殼寬 20.5 mm，比凝膠的 19.8 mm 寬。</p>
+<p>平行夾爪夾住扁平外殼時，夾緊方向的位移和朝墊片的歪斜被機構固定，會變的是墊片平面內的三個量：平面內轉角、沿插頭軸的位置、橫越插頭寬度的位置。壓痕原則上看得到這三個量，前提是凝膠裡要有外殼的邊或特徵；外殼平面若蓋滿凝膠（GF220 凝膠 30 × 20 mm），就沒有資訊可讀。所以 D0 先確認看不看得到，看得到才做 D1 量精度。</p>
+
+<h3>D0 可見性（約 30 分鐘，B1 台架架好後做）</h3>
+<ul>
+<li><strong>架設</strong>：B1 的台架和抓法；夾持力用 G*，B 段還沒定出 G* 時先用 10 N。三種抓取位置（中央、沿手指 ±3 mm）各夾 3 次，每次夾取前重新歸零。</li>
+<li><strong>看什麼</strong>：SDK 拉正後的影像和背景的差值影像，以及深度圖。標出看得到的外殼特徵：前端台階（外殼接金屬殼的那條邊）、兩條側邊、表面紋路或字樣。</li>
+<li><strong>判定</strong>：特徵要在每次夾取都連續 30 幀看得到，位置抖動 ≤ 2 px。
+  <ul>
+  <li>台階和兩條側邊都看得到：三個量都能讀，做 D1。</li>
+  <li>只看得到台階：只能讀轉角和軸向位置，橫向交給相機，做 D1。模擬預測會是這一種，但看到的是膠殼後緣。</li>
+  <li>台階看不到或時有時無：不做 D1，放棄絕對姿態；卸力後的相對比對也要靠邊，同樣不做，觸覺只做接觸和滑動事件。可以先試著移動抓取位置讓台階落進凝膠，但新抓法要回頭用 B1 確認不會滑。</li>
+  </ul></li>
+<li><strong>注意</strong>：指尖側的解析度只有出線側的一半左右；台階若落在指尖側，抖動會比較大。</li>
+<li><strong>記錄</strong>：每次夾取的原始影像、差值影像、深度圖、標出的特徵位置。</li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 345" role="img" aria-label="D0 的三種可能結果：外殼比凝膠窄時，前端台階和兩條側邊都看得到，三個量都能讀；外殼蓋滿凝膠寬度時只看得到台階，只能讀轉角和軸向位置；台階落在凝膠外時整片是平面，沒有邊可讀，不做 D1。">
+<text x="20" y="22" class="sv-head">正視指面・橘框＝GF220 凝膠 30 × 20 mm・粗橘線＝壓痕裡看得到的外殼邊・深藍＝金屬殼</text>
+<text x="20" y="48" class="sv-ttl">情況 1：外殼比凝膠窄</text>
+<text x="44" y="90" text-anchor="end" class="sv-sub">出線側</text><text x="44" y="256" text-anchor="end" class="sv-sub">指尖側</text>
+<rect x="80" y="62" width="80" height="158" rx="3" class="sv-band-v sv-v"/>
+<rect x="96" y="220" width="48" height="62" rx="2" class="sv-chip-v"/>
+<rect x="60" y="76" width="120" height="180" rx="3" class="sv-line sv-t"/>
+<line x1="80" y1="76" x2="80" y2="220" class="sv-line sv-t sv-w3"/><line x1="160" y1="76" x2="160" y2="220" class="sv-line sv-t sv-w3"/>
+<line x1="80" y1="220" x2="160" y2="220" class="sv-line sv-t sv-w3"/>
+<line x1="164" y1="140" x2="190" y2="140" class="sv-line sv-g sv-thin"/><text x="196" y="144" class="sv-sub">側邊：橫向位置</text>
+<line x1="164" y1="220" x2="190" y2="220" class="sv-line sv-g sv-thin"/><text x="196" y="224" class="sv-sub">台階：轉角＋軸向</text>
+<rect x="40" y="306" width="240" height="26" rx="13" class="sv-chip-f"/><text x="160" y="324" text-anchor="middle" class="sv-chiptxt">三個量都看得到 → 做 D1</text>
+<text x="340" y="48" class="sv-ttl">情況 2：外殼蓋滿凝膠寬度</text>
+<text x="364" y="90" text-anchor="end" class="sv-sub">出線側</text><text x="364" y="256" text-anchor="end" class="sv-sub">指尖側</text>
+<rect x="370" y="62" width="140" height="158" rx="3" class="sv-band-v sv-v"/>
+<rect x="416" y="220" width="48" height="62" rx="2" class="sv-chip-v"/>
+<rect x="380" y="76" width="120" height="180" rx="3" class="sv-line sv-t"/>
+<line x1="380" y1="220" x2="500" y2="220" class="sv-line sv-t sv-w3"/>
+<text x="518" y="136" class="sv-sub">側邊在凝膠外</text><text x="518" y="154" class="sv-sub">→ 橫向交給相機</text>
+<text x="518" y="224" class="sv-sub">台階：轉角＋軸向</text>
+<rect x="360" y="306" width="240" height="26" rx="13" class="sv-chip-t"/><text x="480" y="324" text-anchor="middle" class="sv-chiptxt">只有轉角＋軸向 → 做 D1</text>
+<text x="660" y="48" class="sv-ttl">情況 3：台階落在凝膠外</text>
+<text x="684" y="90" text-anchor="end" class="sv-sub">出線側</text><text x="684" y="256" text-anchor="end" class="sv-sub">指尖側</text>
+<rect x="690" y="62" width="140" height="208" rx="3" class="sv-band-v sv-v"/>
+<rect x="736" y="270" width="48" height="26" rx="2" class="sv-chip-v"/>
+<rect x="700" y="76" width="120" height="180" rx="3" class="sv-line sv-t"/>
+<text x="838" y="136" class="sv-sub">整片平面</text><text x="838" y="154" class="sv-sub">沒有邊可讀</text>
+<rect x="680" y="306" width="240" height="26" rx="13" class="sv-chip-m"/><text x="800" y="324" text-anchor="middle" class="sv-chiptxt">看不到 → 不做 D1</text>
+</svg></div>
+<figcaption>圖 11 · D0 的三種可能結果（正視指面，比例示意）。橘框是 GF220 凝膠，粗橘線是壓痕裡看得到的外殼邊。情況 1：外殼比凝膠窄，台階給轉角和軸向位置，兩條側邊給橫向位置。情況 2：外殼蓋滿凝膠寬度，只剩台階，橫向交給相機。情況 3：台階落在凝膠外，整片是平面，沒有邊可讀，絕對姿態和卸力後的相對比對都做不了。出線側的解析度高，指尖側約只有一半。</figcaption>
+</figure>
+
+<h3>D1 已知轉角與偏移的精度（約半天）</h3>
+<ul>
+<li><strong>架設</strong>：3D 列印定位治具把插頭擺到已知姿態，夾爪以 G* 閉合後移開治具。真值用外部相機量閉合後的實際姿態：插頭上貼兩個相距 ≥ 25 mm 的標記點（一個在手指上方的外殼、一個在指尖下方的金屬殼），相機每像素 ≤ 0.03 mm；治具的標稱值只用來分組。</li>
+<li><strong>姿態</strong>（共 15 組，每組重抓 5 次，共 75 次夾取）：
+  <ul>
+  <li>轉角掃描（軸向 0 mm）：0、±2、±5、±10°；</li>
+  <li>軸向偏移掃描（轉角 0°）：±1、±2 mm；</li>
+  <li>組合：(±5°, ±2 mm) 四個角；</li>
+  <li>D0 看得到側邊時，另加橫向 ±1 mm。</li>
+  </ul></li>
+<li><strong>D1a 絕對姿態的判讀</strong>：規則事先固定，不訓練。在差值影像上用梯度加直線擬合找台階；轉角讀數＝台階直線的方向，軸向讀數＝台階到基準線的距離；看得到側邊時，用同樣方法讀橫向。每次夾取取夾穩後 10 幀的平均。基準線用 0°、0 mm 那組的壓痕定一次，之後鎖定。</li>
+<li><strong>D1b 卸力後的相對變化</strong>：
+  <ul>
+  <li>轉動：每組挑 1 次夾取，在插頭尖端側推，讓插頭在手中轉 0.2–1°（外部相機看到就停），卸力後和基準壓痕比對，讀相對轉角；</li>
+  <li>軸向位移：沿用 B1 的滑動試次（手中位移到 0.5 mm 就停），卸力後同樣比對；</li>
+  <li>對照：10 次不推、只持壓 60 s 再卸力，看誤報。</li>
+  </ul></li>
+<li><strong>記錄</strong>：每次夾取的影像、讀數、外部相機的真值。</li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 384" role="img" aria-label="D1：治具把插頭擺成已知轉角和偏移，夾爪閉合後移開治具，外部相機看兩個標記點量真值；GF220 差值影像上擬合台階直線，方向給轉角讀數、到基準線的距離給軸向讀數；D1a 絕對姿態要求轉角誤差 p95 不超過 1 度、位置不超過 0.3 毫米，D1b 卸力後的相對變化要求 0.3 度或 0.2 毫米的變化十次判出九次以上。">
+<defs>
+<marker id="m11k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker>
+<marker id="m11s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker>
+</defs>
+<text x="20" y="22" class="sv-head">架設（正視指面，轉角放大畫）</text>
+<rect x="110" y="80" width="140" height="200" rx="6" class="sv-band-a sv-a"/>
+<g transform="rotate(8,180,220)"><rect x="140" y="60" width="80" height="160" rx="3" class="sv-band-v sv-v"/><rect x="156" y="220" width="48" height="62" rx="2" class="sv-chip-v"/></g>
+<rect x="120" y="90" width="120" height="180" rx="3" class="sv-line sv-t"/>
+<line x1="180" y1="36" x2="180" y2="300" class="sv-line sv-g sv-thin sv-dash"/>
+<line x1="180" y1="36" x2="180" y2="300" transform="rotate(8,180,220)" class="sv-line sv-v sv-thin sv-dash"/>
+<path d="M180,45 A175,175 0 0,1 204.4,46.7" class="sv-line sv-k sv-thin"/><text x="210" y="44" class="sv-sub">θ（治具）</text>
+<circle cx="200.9" cy="71.5" r="4.5" class="sv-box sv-k"/><circle cx="172.8" cy="271.5" r="4.5" class="sv-box sv-k"/>
+<line x1="207" y1="74" x2="256" y2="74" class="sv-line sv-g sv-thin"/><text x="262" y="78" class="sv-sub">標記點 A（外殼，手指上方）</text>
+<line x1="179" y1="273" x2="256" y2="276" class="sv-line sv-g sv-thin"/><text x="262" y="280" class="sv-sub">標記點 B（金屬殼，指尖下方）</text>
+<line x1="106" y1="126" x2="120" y2="126" class="sv-line sv-t sv-thin"/><text x="102" y="130" text-anchor="end" class="sv-sub sv-tx-t">GF220 凝膠</text>
+<text x="102" y="250" text-anchor="end" class="sv-sub">手指（夾爪 C）</text>
+<rect x="330" y="160" width="44" height="28" rx="4" class="sv-box sv-k"/><circle cx="330" cy="174" r="6" class="sv-box sv-k"/>
+<line x1="323" y1="172" x2="206" y2="73" class="sv-line sv-g sv-thin sv-dash"/><line x1="323" y1="176" x2="178" y2="270" class="sv-line sv-g sv-thin sv-dash"/>
+<text x="352" y="206" text-anchor="middle" class="sv-sub">外部相機</text><text x="352" y="222" text-anchor="middle" class="sv-sub">≤ 0.03 mm/px</text>
+<text x="186" y="316" class="sv-sub">手指軸</text><text x="164" y="316" text-anchor="end" class="sv-sub sv-tx-v">插頭軸</text>
+<text x="490" y="22" class="sv-head">判讀與通過標準</text>
+<text x="490" y="44" class="sv-sub">GF220 差值影像（夾穩後 10 幀平均）</text>
+<polygon points="500,52 600,52 600,157 500,143" class="sv-band-v"/>
+<rect x="500" y="52" width="100" height="150" rx="3" class="sv-line sv-t"/>
+<line x1="494" y1="128" x2="606" y2="128" class="sv-line sv-g sv-thin sv-dash"/>
+<line x1="494" y1="142.1" x2="606" y2="157.9" class="sv-line sv-t sv-w2 sv-dash"/>
+<line x1="520" y1="129" x2="520" y2="145" class="sv-line sv-k sv-thin" marker-start="url(#m11s)" marker-end="url(#m11s)"/><text x="514" y="141" text-anchor="end" class="sv-sub">Δ</text>
+<line x1="550" y1="150" x2="598" y2="150" class="sv-line sv-g sv-thin sv-dot"/>
+<path d="M590,150 A40,40 0 0,1 589.6,155.6" class="sv-line sv-k sv-thin"/><text x="578" y="176" class="sv-sub">θ</text>
+<text x="620" y="92" class="sv-txt">轉角讀數 θ＝台階直線的方向</text>
+<text x="620" y="114" class="sv-txt">軸向讀數 Δ＝台階到基準線的距離</text>
+<text x="620" y="138" class="sv-sub">基準線＝0°、0 mm 那組的壓痕，定一次後鎖定</text>
+<text x="620" y="158" class="sv-sub">看得到側邊時，用同樣方法讀橫向</text>
+<text x="620" y="178" class="sv-sub">規則事先固定，不訓練</text>
+<rect x="490" y="222" width="206" height="90" rx="8" class="sv-box sv-f"/>
+<text x="506" y="246" class="sv-ttl">D1a 絕對姿態</text>
+<text x="506" y="268" class="sv-sub">轉角誤差 p95 ≤ 1.0°</text><text x="506" y="286" class="sv-sub">位置誤差 p95 ≤ 0.3 mm</text><text x="506" y="304" class="sv-sub">重抓標準差 ≤ 0.3°、0.1 mm</text>
+<rect x="710" y="222" width="230" height="90" rx="8" class="sv-box sv-f"/>
+<text x="724" y="246" class="sv-ttl">D1b 相對變化（卸力後）</text>
+<text x="724" y="268" class="sv-sub">變化 ≥ 0.3° 或 0.2 mm：判出 ≥ 9/10</text><text x="724" y="286" class="sv-sub">對照組（沒變化）誤報 ≤ 1/10</text><text x="724" y="304" class="sv-sub">相對量誤差 p95 ≤ 0.1°、0.1 mm</text>
+<rect x="25" y="330" width="136" height="40" rx="6" class="sv-box sv-g"/><text x="93" y="346" text-anchor="middle" class="sv-sub">① 治具擺好</text><text x="93" y="362" text-anchor="middle" class="sv-sub">轉角、偏移</text>
+<rect x="177" y="330" width="136" height="40" rx="6" class="sv-box sv-a"/><text x="245" y="346" text-anchor="middle" class="sv-sub">② 夾爪以 G*</text><text x="245" y="362" text-anchor="middle" class="sv-sub">閉合</text>
+<rect x="329" y="330" width="136" height="40" rx="6" class="sv-box sv-g"/><text x="397" y="355" text-anchor="middle" class="sv-sub">③ 移開治具</text>
+<rect x="481" y="330" width="136" height="40" rx="6" class="sv-box sv-k"/><text x="549" y="346" text-anchor="middle" class="sv-sub">④ 外部相機</text><text x="549" y="362" text-anchor="middle" class="sv-sub">量真值</text>
+<rect x="633" y="330" width="136" height="40" rx="6" class="sv-box sv-t"/><text x="701" y="346" text-anchor="middle" class="sv-sub">⑤ GF220 讀</text><text x="701" y="362" text-anchor="middle" class="sv-sub">轉角、位置</text>
+<rect x="785" y="330" width="136" height="40" rx="6" class="sv-box sv-t sv-dash"/><text x="853" y="346" text-anchor="middle" class="sv-sub">⑥ 側推轉 0.2–1°</text><text x="853" y="362" text-anchor="middle" class="sv-sub">卸力後比相對量</text>
+<line x1="161" y1="350" x2="175" y2="350" class="sv-line sv-k sv-thin" marker-end="url(#m11s)"/>
+<line x1="313" y1="350" x2="327" y2="350" class="sv-line sv-k sv-thin" marker-end="url(#m11s)"/>
+<line x1="465" y1="350" x2="479" y2="350" class="sv-line sv-k sv-thin" marker-end="url(#m11s)"/>
+<line x1="617" y1="350" x2="631" y2="350" class="sv-line sv-k sv-thin" marker-end="url(#m11s)"/>
+<line x1="769" y1="350" x2="783" y2="350" class="sv-line sv-k sv-thin" marker-end="url(#m11s)"/>
+</svg></div>
+<figcaption>圖 12 · D1 的架設、判讀與通過標準。左：治具把插頭擺成已知轉角 θ（圖中放大畫成 8°）和軸向偏移後，夾爪閉合、移開治具；外部相機看兩個標記點，量閉合後的實際姿態當真值。右上：在差值影像上擬合台階直線（橘虛線），方向給轉角讀數，到基準線（灰虛線，0°、0 mm 那組）的距離給軸向讀數。右下：D1a（絕對姿態）和 D1b（卸力後的相對變化）的通過標準。下排：每次夾取的程序；⑥ 只在 D1b 做。</figcaption>
+</figure>
+
+<h3>D 段通過標準與用途</h3>
+<div class="tbl"><table>
+<thead><tr><th>項目</th><th>通過標準</th></tr></thead>
+<tbody>
+<tr><td>D1a 轉角</td><td>所有姿態（含 ±10°）的誤差 p95 ≤ 1.0°</td></tr>
+<tr><td>D1a 位置</td><td>軸向（看得到側邊時含橫向）的誤差 p95 ≤ 0.3 mm</td></tr>
+<tr><td>D1a 重複性</td><td>同一姿態重抓 5 次，標準差 ≤ 0.3°、≤ 0.1 mm</td></tr>
+<tr><td>D1b 相對變化</td><td>卸力後 ≥ 0.3° 或 ≥ 0.2 mm 的手中變化，≥ 9/10 判出；對照組誤報 ≤ 1/10；相對量的誤差 p95 ≤ 0.1°、≤ 0.1 mm</td></tr>
+</tbody>
+</table></div>
+<div class="tbl"><table>
+<thead><tr><th>結果</th><th>壓痕的用法</th></tr></thead>
+<tbody>
+<tr><td>D0、D1a、D1b 都通過</td><td>絕對姿態當粗對準：搬運途中先補償手腕，讓腕部相機的對準從小誤差開始；相對變化當手中監控</td></tr>
+<tr><td>D0、D1b 通過，D1a 不通過</td><td>不用絕對姿態；基準壓痕比對當手中監控，加上接觸和滑動事件</td></tr>
+<tr><td>D0 或 D1b 不通過</td><td>觸覺只做接觸和滑動事件（B 段的滑動警報）；手中變化改由腕部相機在卸力時重新量</td></tr>
+</tbody>
+</table></div>
+<p>不論哪一種，絕對對準都交給腕部相機加順應接觸規則；即使 D 段全過，也不拿壓痕取代它們。</p>
+
+
+
+<h3>觸覺在實物上的角色</h3>
+<ul>
+<li>抓取後存一張基準壓痕；之後在卸力時比對相對的轉動和滑動，超過門檻就補償或重抓。卸力後的比對要靠壓痕裡的外殼邊，所以前提是 D0 看得到邊。</li>
+<li>判讀接觸和滑動事件。</li>
+<li>絕對對準交給腕部相機加順應接觸規則。壓痕讀出的絕對姿態最多當粗對準，不能拿來保證插入：
+  <ul>
+  <li>真實 HDMI 每邊間隙約 0.05 mm（插頭 13.9 × 4.45 mm，插座開口 14.00 ± 0.05 × 4.55 mm）；</li>
+  <li>文獻中實機最好的壓痕估計約 0.09 mm／0.32°（DIGIT 夾 USB，零件專用模型，測試點在訓練網格內）；</li>
+  <li>文獻中的實機系統，用壓痕修正後也都還靠順應控制、接觸搜尋或擺動插入。</li>
+  </ul></li>
+<li>不為此開新的模擬：模擬的觸覺影像沒有雜訊，回答不了「實物上看不看得到外殼邊」這個關鍵問題。這件事由 D 段在台架上直接看。</li>
+</ul>
+
+
+
+<h2 id="f"><span class="k p">F</span> 手臂的力、相機位置、尺寸與重量</h2>
+<p class="use"><b>換掉模擬的</b>Fy 和三個力矩的誤差、整圈延遲 20 ms、相機安裝位置，以及插頭重量等估計值。</p>
+<h3>F1 末端力和力矩</h3>
+<p>1223 報告只驗證了位置跟隨模式、一個姿勢下的 Fx 和 Fz。側向力上限和「有沒有插歪」要用到其他幾軸。</p>
+<ul>
+<li><strong>Fy</strong>：沿 y 推 TCP，±5 到 ±45 N，方法和 Fx 相同。</li>
+<li><strong>Mx、My、Mz</strong>：在夾爪本體鎖一支鋁棒，在距 TCP 50、100 mm 處推 5、10、20 N。鋁棒沿手指方向量 Mx、My，橫著鎖量 Mz。</li>
+<li><strong>姿勢</strong>：插座正上方，加上左右、前後各偏 50 mm，共五個姿勢；每個姿勢都先歸零。</li>
+<li><strong>移動中</strong>：在空中以 5 mm/s 和 40 mm/s 下降，記錄假的力。</li>
+</ul>
+<h3>F2 延遲與導納阻尼</h3>
+<p>導納會不會抖，取決於「接觸有多硬」和「整圈延遲多久」。模擬假設整圈 20 ms，得到阻尼 600（側向）、1500（軸向）N·s/m。</p>
+<ul>
+<li>下 0.5 mm 的小步進，同時記錄指令位置、到達位置、推拉力計、手臂估的力。</li>
+<li>開導納，以 5 mm/s 碰一塊固定的硬塊。先用兩倍阻尼，沒有抖動再降到模擬的值。力到 20 N 就停。</li>
+<li>通過（建議值）：不會反覆彈開，碰觸峰值 ≤ 10 N。</li>
+</ul>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 274" role="img" aria-label="F1 用鎖在夾爪上的鋁棒在已知力臂處加力，檢查力矩；F2 下一個步進，比較指令、到達位置和力估測的時間差。">
+<defs><marker id="k0f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-f"/></marker><marker id="k0k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<text x="20" y="22" class="sv-head">F1：推力與力矩</text>
+<rect x="40" y="92" width="70" height="60" rx="6" class="sv-band-a sv-a"/>
+<text x="75" y="127" text-anchor="middle" class="sv-txt">夾爪</text>
+<rect x="110" y="112" width="230" height="20" rx="2" class="sv-band-p sv-p"/>
+<text x="225" y="104" text-anchor="middle" class="sv-sub">剛性鋁棒，鎖在夾爪本體上</text>
+<circle cx="128" cy="122" r="4" class="sv-chip-k"/>
+<text x="128" y="82" text-anchor="middle" class="sv-sub">TCP</text>
+<line x1="128" y1="88" x2="128" y2="114" class="sv-line sv-g sv-thin"/>
+<line x1="320" y1="206" x2="320" y2="136" class="sv-line sv-f sv-w2" marker-end="url(#k0f)"/>
+<text x="330" y="200" class="sv-txt">F（推拉力計）</text>
+<line x1="128" y1="164" x2="320" y2="164" class="sv-line sv-k sv-thin" marker-end="url(#k0k)" marker-start="url(#k0k)"/>
+<text x="224" y="182" text-anchor="middle" class="sv-sub">L＝50、100 mm</text>
+<text x="40" y="236" class="sv-txt">力矩 M ＝ F × L，和手臂估的值比</text>
+<text x="40" y="256" class="sv-sub">Fy：L＝0，直接沿 y 推 TCP</text>
+<text x="520" y="22" class="sv-head">F2：下一個小步進，量三條線的時間差（示意）</text>
+<line x1="540" y1="210" x2="540" y2="44" class="sv-line sv-k sv-thin" marker-end="url(#k0k)"/>
+<line x1="540" y1="210" x2="936" y2="210" class="sv-line sv-k sv-thin" marker-end="url(#k0k)"/>
+<text x="548" y="52" class="sv-sub">位置、力</text>
+<text x="934" y="228" text-anchor="end" class="sv-sub">時間</text>
+<path d="M540,190 H610 V80 H920" class="sv-line sv-k sv-w2"/>
+<path d="M540,190 H626 C650,190 660,96 700,84 C720,80 760,80 920,80" class="sv-line sv-a sv-w2"/>
+<path d="M540,196 H640 C664,196 676,112 716,100 C740,96 780,96 920,96" class="sv-line sv-f sv-w2 sv-dash"/>
+<line x1="760" y1="120" x2="784" y2="120" class="sv-line sv-k sv-w2"/>
+<text x="792" y="124" class="sv-sub">指令位置</text>
+<line x1="760" y1="142" x2="784" y2="142" class="sv-line sv-a sv-w2"/>
+<text x="792" y="146" class="sv-sub">到達位置</text>
+<line x1="760" y1="164" x2="784" y2="164" class="sv-line sv-f sv-w2 sv-dash"/>
+<text x="792" y="168" class="sv-sub">手臂估的力</text>
+<text x="540" y="250" class="sv-txt">模擬用的值：手臂跟隨約 15 ms，力再晚 5 ms</text>
+</svg></div>
+<figcaption>圖 13 · F 段的兩種手臂量測。左：推拉力計在距 TCP 為 L 的地方推鋁棒，力矩就是 F × L。右：導納會不會抖，取決於整圈延遲，所以要量指令、到達位置、力估測三者的時間差。</figcaption>
+</figure>
+<h3>F3 相機</h3>
+<ul>
+<li>內參：讀 ZED 2i 和兩支 D405 的出廠校正。</li>
+<li>位置：頭部相機的高度和下俯角、手腕支架的角度，確定後做一次手眼校正。</li>
+</ul>
+<h3>F4 尺寸與重量</h3>
+<div class="tbl"><table>
+<thead><tr><th>量什麼</th><th>模擬現在的值</th><th>工具</th></tr></thead>
+<tbody>
+<tr><td>膠殼寬 × 厚</td><td>20.5 × 11.0 mm</td><td>游標卡尺</td></tr>
+<tr><td>插頭加手上那段線的重量</td><td>50 g</td><td>電子秤</td></tr>
+<tr><td>插座入口導角</td><td>0.60 mm</td><td>顯微鏡或放大照片</td></tr>
+<tr><td>插座內第二道金屬邊的深度</td><td>1.5 mm，每邊寬 0.40 mm</td><td>A1 曲線，或剖開一個插座</td></tr>
+<tr><td>基座離地、桌面高、插座離桌面</td><td>1.20 m、0.75 m、12.5 mm</td><td>捲尺</td></tr>
+</tbody>
+</table></div>
+
+
+<h2 id="update">量完之後：更新模擬並重驗</h2>
+<p>每一段的結果都要寫進設定檔，再跑對應的檢查。設定檔的每個值都要改成 <code>src: measured</code>，並寫明量測日期。</p>
+<div class="tbl"><table>
+<thead><tr><th>段</th><th>更新哪裡（<code>hdmi_env/config/</code>）</th><th>檢查</th><th>通過</th></tr></thead>
+<tbody>
+<tr><td>A</td><td><code>curves/</code> 放曲線檔；<code>connector.yaml</code> 的峰值、接頭狀態、第二道金屬邊</td><td><code>g0</code>；<code>g3 --part curve --curve &lt;檔&gt;</code></td><td>峰值誤差 ≤ 10%；曲線重現誤差 ≤ 10%</td></tr>
+<tr><td>B</td><td><code>connector.yaml</code> 的 gel_friction；<code>control.yaml</code> 的插入力上限 ＝ A 段 p95 × 1.2，且不超過撐得住的力 × 0.9 和 44.1 N</td><td><code>g0</code> 的滑移對照表；<code>g3</code> 三種模式</td><td>開始滑的力和實測差 ≤ 10%（建議值）</td></tr>
+<tr><td>C</td><td>感測器資料列的延遲與殘留；殘差超過 10% 時，<code>sensors/gel.py</code> 加黏彈性</td><td><code>g2</code></td><td>殘留曲線和實測差 ≤ 10%（建議值）</td></tr>
+<tr><td>D</td><td>Sensor Manifest 的 gf220 列：能讀哪幾個量、誤差多少</td><td><code>skillkit.py check</code></td><td>0 個錯誤</td></tr>
+<tr><td>E</td><td><code>gf220.yaml</code> 的 shear_modulus、poisson、thickness、mirrored、noise</td><td><code>g2 --part shapes／markers／real／hold</code></td><td>原有標準，加上 E 段的 15%</td></tr>
+<tr><td>F</td><td><code>measured.yaml</code>、<code>control.yaml</code> 的阻尼、<code>cameras.yaml</code>、<code>robot.yaml</code></td><td><code>g1</code> 三個部分；<code>g3</code></td><td>估測誤差在實測範圍內；不抖動</td></tr>
+</tbody>
+</table></div>
+<p>全部通過後：</p>
+<ol>
+<li>由人確認 Sensor Manifest 的資料列。GF220 才能從「只能觀察」升級成「可以用來做決定」。</li>
+<li>Task Card 若有數值改變，重新簽核。</li>
+<li>做 B2，手臂第一次實插。</li>
+</ol>
+
+
+<h3 id="b2">B2 手臂第一次實插</h3>
+<p>這是校正的最後一關，要等模擬重驗通過才做，現場要有人看著。控制用導納，參數直接用模擬驗證過的那一組。用 B1 找到的最低可用夾持力，以及它的 1.5 倍（每指不超過 20 N），各插 10 次：插座固定、對準、1 mm/s。記錄插頭在手中的位移（放鬆後量）、是否插到底，以及六維力曲線。力曲線要和模擬同一條件的結果疊在一起看。</p>
+<figure>
+<div class="diagram"><svg viewBox="0 0 960 270" role="img" aria-label="B2：手臂夾著插頭以 1 mm/s 插入固定且已對準的插座，外部相機量插頭在手中的位移；用 G_min 和 1.5 倍 G_min 各插 10 次，通過標準是 10/10 插到底且放鬆後手中位移 ≤ 0.3 mm。">
+<defs><marker id="m5k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1.5 L9,5 L0,8.5 z" class="sv-mk-k"/></marker></defs>
+<text x="20" y="22" class="sv-head">架設（側視）</text>
+<rect x="40" y="220" width="60" height="26" rx="3" class="sv-band-a sv-a"/>
+<rect x="63" y="70" width="14" height="150" class="sv-band-a sv-a"/>
+<rect x="70" y="63" width="170" height="14" class="sv-band-a sv-a"/>
+<rect x="233" y="70" width="14" height="40" class="sv-band-a sv-a"/>
+<circle cx="70" cy="70" r="10" class="sv-box sv-a"/><circle cx="240" cy="70" r="10" class="sv-box sv-a"/>
+<rect x="200" y="110" width="80" height="18" rx="3" class="sv-band-a sv-a"/>
+<rect x="206" y="128" width="10" height="48" rx="2" class="sv-band-a sv-a"/><rect x="264" y="128" width="10" height="48" rx="2" class="sv-band-a sv-a"/>
+<rect x="220" y="130" width="40" height="50" rx="3" class="sv-band-v sv-v"/>
+<rect x="216" y="136" width="4" height="34" class="sv-chip-t"/><rect x="260" y="136" width="4" height="34" class="sv-chip-t"/>
+<rect x="228" y="180" width="24" height="20" rx="2" class="sv-chip-v"/>
+<circle cx="240" cy="190" r="3.5" class="sv-box sv-k"/>
+<rect x="150" y="236" width="190" height="10" rx="2" class="sv-band-g sv-g sv-thin"/>
+<rect x="212" y="212" width="56" height="24" rx="2" class="sv-box sv-k"/><rect x="226" y="213" width="28" height="12" class="sv-band-g"/>
+<text x="260" y="264" text-anchor="middle" class="sv-sub">插座（固定、已對準）</text>
+<line x1="170" y1="120" x2="170" y2="180" class="sv-line sv-k sv-w2" marker-end="url(#m5k)"/>
+<text x="162" y="154" text-anchor="end" class="sv-sub">1 mm/s</text>
+<line x1="252" y1="190" x2="354" y2="190" class="sv-line sv-g sv-dash"/>
+<rect x="354" y="176" width="44" height="28" rx="4" class="sv-box sv-k"/><circle cx="354" cy="190" r="6" class="sv-box sv-k"/>
+<text x="376" y="150" text-anchor="middle" class="sv-sub">外部相機</text><text x="376" y="166" text-anchor="middle" class="sv-sub">量手中位移</text>
+<text x="480" y="22" class="sv-head">兩個夾持力，各插 10 次</text>
+<rect x="480" y="40" width="200" height="56" rx="8" class="sv-box sv-a"/>
+<text x="496" y="64" class="sv-ttl">G_min</text><text x="496" y="84" class="sv-sub">B1 找到的最低可用夾持力</text>
+<rect x="480" y="110" width="200" height="56" rx="8" class="sv-box sv-a"/>
+<text x="496" y="134" class="sv-ttl">1.5 × G_min</text><text x="496" y="154" class="sv-sub">留裕度</text>
+<line x1="680" y1="68" x2="718" y2="68" class="sv-line sv-k" marker-end="url(#m5k)"/>
+<line x1="680" y1="138" x2="718" y2="138" class="sv-line sv-k" marker-end="url(#m5k)"/>
+<rect x="720" y="40" width="220" height="126" rx="8" class="sv-box sv-f"/>
+<text x="736" y="64" class="sv-ttl">通過標準</text>
+<text x="736" y="92" class="sv-txt">插到底 10/10</text>
+<text x="736" y="116" class="sv-txt">放鬆後位移 ≤ 0.3 mm</text>
+<text x="736" y="142" class="sv-sub">兩個夾持力都要記錄</text>
+<text x="480" y="204" class="sv-sub">比較兩個夾持力下的手中位移，決定部署用的夾持力 G*。</text>
+<text x="480" y="224" class="sv-sub">若 G_min 已滿足標準，1.5 × G_min 提供裕度的證據。</text>
+</svg></div>
+<figcaption>圖 14 · B2 用手臂實插驗證 B1 的結論：插座固定且已對準，手臂以 1 mm/s 下插，外部相機看插頭尖端的標記點量手中位移，同時錄 GF220。兩個夾持力各插 10 次，看是否都插到底，而且放鬆後手中位移 ≤ 0.3 mm。</figcaption>
+</figure>
+
+
+
+<h3>觸覺和力怎麼分工</h3>
+<div class="tbl"><table>
+<thead><tr><th>結果</th><th>接觸段的設計</th></tr></thead>
+<tbody>
+<tr><td>C1、C2、C3 都通過</td><td>用 GF220 的方向、事件和相對變化，加上馬達電流的力上限；轉正、換邊不需要另外的力矩來源</td></tr>
+<tr><td>C2 通過，C1 或 C3 不通過</td><td>GF220 負責滑動、接觸事件和卸力；轉正、換邊先試手臂關節估出的力矩（F1 的結果）。不夠準再加腕部六軸力感測器（建議規格：力 ≥ 60 N、力矩 ≥ 2 N·m、解析度 ≤ 0.1 N／5 N·mm、≥ 100 Hz）</td></tr>
+<tr><td>C2 不通過</td><td>卸力改用位置和時間控制，再加馬達電流上限；接觸段需要重新設計</td></tr>
+</tbody>
+</table></div>
+<p>不論結果如何：</p>
+<ul>
+<li>都不使用 SDK 的力；</li>
+<li>都不使用「力矩／軸向力 ≥ 6.5 mm」這類模擬裡調出來的絕對門檻。實機門檻一律用 A 段和 B 段的實測分布重訂，每個門檻至少留 3–5 倍雜訊的裕度；</li>
+<li>模擬先依上表更新並重驗，再談實機的結果；</li>
+<li>絕對對準交給腕部相機加順應接觸規則；壓痕的用法照 D 段的結果決定，最多當粗對準和手中監控；</li>
+<li>方向與可行性在本計畫完成後再評估。</li>
+</ul>
+
+
+
+<h2 id="diff">和 12-15 版的差異</h2>
+<p>A–D 段取自「HDMI 實機前置測試計畫 v3」（2026-12-15），內容保留，只改下面幾項。E、F 段是新增的。文中改過的地方標了 <span class="new">改</span>。</p>
+<div class="tbl"><table>
+<thead><tr><th>項目</th><th>原本</th><th>現在</th><th>原因</th></tr></thead>
+<tbody>
+<tr><td>滑動怎麼判定</td><td>受力時位移到 0.5 mm</td><td>放鬆後位移超過 0.3 mm</td><td>凝膠受 28.9 N 就會變形 0.39 mm，沒有滑也會被判成滑</td></tr>
+<tr><td>A1 步距</td><td>0.25 mm</td><td>前 4 mm 為 0.1 mm</td><td>公開的 HDMI 曲線在 1 mm 附近有小峰，之後每 mm 升 16 N；0.25 mm 一步會跳過 4 N</td></tr>
+<tr><td>A3 等速插拔</td><td>選做</td><td>必做</td><td>手臂是邊移動邊推，模擬要用等速的曲線</td></tr>
+<tr><td>插頭</td><td>一組以上</td><td>新、舊各一組</td><td>現有量測都來自近全新的插頭</td></tr>
+<tr><td>夾持力上限</td><td>夾爪安全上限</td><td>每指 20 N</td><td>GF220 標示的最大值</td></tr>
+<tr><td>B2 手臂實插</td><td>B1 之後就做</td><td>模擬重驗之後才做</td><td>第一次實插前，先用實測值在模擬裡走過一次</td></tr>
+<tr><td>力矩來源</td><td>GF220 不行就加腕部六軸力感測器</td><td>先試手臂關節估出的力矩</td><td>天機手臂本來就能估，只是力矩還沒驗證（F1）</td></tr>
+</tbody>
+</table></div>
+<h3>估時</h3>
+<p>原計畫的估計：A 段半天、B 段半天、C 段一天、D0 約 30 分鐘、D1 半天。A 段加了等速和舊插頭，會比半天久。E、F 段還沒有估。</p>
+
+</div>
+<script>
+const $=i=>document.getElementById(i),B=$("bars");
+function draw(){const p=+$("i1").value,g=+$("i2").value,m=+$("i3").value,k=+$("i4").value;
+$("o1").textContent=p.toFixed(1)+" N";$("o2").textContent=g.toFixed(1)+" N";$("o3").textContent=m.toFixed(2);$("o4").textContent=k.toFixed(2)+" 倍";
+const need=p*k,hold=2*g*m,rated=40,x=v=>150+v*4.6,row=(y,n,v,c)=>`<text x="0" y="${y+17}" class="sv-txt">${n}</text><rect x="150" y="${y}" width="${Math.max(x(Math.min(v,80))-150,1)}" height="24" rx="4" class="sv-chip-${c}"/><text x="${x(Math.min(v,80))+8>480?x(Math.min(v,80))-8:x(Math.min(v,80))+8}" y="${y+17}" ${x(Math.min(v,80))+8>480?'text-anchor="end" class="sv-chiptxt"':'class="sv-ttl"'}>${v.toFixed(1)} N</text>`;
+B.innerHTML=row(8,"需要撐住的力",need,"f")+row(48,"夾得住的力",hold,"a")+`<line x1="${x(rated)}" y1="0" x2="${x(rated)}" y2="92" class="sv-line sv-m sv-dash"/><text x="${x(rated)}" y="110" text-anchor="middle" class="sv-sub">兩指切向力標示上限 40 N</text>`;$("need").textContent=`需要的摩擦係數 ${(need/2/g).toFixed(2)}；每指切向力 ${(need/2).toFixed(1)} N（標示上限 20 N）`;
+$("say").textContent=need>hold?"夾不住：會滑。":need>rated?"夾得住，但每指切向力超過 GF220 的標示上限。":"夾得住，也在 GF220 的標示範圍內。"}
+for(const i of ["i1","i2","i3","i4"])$(i).addEventListener("input",draw);draw();
+</script>
+</body></html>

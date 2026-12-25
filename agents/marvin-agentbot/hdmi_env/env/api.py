@@ -35,8 +35,9 @@ class EpisodeOver(RuntimeError):
 
 
 class HdmiEnv:
-    def __init__(self, cell, mode: str = "admittance"):
-        self.cell, self.mode, self.lim = cell, mode, load("success")
+    def __init__(self, cell, mode: str | None = None):
+        """mode = position | admittance | impedance; without it the default of config/control.yaml."""
+        self.cell, self.mode, self.lim = cell, mode or load("control")["mode"], load("success")
         self.base = np.array([0, 0, cell.r["base_height"]])
         self.hand = None
 

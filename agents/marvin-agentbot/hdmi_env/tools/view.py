@@ -1,4 +1,4 @@
-"""Watch the check motion live in a window: bash agents/tactilebot/hdmi_env/view.sh [--start on_face] [--mode impedance] [--socket_error 0.5]
+"""Watch the check motion live in a window: bash agents/marvin-agentbot/hdmi_env/view.sh [--start on_face] [--mode impedance] [--socket_error 0.5]
 
 It repeats until the window is closed. Physics runs on the processor (--device cpu), so other jobs on the graphics card are not disturbed.
 Mouse: left turns the view, right drags a body, wheel zooms; the panel on the left shows contacts and collision shapes.
@@ -27,7 +27,7 @@ class Closed(Exception):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--start", choices=STARTS, default="normal")
-    p.add_argument("--mode", choices=("position", "admittance", "impedance"), default="admittance")
+    p.add_argument("--mode", choices=("position", "admittance", "impedance"), help="without it the default of config/control.yaml")
     p.add_argument("--socket_error", type=float, default=0.5, help="mm")
     p.add_argument("--rounds", type=int, default=0, help="stop after so many rounds; 0 = until the window is closed")
     p.add_argument("--picture", help="save what the window shows in the middle of the first round; the path starts in var/hdmi_env")

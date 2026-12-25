@@ -17,6 +17,7 @@ openarm_agentbot: agents/openarm-agentbot
 eval_harness: agents/evalbot/harness
 vla_harness: agents/vla-trainbot/harness
 tactilebot: agents/tactilebot
+marvin_agentbot: agents/marvin-agentbot
 skillkit: agents/shared/skillkit
 skill_studio: agents/shared/skillkit/studio
 commons: agents/shared/commons
@@ -37,7 +38,7 @@ isaaclab: engines/sim/IsaacLab
 univtac: engines/sim/UniVTAC
 hdmi_skill: agents/tactilebot/hdmi_skill
 hdmi_gates: agents/tactilebot/hdmi_gates
-hdmi_env: agents/tactilebot/hdmi_env
+hdmi_env: agents/marvin-agentbot/hdmi_env
 # supplied robot model, proprietary: outside this repository on purpose
 tianji_gripper: ~/Gits/temp/tianji_gripper_ros2
 openarm_ros2: engines/robot/openarm_ros2

@@ -1,16 +1,19 @@
-# Draft for the user to sign. Deploy predicates use only channels that are allowed today: hand force and joints.
+# Signed by the user on 2026-12-25. Values with src suggested or conf low were accepted as they stand; the four open questions are
+# answered by the Real-to-Sim calibration (agents/marvin-agentbot/docs/real_to_sim_calibration.html), and changed values need a new signature.
+# Deploy predicates use only channels that are allowed today: hand force and joints.
 schema: skillkit/task_card@1
-status: proposed
-signoff: {by: null, date: null}
+status: signed
+signoff: {by: TingYing Wu, date: 2026-12-25}
 
 task:
   id: marvin-gripper-insert-hdmi
   verb_family: insert
   summary: "A held HDMI Type A plug goes into its socket, is let go of pushing, and is pulled out again; done = seated for 2 s and later 5 mm clear, without slipping in the hand."
   embodiment: agents/shared/commons/embodiments/marvin_m6_tianji_gripper.yaml
+  control_mode: {v: admittance, src: human, conf: high, ev: "2026-12-25; hdmi_env/config/control.yaml"}
   objects:
     - id: hdmi_plug
-      mesh: {v: agents/tactilebot/hdmi_env/assets/connector.py, src: spec, conf: med, ev: "drawn from public Type A dimensions; official drawing still to be compared"}
+      mesh: {v: agents/marvin-agentbot/hdmi_env/assets/connector.py, src: spec, conf: med, ev: "drawn from public Type A dimensions; official drawing still to be compared"}
       symmetric: {v: false, src: spec, conf: high, ev: "trapezoid shell; turned by 180 degrees it does not fit"}
       textured: {v: false, src: suggested, conf: med, ev: "black overmold, metal shell"}
       size_mm: {v: [20.5, 11.0, 6.8], src: spec, conf: med, ev: "overmold width and thickness, insertion depth; config/connector.yaml"}
@@ -19,7 +22,7 @@ task:
       initial_state: {v: "held between both gels, tip 10-20 mm above the socket, up to 3 mm beside it", src: suggested, conf: med, ev: "env/starts.py normal"}
       final_state: {v: "held, tip at least 5 mm out of the socket", src: human, conf: high, ev: "limits decided on 2026-12-24"}
     - id: hdmi_socket
-      mesh: {v: agents/tactilebot/hdmi_env/assets/connector.py, src: spec, conf: med, ev: "0.05 mm play per side, 0.3 mm lead-in"}
+      mesh: {v: agents/marvin-agentbot/hdmi_env/assets/connector.py, src: spec, conf: med, ev: "0.05 mm play per side, 0.6 mm lead-in"}
       symmetric: {v: false, src: spec, conf: high, ev: "as the plug"}
       textured: {v: false, src: suggested, conf: med, ev: "metal rim in a dark desk box"}
       size_mm: {v: [14.0, 4.55, 6.8], src: spec, conf: med, ev: "opening and depth, rounded; config/connector.yaml"}
@@ -35,6 +38,17 @@ demo:
 phases:
   - id: approach
     intent: "Move the plug over the seen socket and zero the force estimate."
+    steps:
+      - id: approach.above
+        effector: left arm
+        action: move above
+        object: hdmi_socket
+        end: {v: "TCP over the seen socket, plug tip 4 mm above it", src: script, conf: high, ev: "control/check.py"}
+      - id: approach.tare
+        effector: left arm
+        action: hold still and zero the force estimate
+        object: none
+        end: {v: "0.3 s at rest, then zeroed", src: script, conf: high, ev: "control/check.py"}
     start: {v: "plug held, no contact", src: suggested, conf: high, ev: "start normal"}
     end: {v: "TCP 4 mm above first contact, force estimate zeroed", src: suggested, conf: high, ev: "control/check.py; 1 deg zero error means 0.6-0.8 N"}
     contact: none
@@ -45,6 +59,17 @@ phases:
     recovery: R1
   - id: touch_and_search
     intent: "Go down to the first contact, press lightly, and spiral until the plug drops into the hole."
+    steps:
+      - id: touch_and_search.touch
+        effector: left arm
+        action: lower at 5 mm/s
+        object: hdmi_socket
+        end: {v: "push reaches 3 N, or the hand is 2.5 mm deep", src: script, conf: high, ev: "control/check.py; config/control.yaml touch_force"}
+      - id: touch_and_search.search
+        effector: left arm
+        action: spiral with a light push
+        object: hdmi_socket face
+        end: {v: "hand goes 0.2 mm deeper, or the spiral reaches 3 mm (not found)", src: script, conf: med, ev: "control/check.py; config/control.yaml"}
     start: {v: "zeroed", src: suggested, conf: high, ev: "as above"}
     end: {v: "hand goes 0.2 mm deeper under 5-10 N", src: suggested, conf: med, ev: "control.yaml sink"}
     contact: contact
@@ -55,6 +80,17 @@ phases:
     recovery: R2
   - id: insert
     intent: "Push along the socket axis, soft sideways, until depth and force both say seated."
+    steps:
+      - id: insert.push
+        effector: left arm
+        action: push with a force that rises by 25 N/s, at most 36 N
+        object: hdmi_plug
+        end: {v: "depth within 0.8 mm of 6.8 mm and force risen", src: script, conf: med, ev: "control/check.py; config/control.yaml"}
+      - id: insert.retry
+        effector: left arm
+        action: back off 1 mm and push again
+        object: hdmi_plug
+        end: {v: "seated, or 4 tries used", src: script, conf: med, ev: "control/check.py; config/control.yaml tries"}
     start: {v: "in the lead-in", src: suggested, conf: med, ev: "as above"}
     end: {v: "hand_depth within 0.8 mm of 6.8 mm and push over 31 N", src: suggested, conf: med, ev: "control.yaml; force alone is not enough because of the second metal edge"}
     contact: insertion
@@ -65,6 +101,17 @@ phases:
     recovery: R2
   - id: hold
     intent: "Stop pushing and rest for 2 s; slip is judged now, after the load is gone."
+    steps:
+      - id: hold.release
+        effector: left arm
+        action: let the push fade
+        object: hdmi_plug
+        end: {v: "push below 1.5 N", src: script, conf: high, ev: "control/check.py"}
+      - id: hold.rest
+        effector: left arm
+        action: wait
+        object: hdmi_plug
+        end: {v: "2.2 s at rest", src: script, conf: high, ev: "control/check.py; the limit is 2 s"}
     start: {v: "seated", src: suggested, conf: med, ev: "as above"}
     end: {v: "2 s with less than 3 N", src: human, conf: high, ev: "2026-12-24"}
     contact: contact
@@ -75,6 +122,17 @@ phases:
     recovery: R0
   - id: unplug
     intent: "Pull along the axis with rising force until the plug is out."
+    steps:
+      - id: unplug.pull
+        effector: left arm
+        action: pull with a force that rises by 20 N/s, at most 20 N
+        object: hdmi_plug
+        end: {v: "plug 1 mm out of the mouth", src: script, conf: med, ev: "control/check.py; config/control.yaml"}
+      - id: unplug.leave
+        effector: left arm
+        action: lift
+        object: hdmi_plug
+        end: {v: "hand 8 mm above the mouth", src: script, conf: med, ev: "control/check.py"}
     start: {v: "seated, relaxed", src: suggested, conf: high, ev: "as above"}
     end: {v: "pull drops below 2 N and stays there for 2 mm", src: suggested, conf: med, ev: "control/check.py"}
     contact: release
@@ -132,4 +190,8 @@ exits:
 
 known_failures: [INSERT_ON_FACE, INSERT_CAUGHT_INSIDE, INSERT_FALSE_SEAT, INSERT_FINGER_ON_SOCKET, INSERT_TILTED_GRASP, INSERT_UPSIDE_DOWN, INSERT_GRIP_SLIP, INSERT_HOLE_NOT_FOUND, INSERT_FORCE_LIMIT, UNPLUG_GRIP_SLIP, UNPLUG_STUCK, UNPLUG_FORCE_LIMIT]
 
-open_questions: ["friction between gel and overmold", "force over depth of the real connector", "left and right of the GF220 picture", "camera mounts"]
+open_questions:   # letters: parts of the Real-to-Sim calibration
+  - "B: friction between gel and overmold"
+  - "A: force over depth of the real connector"
+  - "E: left and right of the GF220 picture"
+  - "F: camera mounts"

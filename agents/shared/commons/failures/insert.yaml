@@ -7,52 +7,52 @@ codes:
     signals: [marvin.wrench, marvin.joints, gf220.markers]
     status: stalled
     recovery: R2
-    seen_in: [tactilebot/hdmi_env start on_face]
+    seen_in: [marvin-agentbot/hdmi_env start on_face]
   - code: INSERT_CAUGHT_INSIDE
     meaning: "the plug is partly in and stands on an inner edge; the force is like that of a seated plug, the depth is not"
     signals: [marvin.wrench, marvin.joints, gf220.markers]
     status: stalled
     recovery: R2
-    seen_in: [tactilebot/hdmi_env start caught_inside]
+    seen_in: [marvin-agentbot/hdmi_env start caught_inside]
   - code: INSERT_FALSE_SEAT
     meaning: "force and hand depth look seated, but the plug slid back in the hand and is not in"
     signals: [marvin.wrench, marvin.joints, gf220.markers]
     status: uncertain
     recovery: R0
-    seen_in: [tactilebot/hdmi_env position mode with 1 mm socket error]
+    seen_in: [marvin-agentbot/hdmi_env position mode with 1 mm socket error]
   - code: INSERT_FINGER_ON_SOCKET
     meaning: "a finger touches the socket before the plug is seated"
     signals: [marvin.wrench, marvin.joints, wrist_cam.rgb]
     status: stalled
     recovery: R3
-    seen_in: [tactilebot/hdmi_env start finger_on_socket]
+    seen_in: [marvin-agentbot/hdmi_env start finger_on_socket]
   - code: INSERT_TILTED_GRASP
     meaning: "the plug is held at an angle and jams at the hole"
     signals: [gf220.rgb, wrist_cam.rgb]
     status: stalled
     recovery: R3
-    seen_in: [tactilebot/hdmi_env start tilted_grasp]
+    seen_in: [marvin-agentbot/hdmi_env start tilted_grasp]
   - code: INSERT_UPSIDE_DOWN
     meaning: "the plug is turned by 180 degrees about its axis and cannot enter"
     signals: [wrist_cam.rgb, marvin.wrench]
     status: stalled
     recovery: R4
-    seen_in: [tactilebot/hdmi_env start upside_down]
+    seen_in: [marvin-agentbot/hdmi_env start upside_down]
   - code: INSERT_GRIP_SLIP
     meaning: "the plug moved in the hand by more than the limit after the load was gone"
     signals: [gf220.markers]
     status: stalled
     recovery: R3
-    seen_in: [tactilebot/hdmi_env start grip_slip]
+    seen_in: [marvin-agentbot/hdmi_env start grip_slip]
   - code: INSERT_HOLE_NOT_FOUND
     meaning: "the search pattern ended without the plug going down"
     signals: [marvin.wrench, marvin.joints]
     status: budget_exhausted
     recovery: R0
-    seen_in: [tactilebot/hdmi_env impedance mode with 2 mm socket error]
+    seen_in: [marvin-agentbot/hdmi_env impedance mode with 2 mm socket error]
   - code: INSERT_FORCE_LIMIT
     meaning: "the hand force went over the hard limit"
     signals: [marvin.wrench]
     status: constraint_violation
     recovery: R5
-    seen_in: [tactilebot/hdmi_env start tilted_grasp]
+    seen_in: [marvin-agentbot/hdmi_env start tilted_grasp]

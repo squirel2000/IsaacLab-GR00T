@@ -1,4 +1,4 @@
-# Environment interface of the HDMI cell. Checked by agents/tactilebot/hdmi_env/tools/g3.py (parts retry, record, starts).
+# Environment interface of the HDMI cell. Checked by agents/marvin-agentbot/hdmi_env/tools/g3.py (parts retry, record, starts).
 schema: skillkit/env_interface@1
 id: isaaclab31_marvin_hdmi
 status: proposed
@@ -8,7 +8,7 @@ platform:
   stack: Isaac Lab / Newton (MJWarp solver), OVRTX cameras, own GF220 model
   version: '3.1'
   source: engines/sim/IsaacLab
-  ev: "agents/tactilebot/hdmi_env/setup_env.sh; venv agents/tactilebot/var/hdmi_env/venv"
+  ev: "agents/marvin-agentbot/hdmi_env/setup_env.sh; venv agents/marvin-agentbot/var/hdmi_env/venv"
 episode_length_s:
   v: 60.0
   src: suggested
@@ -17,74 +17,74 @@ episode_length_s:
 interface:
 - name: open_cell
   signature: "open_cell(launch_args, second_edge=False, connector=None, cameras=True)"
-  returns: "context manager: Cell; HdmiEnv(cell, mode) wraps it. mode = position | admittance | impedance"
+  returns: "context manager: Cell; HdmiEnv(cell, mode) wraps it. mode = admittance (default) | position | impedance"
   frame: null
   units: "m, N"
   raises: []
-  source: agents/tactilebot/hdmi_env/env/cell.py
+  source: agents/marvin-agentbot/hdmi_env/env/cell.py
 - name: reset
   signature: "reset(self, seed=0, start='normal', socket_error=(0.0, 0.0)) -> dict"
   returns: "dict: as state(). start = one of env/starts.py STARTS; socket_error = constant error of the seen socket pose"
   frame: "world"
   units: "mm, deg"
   raises: [ValueError]
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: phase
   signature: "phase(self, name) -> np.ndarray"
   returns: "pose (7) commanded now; takes stiffness and force limit of a phase of config/control.yaml"
   frame: "world"
   units: "m, xyzw"
   raises: [KeyError]
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: tare
   signature: "tare(self)"
   returns: "None; zeroes the force estimate, only without contact"
   frame: null
   units: null
   raises: []
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: step
   signature: "step(self, action, press=0.0) -> dict"
   returns: "dict: as state(). action = TCP pose (7) + opening of one finger; press = force along the socket axis, + = into the socket"
   frame: "world; press in the socket frame"
   units: "m, xyzw, N; one step = 0.02 s"
   raises: [ForceStop, EpisodeOver]
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: state
   signature: "state(self) -> dict"
   returns: "dict: t, joints, joints_commanded, joint_torques, tcp, tcp_goal, opening, wrench (6, with the errors of the real arm), socket (seen pose), phase"
   frame: "world; wrench = surroundings on the hand at the TCP, base axes"
   units: "s, rad, N m, m, N"
   raises: []
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: image
   signature: "image(self, name) -> np.ndarray"
   returns: "RGB uint8 of head, left_wrist, right_wrist, gel1, gel2, gel1_raw, gel2_raw; <camera>_depth in m with the errors of that camera, 0 = no value"
   frame: "camera"
   units: "px, m"
   raises: [ValueError]
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: truth
   signature: "truth(self) -> dict"
   returns: "dict: plug and socket pose, depth, lateral, tilt, shift, turn, plug_force, wrench_clean, condition, label. Scoring and diagnosis only"
   frame: "world"
   units: "m, mm, deg, N"
   raises: []
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: labels
   signature: "labels(self) -> list"
   returns: "(what happens, deliberately wrong) of every step: approach, probe, stuck, withdraw, correct, retry, insert, seated, unplug, away"
   frame: null
   units: null
   raises: []
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 - name: grade
   signature: "grade(self) -> dict"
   returns: "dict: inserted, unplugged, slipped, max_push, max_pull, max_side, start, found, stopped, seconds. Scoring only"
   frame: null
   units: "N, s"
   raises: []
-  source: agents/tactilebot/hdmi_env/env/api.py
+  source: agents/marvin-agentbot/hdmi_env/env/api.py
 conventions:
   world_frame: "floor below the robot base; x forward, y left, z up"
   units: "m, rad, N, N m, s; truth and grade: mm, deg, N"
@@ -92,7 +92,7 @@ conventions:
   camera_convention: "optical axes: x right, y down, z forward"
   gripper: "opening of one finger from gel contact, 0-0.0474 m; anything below 0.0055 m squeezes the plug with 20 N per finger"
   source:
-  - agents/tactilebot/hdmi_env/env/api.py
+  - agents/marvin-agentbot/hdmi_env/env/api.py
   - agents/shared/commons/embodiments/marvin_m6_tianji_gripper.yaml
 limits:
   workspace: {v: "TCP within 0.15 m of the socket axis, 0-0.3 m above the table", src: suggested, ev: "part that was exercised; not a hard limit"}
@@ -101,14 +101,14 @@ limits:
   grip_force_n: {v: 20, src: spec, ev: "per finger, GF220 rating"}
   hand_force_n: {v: 50, src: suggested, ev: "ForceStop, checked on the estimate before and after taring; phase limits 10-36 N in config/control.yaml"}
 failure_behavior:
-- {call: step, condition: "force estimate above 50 N", result: "ForceStop; the arm keeps its place, the next step raises EpisodeOver", source: agents/tactilebot/hdmi_env/control/hand.py}
-- {call: step, condition: "60 s are over", result: EpisodeOver, source: agents/tactilebot/hdmi_env/env/api.py}
-- {call: step, condition: "force on a socket axis above the limit of the phase", result: "the part of the step that presses deeper is left out; no exception", source: agents/tactilebot/hdmi_env/control/compliance.py}
-- {call: reset, condition: "unknown start, or caught_inside without open_cell(second_edge=True)", result: ValueError, source: agents/tactilebot/hdmi_env/env/starts.py}
-- {call: image, condition: "unknown name", result: ValueError, source: agents/tactilebot/hdmi_env/env/api.py}
+- {call: step, condition: "force estimate above 50 N", result: "ForceStop; the arm keeps its place, the next step raises EpisodeOver", source: agents/marvin-agentbot/hdmi_env/control/hand.py}
+- {call: step, condition: "60 s are over", result: EpisodeOver, source: agents/marvin-agentbot/hdmi_env/env/api.py}
+- {call: step, condition: "force on a socket axis above the limit of the phase", result: "the part of the step that presses deeper is left out; no exception", source: agents/marvin-agentbot/hdmi_env/control/compliance.py}
+- {call: reset, condition: "unknown start, or caught_inside without open_cell(second_edge=True)", result: ValueError, source: agents/marvin-agentbot/hdmi_env/env/starts.py}
+- {call: image, condition: "unknown name", result: ValueError, source: agents/marvin-agentbot/hdmi_env/env/api.py}
 sim_only:
-- {channel: "truth(): plug pose, depth, lateral, tilt, shift, turn, plug_force, wrench_clean, condition", fidelity: F0, deploy_allowed: false, source: agents/tactilebot/hdmi_env/env/api.py}
-- {channel: "labels(), grade()", fidelity: F0, deploy_allowed: false, source: agents/tactilebot/hdmi_env/env/api.py}
+- {channel: "truth(): plug pose, depth, lateral, tilt, shift, turn, plug_force, wrench_clean, condition", fidelity: F0, deploy_allowed: false, source: agents/marvin-agentbot/hdmi_env/env/api.py}
+- {channel: "labels(), grade()", fidelity: F0, deploy_allowed: false, source: agents/marvin-agentbot/hdmi_env/env/api.py}
 evidence:
-- agents/tactilebot/hdmi_env/tools/g3.py
+- agents/marvin-agentbot/hdmi_env/tools/g3.py
 - docs/superpowers/specs/2026-12-24-marvin-hdmi-lab31-design.md

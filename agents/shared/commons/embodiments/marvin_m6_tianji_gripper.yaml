@@ -1,30 +1,31 @@
 # Embodiment Card: two Tianji Marvin Pro M6 arms (696 mm) with the Tianji two-finger gripper, GF220 gel pads and wrist cameras.
-# Written for the HDMI cell on 2026-12-25 from agents/tactilebot/hdmi_env/config/*.yaml. Camera mounts are simulation values.
-# The robot files are proprietary and stay outside this repository: only their path and hash are given, and the joint
-# limits are read from them at run time (hdmi_env/control/arm.py). Fields marked null are not verified yet.
+# Written for the HDMI cell on 2026-12-25 from agents/marvin-agentbot/hdmi_env/config/*.yaml. Camera mounts are simulation values.
+# The robot files are proprietary and stay outside this repository: only their path and hash are given. The simulation reads
+# the limits from them at run time (hdmi_env/env/arm.py); the values here equal the public files of the arm maker
+# (github.com/tianjizn/robot-assets). Fields marked null are not verified yet.
 schema: skillkit/embodiment_card@1
 id: marvin_m6_tianji_gripper
 usd:
   path: src/tianji_gripper_description/isaac/tianji_gripper_gripper.usd   # below workspace.yaml key tianji_gripper
   sha256: 85aa7fdef2e7696356f32444e46e7e443036af5edfed0bcb82147870f7b996e9
 urdf: {path: null, sha256: null}
-source: agents/tactilebot/hdmi_env/assets/build.py
+source: agents/marvin-agentbot/hdmi_env/assets/build.py
 arms:
   - side: left
     dof: 7
-    joints: "see hdmi_env/control/arm.py Arm.names"
-    joint_limits_rad: null
-    vel_limits: null
-    torque_limits: null
+    joints: [tianji_left_joint1, tianji_left_joint2, tianji_left_joint3, tianji_left_joint4, tianji_left_joint5, tianji_left_joint6, tianji_left_joint7]
+    joint_limits_rad: [[-2.9671, 2.9671], [-2.0944, 2.0944], [-2.9671, 2.9671], [-2.5307, 1.0472], [-2.9671, 2.9671], [-1.0472, 1.0472], [-1.5708, 1.5708]]
+    vel_limits: [3.1416, 3.1416, 3.1416, 3.1416, 3.1416, 3.1416, 3.1416]   # rad/s
+    torque_limits: [108, 108, 66, 66, 18, 18, 18]   # N m
     src: spec
     conf: high
-    ev: "operating arm; the real gripper and all force measurements are on the left arm. Limits: Arm.low, Arm.high from the robot file"
+    ev: "operating arm; the real gripper and all force measurements are on the left arm. Limits from the robot file"
   - side: right
     dof: 7
-    joints: "same names on the other side"
-    joint_limits_rad: null
-    vel_limits: null
-    torque_limits: null
+    joints: [tianji_right_joint1, tianji_right_joint2, tianji_right_joint3, tianji_right_joint4, tianji_right_joint5, tianji_right_joint6, tianji_right_joint7]
+    joint_limits_rad: [[-2.9671, 2.9671], [-2.0944, 2.0944], [-2.9671, 2.9671], [-2.5307, 1.0472], [-2.9671, 2.9671], [-1.0472, 1.0472], [-1.5708, 1.5708]]
+    vel_limits: [3.1416, 3.1416, 3.1416, 3.1416, 3.1416, 3.1416, 3.1416]   # rad/s
+    torque_limits: [108, 108, 66, 66, 18, 18, 18]   # N m
     src: spec
     conf: high
     ev: "parked in this cell"

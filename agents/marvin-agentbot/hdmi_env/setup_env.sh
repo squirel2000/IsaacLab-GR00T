@@ -12,6 +12,6 @@ if [ ! -e "$LAB/.git" ]; then # a new worktree has only an empty folder
 fi
 [ "$(cat "$LAB/VERSION")" = 3.1.0 ] || { echo "$LAB is not Isaac Lab 3.1.0" >&2; exit 1; }
 cd "$LAB"
-export UV_PROJECT_ENVIRONMENT="$ROOT/$(key tactilebot)/var/hdmi_env/venv"
+export UV_PROJECT_ENVIRONMENT="$ROOT/$(key marvin_agentbot)/var/hdmi_env/venv"
 export UV_HTTP_TIMEOUT=600 UV_HTTP_RETRIES=8 # the CUDA packages are large; the defaults time out
 uv sync --frozen --extra ovrtx --extra importers

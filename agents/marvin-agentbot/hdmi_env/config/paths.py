@@ -12,4 +12,4 @@ def where(key: str) -> Path:
 
 
 def output() -> Path:
-    return where("tactilebot") / "var" / "hdmi_env"
+    return where("marvin_agentbot") / "var" / "hdmi_env"

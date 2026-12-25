@@ -20,7 +20,7 @@ agents/shared/commons/                        shared facts, valid for every agen
   vendor/<library>.lock                external skill libraries: commit, digest, per-bundle verdict, lowest priority
   tools/build_index.py                 validates measurements, regenerates capability/index.json
 
-agents/<agent>/                        e.g. openarm-agentbot (Pour-Water, Packing), tactilebot/hdmi_skill (HDMI)
+agents/<agent>/                        e.g. openarm-agentbot (Pour-Water, Packing), marvin-agentbot (HDMI), tactilebot/hdmi_skill (HDMI on Isaac Sim 5.1)
   tasks/<task>/                        (new) task entry, one Agent Skills package per task
     SKILL.md                           entry for the LLM: when to use, preconditions, flow, completion evidence
     task_card.yaml                     the contract (S0); SKILL.md is written from it

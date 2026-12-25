@@ -1,0 +1,16 @@
+# marvin-agentbot — agent settings
+agent: marvin_agentbot
+purpose: skills for the Tianji Marvin Pro M6 dual arm; first task HDMI insert and unplug
+engines:
+  - isaaclab
+python: agents/marvin-agentbot/var/hdmi_env/venv/bin/python   # made by hdmi_env/setup_env.sh
+embodiment: agents/shared/commons/embodiments/marvin_m6_tianji_gripper.yaml
+environment: agents/shared/commons/environments/isaaclab31_marvin_hdmi.yaml
+tasks:
+  - tasks/hdmi-insert
+outputs:
+  runs: var/hdmi_env/runs
+entrypoints:   # from agents/marvin-agentbot
+  view: bash hdmi_env/view.sh
+  doctor: python -m hdmi_env.tools.doctor
+  checks: python -m hdmi_env.tools.{g0,g1,g2,g3}

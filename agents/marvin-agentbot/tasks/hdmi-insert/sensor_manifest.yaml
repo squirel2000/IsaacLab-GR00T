@@ -7,8 +7,6 @@ channels:
     device: "Marvin Pro M6 joint torque sensors (commons:sensors/marvin_arm.yaml#marvin.wrench)"
     real: true
     sim: true
-    model: null
-    depth: null
     native: "6 values at the TCP, base axes"
     derived:
       - {name: push, via: "Fz after taring close to the socket", range: "2-45 N", p95_err: "rms 0.5-0.7 N", measurement: null}
@@ -23,8 +21,6 @@ channels:
     device: "joint encoders and finger opening (commons:sensors/marvin_arm.yaml#marvin.joints)"
     real: true
     sim: true
-    model: null
-    depth: null
     native: "7 joint angles, commanded and reached; 1 finger opening"
     derived:
       - {name: hand_depth, via: "reached TCP height against the seen socket", range: "0-20 mm", p95_err: "arm give 0.015 mm per N along z", measurement: null}
@@ -67,7 +63,7 @@ channels:
     real: true
     sim: true
     model: VITAI GF220
-    depth: null
+    depth: {has: false}   # the SDK gives a depth picture without a documented unit; not used
     native: "RGB 640x480 raw, 300x200 straightened @ 30 Hz per finger"
     derived:
       - {name: markers, via: "movement of 10 x 7 dots", range: "up to 20 N per finger", p95_err: "not compared with the real finger", measurement: null}

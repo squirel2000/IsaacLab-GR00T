@@ -20,7 +20,7 @@ def wrench_spec(mode: str) -> dict:
 class Hand:
     """Poses are of the TCP in base_link; frame = axes of the socket in base_link, z out of the socket."""
 
-    def __init__(self, cell, mode: str = "admittance", seed: int = 0, frame=np.eye(3)):
+    def __init__(self, cell, mode: str, seed: int = 0, frame=np.eye(3)):
         self.cell, self.mode, self.spec, self.frame = cell, mode, load("control"), np.asarray(frame, float)
         cell.drive(MODES[mode].drive)
         self.q = cell.target[0, cell.arm_ids].cpu().numpy().astype(float)

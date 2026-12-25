@@ -160,9 +160,9 @@ def run_retry(a) -> dict:
 
 
 def run_curve(a) -> dict:
-    """A published insertion curve in place of the assumed one: does the arm feel it again?"""
+    """A measured insertion curve (--curve) or the published one in place of the assumed one: does the arm feel it again?"""
     full = load("connector")["insertion_depth"]
-    curve = load_curve(PIPE, full, stretch=True)
+    curve = load_curve(a.curve, full) if a.curve else load_curve(PIPE, full, stretch=True)
     with open_cell(a, cameras=False, connector=curve) as cell:
         q = cell.angles_at(-0.001)
         cell.hold(q)
@@ -222,6 +222,7 @@ def main() -> int:
     p.add_argument("--part", choices=PARTS, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--curve", type=Path, help="part curve: CSV with depth_mm,in_n,out_n instead of the published curve")
     add_launcher_args(p)
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)

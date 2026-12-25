@@ -24,8 +24,12 @@ driven by role-based agents. Locations are defined in [workspace.yaml](workspace
 | [agentbot](agents/agentbot/) (orchestrator) | `cd agents/agentbot && uv run python -m agentbot.stack up` |
 | [vla-trainbot](agents/vla-trainbot/) | `python agents/vla-trainbot/trainbot.py run` |
 | [evalbot](agents/evalbot/) | `python agents/evalbot/harness/run_eval.py` |
+| [marvin-agentbot](agents/marvin-agentbot/) (HDMI insert/unplug, Isaac Lab 3.1) | `bash agents/marvin-agentbot/hdmi_env/view.sh` |
 | [vlm-trainbot](agents/vlm-trainbot/) | see its [runbook](agents/vlm-trainbot/README.md) |
 | [rosbot](agents/rosbot/) / [teleopbot](agents/teleopbot/) | see their runbooks |
+
+> **TODO before any real-robot HDMI test:** finish the [Real-to-Sim calibration](agents/marvin-agentbot/README.md#實機測試前必做real-to-sim-校正)
+> (plug force curve, grip slip, GF220 markers, arm and cameras). The simulation still uses assumed values for these.
 
 Each agent directory has a `README.md` (runbook), `charter.md` (role), and
 `config.yaml`; runtime outputs land in its `var/` (gitignored).

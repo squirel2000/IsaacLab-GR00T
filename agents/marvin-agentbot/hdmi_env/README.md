@@ -1,5 +1,7 @@
 # hdmi_env：Marvin HDMI 插拔環境（Isaac Lab 3.1）
 
+> **實機測試前必做：** [Real-to-Sim 校正](../README.md#實機測試前必做real-to-sim-校正)。目前的力曲線形狀、凝膠摩擦和標記點位移都還沒有用實機確認。
+
 設計見 `docs/superpowers/specs/2026-12-24-marvin-hdmi-lab31-design.md`。已完成：
 
 - G0：插頭、插座、插拔力與夾持。
@@ -12,8 +14,8 @@
 在主機的桌面上開一個即時視窗，重複插拔，關掉視窗就結束。物理在 CPU 上算，不搶 GPU：
 
 ```bash
-bash agents/tactilebot/hdmi_env/view.sh
-bash agents/tactilebot/hdmi_env/view.sh --start on_face --mode impedance --socket_error 1
+bash agents/marvin-agentbot/hdmi_env/view.sh
+bash agents/marvin-agentbot/hdmi_env/view.sh --start on_face --mode impedance --socket_error 1
 ```
 
 左鍵轉視角、滾輪縮放、左側面板可以顯示接觸點與碰撞形狀。視窗用 OpenGL，畫面比相機影像簡單；相機與 GF220 的影像看 `report_g3 --film` 產生的影片。
@@ -21,9 +23,9 @@ bash agents/tactilebot/hdmi_env/view.sh --start on_face --mode impedance --socke
 ## 安裝與檢查
 
 ```bash
-agents/tactilebot/hdmi_env/setup_env.sh
+agents/marvin-agentbot/hdmi_env/setup_env.sh
 export NVIDIA_OMNIVERSE_PRODUCT_TELEMETRY_DISABLED=1
-cd agents/tactilebot
+cd agents/marvin-agentbot
 PY=var/hdmi_env/venv/bin/python
 $PY -m hdmi_env.tools.doctor
 $PY -m hdmi_env.assets.build   # 第一次會下載素材，約 100 MB
@@ -60,7 +62,7 @@ $PY -m hdmi_env.tools.report_g3 var/hdmi_env/runs/g3 --film
 - 機器人模型是 Proprietary，由 `workspace.yaml` 的 `tianji_gripper` 引用，檔案雜湊不符就停止。不要把它或 `var/` 內的副本提交。
 - 截面尺寸依 HDMI Specification 1.3 圖 4-1、4-2，含斜角，插頭上下顛倒時插不進去。
 - `connector_state` 縮放插拔力，預設 0.85（插 28.9 N、拔 11.0 N）。1.0 是近全新插頭的量測平均，0.45 是鬆掉的接頭，1.2 是最緊的接頭。
-- 夾持的摩擦係數 1.0 是假設值，等實機前置測試 B 段的結果。
+- 夾持的摩擦係數 1.0 是假設值，等 Real-to-Sim 校正 B 段的結果。
 
 ## 給技能與策略用的介面
 
@@ -70,7 +72,7 @@ from hdmi_env.env.api import HdmiEnv
 from hdmi_env.env.cell import open_cell
 
 with open_cell(launch_args) as cell:                    # launch_args 來自 isaaclab.app.add_launcher_args
-    env = HdmiEnv(cell, "admittance")                   # 或 "position"、"impedance"
+    env = HdmiEnv(cell)                                 # 預設導納；也可給 "position"、"impedance"
     state = env.reset(seed=0, start="normal", socket_error=(1.0, 0.5))   # 看到的插座位置固定錯 1 mm、0.5°
     env.phase("touch"); env.tare()                      # 換到這一階段的剛性與力上限；接觸前歸零
     state = env.step(np.r_[state["tcp_goal"], 0.0], press=5.0)   # TCP 位姿、夾爪開度、沿插座軸的推力（N）
@@ -90,6 +92,12 @@ with open_cell(launch_args) as cell:                    # launch_args 來自 isa
 ```python
 from hdmi_env.physics.curve import load_curve
 with open_cell(launch_args, connector=load_curve("my_curve.csv", full_depth=6.8)) as cell: ...
+```
+
+匯入後先檢查模擬能重現，誤差要在峰值的 10% 以內：
+
+```bash
+$PY -m hdmi_env.tools.g3 --part curve --curve my_curve.csv --out var/hdmi_env/runs/curve --device cpu
 ```
 
 **重新校正凝膠：** 把影像與 `presses.csv`（`name,shape,radius_mm,force_n,u_mm,v_mm,file,rest`）放在同一個資料夾，再執行下一行。`--demo` 用合成影像試跑。
