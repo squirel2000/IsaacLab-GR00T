@@ -31,11 +31,11 @@ def curve(d: ImageDraw.ImageDraw, traces: dict, c: dict, x0=90, y0=120, w=760, h
         d.text((x0 - 12, py(f)), str(f), font=font(16), fill=SOFT, anchor="rm")
     for z in range(0, deep + 1, 2):
         d.text((px(z), y0 + h + 10), str(z), font=font(16), fill=SOFT, anchor="mt")
-    for force, name in ((c["insert_peak"], "插入設定值"), (-c["unplug_peak"], "拔出設定值")):
+    for force, name in ((c["insert_peak"] * c["connector_state"], "插入設定值"), (-c["unplug_peak"] * c["connector_state"], "拔出設定值")):
         for x in range(x0, x0 + w, 10):
             d.line((x, py(force), x + 6, py(force)), fill=SOFT, width=1)
         up = force > 0
-        d.text((x0 + w, py(force) + (-4 if up else 26)), f"{name} {abs(force):g}", font=font(16), fill=SOFT,
+        d.text((x0 + w, py(force) + (-4 if up else 26)), f"{name} {abs(force):.1f}", font=font(16), fill=SOFT,
                anchor="rb" if up else "rt")
     for i, (case, color, name) in enumerate((("aligned", BLUE, "對準"), ("offset_0.5", ORANGE, "側偏 0.5 mm"))):
         for phase in ("insert", "unplug"):
@@ -50,14 +50,14 @@ def slip_table(d: ImageDraw.ImageDraw, rows: list, x0=930, y0=120):
     d.text((x0, y0 - 80), "插頭會不會在夾爪中滑移", font=font(24), fill=INK)
     d.text((x0, y0 - 46), "欄是插入力，列是摩擦係數與每指夾持力", font=font(17), fill=SOFT)
     for i, p in enumerate(pulls):
-        d.text((x0 + 250 + i * 110, y0), f"{p:g} N", font=font(18), fill=INK, anchor="mt")
+        d.text((x0 + 200 + i * 90, y0), f"{p:g} N", font=font(18), fill=INK, anchor="mt")
     for j, key in enumerate(sorted({(r["friction"], r["grip_n"]) for r in rows})):
         y = y0 + 44 + j * 58
         d.line((x0, y - 12, x0 + 530, y - 12), fill=GRID)
         d.text((x0, y), f"μ {key[0]:.1f}，{key[1]:g} N", font=font(18), fill=INK)
         for i, p in enumerate(pulls):
             r = next(r for r in rows if (r["friction"], r["grip_n"], r["pull_n"]) == (*key, p))
-            d.text((x0 + 250 + i * 110, y), "× 滑" if r["slipped"] else "○ 夾住", font=font(18),
+            d.text((x0 + 200 + i * 90, y), "× 滑" if r["slipped"] else "○ 夾住", font=font(18),
                    fill=RED if r["slipped"] else INK, anchor="mt")
 
 

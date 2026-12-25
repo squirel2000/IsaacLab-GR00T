@@ -15,6 +15,6 @@ insertion_depth: {v: 6.80, src: spec, ev: "HDMI Specification 1.3, Figure 4-1, s
 lead_in: {v: 0.60, src: suggested, ev: "chamfer width at the mouth; no drawing value found"}
 insert_peak: {v: 34.0, src: measured, ev: "tactile progress report 1223 p.10: 20 manual cycles, mean; range 25.8-40.7"}
 unplug_peak: {v: 12.9, src: measured, ev: "tactile progress report 1223 p.10: 20 manual cycles, mean; range 12.0-13.5"}
-connector_state: {v: 1.0, src: suggested, ev: "1.0 = as measured; randomise 0.45-1.2 (Molex HDMI A: unmating floor 9 N new, 4 N after 10000 cycles)"}
+connector_state: {v: 0.85, src: human, ev: "2026-12-25: the measured plug was nearly new and tight, lower the force slightly; the factor 0.85 is our choice, no worn plug was measured. 1.0 = as measured; randomise 0.45-1.2 (Molex HDMI A: unmating floor 9 N new, 4 N after 10000 cycles)"}
 force_shape_depth: {v: [0.0, 0.4, 0.6, 1.0], src: suggested, ev: "fraction of insertion depth; curve not measured yet"}
 force_shape_ratio: {v: [0.0, 1.0, 0.7, 0.7], src: suggested, ev: "fraction of the peak; curve not measured yet"}

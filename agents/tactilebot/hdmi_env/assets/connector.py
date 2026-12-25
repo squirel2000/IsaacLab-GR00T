@@ -79,6 +79,18 @@ def plug(c: dict, path: Path):
     f.save()
 
 
+def housing() -> tuple[np.ndarray, np.ndarray]:
+    """The overmold as a closed triangle mesh (vertices, faces), same frame as plug()."""
+    w, h, length = OVERMOLD
+    body = _rounded(_rectangle(w, h), 2.0)
+    levels = [(_grow(body, -0.6), -length - 1), (body, -length), (body, -0.6), (_grow(body, -0.6), 0)]
+    points = np.concatenate([np.column_stack((loop, np.full(N, z))) for loop, z in levels] + [[[0, 0, -length - 1], [0, 0, 0]]])
+    i, j = np.arange(N), np.roll(np.arange(N), -1)
+    faces = [np.stack(t, 1) for k in range(len(levels) - 1) for a in (k * N,) for t in ((a + i, a + j, a + N + j), (a + i, a + N + j, a + N + i))]
+    low, top, last = len(points) - 2, len(points) - 1, (len(levels) - 1) * N
+    return points, np.concatenate(faces + [np.stack((np.full(N, low), j, i), 1), np.stack((np.full(N, top), last + i, last + j), 1)])
+
+
 def _labels(file: Path):
     """Picture of the black insert, seen from the robot: up is +x, right is -y."""
     k, (w, h) = 8, INSERT

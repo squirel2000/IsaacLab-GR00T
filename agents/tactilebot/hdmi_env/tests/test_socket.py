@@ -16,8 +16,8 @@ class SocketTest(unittest.TestCase):
 
     def test_aligned_insertion_matches_the_set_peaks(self):
         r = run(self.c, G0Cfg())
-        self.assertAlmostEqual(r["insert_peak"], 34.0, delta=3.4)
-        self.assertAlmostEqual(r["unplug_peak"], 12.9, delta=1.29)
+        self.assertAlmostEqual(r["insert_peak"], 28.9, delta=2.9)
+        self.assertAlmostEqual(r["unplug_peak"], 11.0, delta=1.1)
         self.assertGreater(r["seated"]["depth"], self.full)
         self.assertLess(abs(r["seated"]["push"]), 3.0)
         self.assertLessEqual(r["penetration_mm"], 0.02)

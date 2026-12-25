@@ -1,0 +1,19 @@
+# GF220 finger. Gel frame: u from the cable edge to the finger tip, v across, height into the gel. Units: mm, N, MPa, px.
+size: {v: [29.8, 19.8], src: spec, ev: "gel of the finger model finger1_gel.stl, length and width"}
+thickness: {v: 3.0, src: spec, ev: "same model"}
+shear_modulus: {v: 0.135, src: measured, ev: "fitted: marker shift 0.15 px/N in report 1215 p.11; see tools/g2.py for the check"}
+poisson: {v: 0.47, src: measured, ev: "nearly incompressible gel; two gels pressed at 8.7 N then sink 0.03 mm, the SDK depth there is 0.015-0.017 (report 1215 p.8, unit not documented)"}
+tip_edge: {v: 163.4, src: spec, ev: "z of the gel edge at the finger tip in the gripper base frame, same model"}
+rated_force: {v: 20.0, src: spec, ev: "vit.ai/product/vt-gf220: normal and tangential"}
+rate: {v: 30, src: spec, ev: "frames per second, vit.ai/product/vt-gf220"}
+image: {v: [640, 480], src: measured, ev: "raw camera picture, report 1215 p.2"}
+straight: {v: [300, 200], src: measured, ev: "picture straightened by the SDK, rows from the cable side to the tip, report 1215 p.6"}
+straight_origin: {v: [1.12, 1.38], src: measured, ev: "u, v of its first pixel: dot positions in report 1215 p.6"}
+straight_scale: {v: 0.0901, src: measured, ev: "mm per px: dot spacing 24.5 x 22.2 px in report 1215 p.6"}
+dots: {v: [10, 7], src: measured, ev: "report 1215 p.2"}
+dot_pitch: {v: [2.22, 1.99], src: measured, ev: "gel edges and dots in report 1215 p.4, scaled to the gel size"}
+dot_first: {v: [3.93, 4.09], src: measured, ev: "u, v of the first dot, same picture"}
+dot_diameter: {v: 0.56, src: measured, ev: "same picture"}
+dot_colour: {v: [22, 50, 62], src: measured, ev: "same picture, RGB at the dot centre"}
+mirrored: {v: true, src: suggested, ev: "the camera looks at the gel through the 27 deg plate (report 1215 p.3 and the fitted camera height of 24 mm). Left and right are not checked on the real finger yet"}
+noise: {v: 1.5, src: suggested, ev: "grey levels; no raw recording yet"}

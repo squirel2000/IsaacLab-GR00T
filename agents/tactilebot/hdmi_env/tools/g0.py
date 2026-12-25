@@ -21,15 +21,16 @@ def main() -> int:
         raise SystemExit(f"only {free} MiB of GPU memory free, need {a.min_free_mib}")
     wp.config.quiet = True
     t0, c, full = time.time(), load("connector"), load("connector")["insertion_depth"]
+    now = c["connector_state"]
     cases = {"aligned": G0Cfg(), "offset_0.5": G0Cfg(offset_mm=0.5), "offset_1.0": G0Cfg(offset_mm=1.0),
              "tilt_2": G0Cfg(tilt_deg=2.0), "offset_and_tilt": G0Cfg(offset_mm=0.5, tilt_deg=1.0), "half_step": G0Cfg(dt=G0Cfg.dt / 2),
              "upside_down": G0Cfg(flipped=True)}
     r = {k: run(c, g) for k, g in cases.items()}
-    worn = {s: run({**c, "connector_state": s}, G0Cfg()) for s in (0.45, 1.2)}
+    worn = {s: run({**c, "connector_state": s}, G0Cfg()) for s in (0.45, 1.0, 1.2)}
     close = lambda got, want, tol: abs(got - want) <= tol * want
     checks = {
-        "S1 insert peak within 10 %": close(r["aligned"]["insert_peak"], c["insert_peak"], 0.10),
-        "S1 unplug peak within 10 %": close(r["aligned"]["unplug_peak"], c["unplug_peak"], 0.10),
+        "S1 insert peak within 10 %": close(r["aligned"]["insert_peak"], now * c["insert_peak"], 0.10),
+        "S1 unplug peak within 10 %": close(r["aligned"]["unplug_peak"], now * c["unplug_peak"], 0.10),
         "worn and tight connectors within 10 %": all(
             close(v["insert_peak"], s * c["insert_peak"], 0.10) and close(v["unplug_peak"], s * c["unplug_peak"], 0.10)
             for s, v in worn.items()),
@@ -40,10 +41,10 @@ def main() -> int:
         "half step changes peaks <= 5 %": all(
             close(r["half_step"][k], r["aligned"][k], 0.05) for k in ("insert_peak", "unplug_peak")),
     }
-    still = hold(GripCfg(hold_s=10.0))
+    still = hold(GripCfg(hold_s=10.0))  # with the force of the nearly new plug
     checks["false slip <= 0.05 mm in 10 s"] = not still["slipped"] and abs(still["shift_mm"]) <= 0.05
     slip = [dict(friction=mu, grip_n=n, pull_n=round(s * c["insert_peak"], 1), **hold(GripCfg(n, mu, s * c["insert_peak"], 1.0)))
-            for mu in (0.6, 0.8, 1.0, 1.2) for n in (15.0, 20.0) for s in (0.45, 1.0, 1.2)]
+            for mu in (0.6, 0.8, 1.0, 1.2) for n in (15.0, 20.0) for s in (0.45, now, 1.0, 1.2)]
     a.out.mkdir(parents=True, exist_ok=True)
     result = dict(passed=all(checks.values()), checks=checks, seconds=round(time.time() - t0, 1), still=still, slip_map=slip,
                   cases={k: {x: y for x, y in v.items() if x != "trace"} for k, v in r.items()})

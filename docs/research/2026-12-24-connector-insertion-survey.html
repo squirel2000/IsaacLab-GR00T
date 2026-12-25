@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>接頭插拔研究整理</title>
+<meta name="claude:search" content="以繁體中文整理 2026-10-24 到 12-24 之間，機器人插拔 USB、RJ45、HDMI 等接頭的論文與開源專案。分兩頁：總覽可依接頭、測試方式、感測與方法篩選並排比較；深入研讀依六個題目整理十一份研究的控制參數、力推估、力曲線與示範做法，附剛性試算與 HDMI 力曲線圖。全頁深色，深藍底、藍色長條、洋紅色標重點。文獻調查、survey、literature review。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#070f26;--ink:#e8ecf8;--soft:#a9b4d3;--line:#2a3862;--band:#0b1f4b;--panel:#111d42;--bar:#6f8ff0;--hot:#f0508c;--hott:#ff8ab4;--wash:#0d1735}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Red Hat Text","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-weight:700;line-height:1.25;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.15}h2{font-size:clamp(23px,2.8vw,32px)}h3{font-size:18px}
+p{margin:0;max-width:44em}a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto;display:grid;gap:22px}
+.blue{background:var(--band);color:#fff}.blue p{color:#d4dcf3}
+.wash{background:var(--wash)}.soft{color:var(--soft)}small,.sm{font-size:14px}
+nav{position:static;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(5vw,16px);z-index:2}
+nav div{max-width:1240px;margin:auto;display:flex;gap:22px;overflow-x:auto}nav a{flex:none;text-decoration:none;line-height:48px;font-weight:500}nav a:hover{color:var(--hott)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+.multi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.panel{background:var(--panel);color:var(--ink);padding:18px 18px 12px}
+.panel h3{margin-bottom:8px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+.r{display:grid;grid-template-columns:6.6em minmax(0,1fr) 2em;align-items:center;gap:8px;width:100%;min-height:44px;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.r i{display:block;height:16px;background:var(--bar);border-radius:0 4px 4px 0}.r b{font-weight:700}
+.r.hd span,.r.hd b{color:var(--hott);font-weight:700}.r.hd i{background:var(--hot)}.r:hover i{opacity:.75}
+@media(max-width:760px){.multi{grid-template-columns:minmax(0,1fr)}.r{min-height:44px}}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 32px}
+.key article{display:grid;gap:6px;align-content:start;border-top:2px solid var(--ink);padding-top:12px}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}
+select,input[type=search]{height:44px;border:1px solid var(--line);background:var(--bg);padding:0 10px;border-radius:4px;width:100%}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);border-radius:4px;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.hb{display:grid;grid-template-columns:12em minmax(0,1fr);gap:4px 14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.hb .t{position:relative;height:20px;background:linear-gradient(var(--line),var(--line)) 0 100%/100% 1px no-repeat}
+.hb .t i{position:absolute;top:2px;height:16px;background:var(--bar);border-radius:0 4px 4px 0}.hb .t i.a{background:var(--hot)}
+.hb .t b{position:absolute;top:-2px;font-size:15px;white-space:nowrap}
+.hb em{grid-column:2;font-style:normal;font-size:14px;color:var(--soft)}
+@media(max-width:600px){.hb{grid-template-columns:minmax(0,1fr)}.hb em{grid-column:1}}
+.lg{display:flex;gap:20px;flex-wrap:wrap;font-size:14px}.lg i{display:inline-block;width:14px;height:14px;background:var(--bar);margin-right:6px;vertical-align:-2px}.lg .a{background:var(--hot)}
+.w{border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px minmax(0,1fr)}
+.w>input{width:22px;height:22px;margin:16px 0 0 4px;accent-color:var(--hot)}
+.w label.pick{display:block;padding:14px 0 0 4px;height:52px;cursor:pointer}.pick input{width:22px;height:22px;accent-color:var(--hot);margin:0}
+summary{cursor:pointer;padding:12px 0;display:grid;gap:3px;list-style:none}summary::-webkit-details-marker{display:none}
+summary .top{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}summary .top strong{font-size:17px}summary .top::after{content:"展開";margin-left:auto;font-size:14px;color:var(--soft)}details[open]>summary .top::after{content:"收起"}
+dl{margin:0 0 16px;display:grid;grid-template-columns:6em minmax(0,1fr);gap:4px 12px}dt{color:var(--soft)}dd{margin:0}
+.hotx{color:var(--hott);font-weight:700}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}th{font-weight:700}
+#cmp table{min-width:620px;table-layout:fixed}#cmp a{overflow-wrap:anywhere}#cmp th:first-child{width:6.5em}
+ul{margin:0;padding-left:1.2em;display:grid;gap:8px;max-width:52em}
+.tabs{display:flex;gap:8px;flex:none}.tabs a{padding:0 14px;border-bottom:3px solid transparent}.tabs a[aria-current=page]{border-color:var(--hot);font-weight:700}
+nav .sub{display:flex;gap:20px;flex:none;padding-left:8px;border-left:1px solid var(--line)}[hidden]{display:none!important}
+.six{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.six a{background:var(--panel);padding:16px;text-decoration:none;display:grid;gap:6px;align-content:start}.six a:hover{outline:2px solid var(--hot)}
+.six b{font-size:18px;line-height:1.35}.six em{font-style:normal;font-size:14px;color:var(--soft)}
+@media(max-width:900px){.six{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.six{grid-template-columns:minmax(0,1fr)}}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 40px}.w6{grid-template-columns:3fr 2fr}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.stack8{display:grid;gap:10px;align-content:start}
+.eq{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:19px;background:var(--panel);padding:10px 14px;overflow-x:auto;white-space:nowrap}
+pre{margin:0;background:var(--panel);padding:14px;overflow-x:auto}code{font:14px/1.6 ui-monospace,"Noto Sans TC",monospace}
+.ours{background:#16264f;padding:18px 20px;display:grid;gap:10px}.ours h3{color:var(--hott)}
+ol{margin:0;padding-left:1.4em;display:grid;gap:8px;max-width:52em}
+.flow{list-style:none;padding:0;max-width:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}.flow li{background:var(--panel);padding:12px 14px;display:grid;gap:4px;align-content:start;position:relative}.flow li+li::before{content:"→";position:absolute;left:-19px;top:12px;color:var(--hott)}.flow span{font-size:14px;color:var(--soft)}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr);gap:26px}.flow li+li::before{content:"↓";left:14px;top:-25px}}
+.b{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr);gap:2px 12px;padding:6px 0;align-items:center}.b .t{display:flex;align-items:center;gap:8px}.b i{display:block;height:16px;background:var(--bar);border-radius:0 4px 4px 0;flex:none}.b.a i{background:var(--hot)}.b b{white-space:nowrap}.b small{grid-column:2;color:var(--soft)}
+@media(max-width:480px){.b{grid-template-columns:minmax(0,1fr)}.b small{grid-column:1}}
+.mx{min-width:1050px}.mx tr:last-child td{background:#16264f}.scroll .name{font-weight:700}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0}output{font-weight:700;color:var(--ink)}#calc{display:grid;gap:8px;align-content:start}
+svg{display:block;width:100%;height:320px;touch-action:pan-y}svg text{fill:var(--soft);font-size:13px}svg .v{fill:var(--ink);font-weight:700}
+summary.plain{display:list-item;list-style:revert;font-weight:500}.go{white-space:nowrap;font-weight:700;color:var(--hott)}
+@media(max-width:600px){table{font-size:14px}.scroll .name{position:sticky;inset-inline-start:0;background:var(--bg)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:3px 0}.stack td:not(:first-child)::before{content:attr(data-l) "：";color:var(--soft)}.stack td:first-child{font-weight:700}.stack td:empty{display:none}.stack .name{position:static;background:none}}
+label.rg{display:block;font-size:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<nav aria-label="頁面"><div><span class="tabs"><a href="#overview" data-v="over">總覽</a><a href="#deep" data-v="deep">六件事深入研讀</a></span>
+<span class="sub" id="s-over"><a href="#use">六件事</a><a href="#hdmi">HDMI 成功率</a><a href="#papers">論文</a><a href="#projects">專案與資料</a><a href="#limits">限制</a></span>
+<span class="sub" id="s-deep" hidden><a href="#deep-map">對照表</a><a href="#deep-control">柔順</a><a href="#deep-limits">力上限</a><a href="#deep-torque">關節力矩</a><a href="#deep-curve">力曲線</a><a href="#deep-retry">重試示範</a><a href="#deep-skill">技能到策略</a><a href="#deep-plan">排程</a><a href="#deep-cards">逐篇</a><a href="#deep-fix">更正</a></span></div></nav>
+<div id="v-over">
+<header class="band blue" id="overview"><div class="in">
+<h1>HDMI 插入多半只在模擬裡做，拔出還找不到論文</h1>
+<p>整理 2026-10-24 到 12-24 首次公開的 40 篇論文，以及 16 個開源專案與資料集。HDMI 有 11 篇在模擬裡測，實機只有 1 篇。USB 與電源插頭則以實機為主。</p>
+<div class="multi" id="multi"></div>
+<p class="sm">數字是論文篇數，一篇可測多種接頭。點任一列會篩選下方的論文清單。</p>
+</div></header>
+
+<section class="band" id="use"><div class="in">
+<h2>對我們的插拔環境，最值得採用的六件事</h2>
+<p class="soft">以下是我讀完全文後的建議，不是論文的結論。每一題都有更完整的整理：<a class="go" href="#deep">六件事深入研讀</a>。</p>
+<div class="key">
+<article><h3>控制要有「柔順」模式</h3><p>拿掉柔順後，模擬插銷由 8/10 變 0/10，實機 USB 由 100% 變 43%。公開的側向剛性是模擬 400–500 N/m、實機 2000 N/m，我們 G0 的手是 50,000 N/m。G3 會同時提供位置、導納、阻抗三種控制。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2610.41844">SketchMate</a>、<a href="https://arxiv.org/abs/2611.29377">Contact Harness</a>、<a href="https://arxiv.org/abs/2612.37085">ForceSteer</a>　<a class="go" href="#deep-control">深入</a></p></article>
+<article><h3>力上限分段，完成要看深度加力</h3><p>找孔 10 N、對位 20–25 N、超過 50 N 停止。HDMI 插到底要 40–44 N 的上限。論文裡 15–24 N 的峰值是控制器設的上限，不能拿來和我們的 34 N 比。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2611.29377">Contact Harness</a>、<a href="https://arxiv.org/abs/2405.06991">PIPE</a>　<a class="go" href="#deep-limits">深入</a></p></article>
+<article><h3>關節力矩推估外力可行</h3><p>ExTra 在實機上用估計的外力 50/60，用感測器 47/60。關鍵是扣掉靜摩擦，並同時記錄指令與到達的關節角。末端的力矩分量還沒有人證明夠準。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2612.24864">ExTra</a>、<a href="https://arxiv.org/abs/2611.35929">Models Matter</a>、<a href="https://github.com/123tthh/RM75-RJ45-Newton">RM75-RJ45-Newton</a>　<a class="go" href="#deep-torque">深入</a></p></article>
+<article><h3>插拔力用實測曲線，不靠碰撞算</h3><p>LATCH 用六次實機曲線修正模擬的力讀值，實機 19/20，但沒有證明是曲線的功勞。我們把曲線直接放進物理，更進一步。公開的 HDMI 插入曲線只有一條，拔出曲線沒有找到。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2612.38887">LATCH</a>、<a href="https://arxiv.org/abs/2405.06991">PIPE</a>　<a class="go" href="#deep-curve">深入</a></p></article>
+<article><h3>示範要包含碰邊、退回、重試</h3><p>只錄順利插入的示範，十項平均 10–16%；加入搜尋與重試後 68–78%。有兩種產生方式：給錯的目標位置，或故意失敗再修復。兩種都用。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2612.04960">FINEST</a>、<a href="https://arxiv.org/abs/2612.38887">LATCH</a>　<a class="go" href="#deep-retry">深入</a></p></article>
+<article><h3>先用代理累積技能，再訓練策略</h3><p>代理不需訓練就有高分，但一次要五、六分鐘。直接訓練較弱：GR00T N1.7 在 USB 由 1% 到 5%。這支持「技能先行」，但還沒有人把整條路走完，技能修改也可能退步。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2612.37035">TouchICL</a>、<a href="https://arxiv.org/abs/2611.38632">CaTS（使用 GF220）</a>、<a href="https://arxiv.org/abs/2612.28978">ForceLab</a>　<a class="go" href="#deep-skill">深入</a></p></article>
+</div></div></section>
+
+<section class="band wash" id="hdmi"><div class="in">
+<h2>同一個 HDMI 模擬任務，成功率從 3% 到 100%</h2>
+<p>都用公開的 UniVTAC「Insert HDMI」。各篇的次數與步數不同，只能看大概。它的程式把摩擦係數設為 2.5，側向誤差 5 mm 以內就算成功，所以高分不代表對位精準，也看不出插頭有沒有在手中滑動。</p>
+<div class="seg" id="kind" role="group" aria-label="方法"></div>
+<div class="lg"><span><i class="a"></i>代理：由大型模型下指令或寫程式</span><span><i></i>訓練出來的策略</span></div>
+<div id="bars"></div></div></section>
+
+<section class="band" id="papers"><div class="in">
+<h2>論文：環境、控制與模型</h2>
+<div class="tools">
+<label>搜尋<input type="search" id="q" placeholder="名稱、單位、做法"></label>
+<label>接頭<select id="fk"></select></label>
+<label>測試方式<select id="fe"><option value="">全部</option><option>模擬</option><option>實機</option></select></label>
+<label>動作<select id="fa"><option value="">全部</option><option>插入</option><option>拔出</option></select></label>
+<label>感測<select id="fi"></select></label>
+<label>方法<select id="ff"></select></label>
+<label>程式<select id="fc"><option value="">全部</option><option value="有">已公開</option></select></label>
+<label>排序<select id="so"><option value="u">和我們的相關度</option><option value="d">日期，新到舊</option><option value="n">名稱</option></select></label>
+</div>
+<div class="seg"><button class="btn" id="clr" type="button">清除篩選</button></div>
+<p id="cnt" aria-live="polite"></p>
+<div id="cmp"></div>
+<div id="list"></div>
+<p class="sm soft">另有 6 篇只附帶提到接頭，沒有列入統計：<a href="https://arxiv.org/abs/2611.26405">TacInno</a>、<a href="https://arxiv.org/abs/2612.39576">PrintTac</a>、<a href="https://arxiv.org/abs/2612.09076">PowerVLA</a>、<a href="https://arxiv.org/abs/2612.16904">糾纏線材</a>、<a href="https://arxiv.org/abs/2611.41449">EoL3D</a>、<a href="https://arxiv.org/abs/2611.37034">MXI-ReTac</a>。</p>
+</div></section>
+
+<section class="band wash" id="projects"><div class="in">
+<h2>開源專案與資料：HDMI 零件有兩個來源可對照</h2>
+<div class="seg" id="pg" role="group" aria-label="類別"></div>
+<div id="plist"></div>
+<h3>公司展示，未查證</h3>
+<ul><li>OpenAI 展示 GPT-Ada 拔出乙太網路線。只有媒體報導，沒有機器人型號、方法或成功率。<a href="https://www.yicaiglobal.com/news/gpt-ada-sparks-excitement-and-anxiety-in-chinas-embodied-ai-industry">報導</a></li>
+<li>智蜂創元稱已在光電產線用觸覺夾爪插接頭，沒有提供精度、成功率或客戶。<a href="https://www.sohu.com/a/1099228291_439726">報導</a></li></ul>
+</div></section>
+
+<section class="band" id="limits"><div class="in">
+<h2>閱讀這份整理時要注意</h2>
+<ul>
+<li>論文清單不完整。arXiv 查到 678 篇，467 篇看似相關，只搜尋了其中 132 篇的全文；搜到最後仍有新的接頭論文出現。</li>
+<li>「六件事」引用的十篇論文與一個專案讀過全文；其餘論文的細節來自全文關鍵字搜尋。「未說明」表示沒有找到，不代表論文一定沒寫。</li>
+<li>日期是 arXiv 第一版或專案公開的日期。Isaac Lab 的 RJ45 範例在 10-14 加入，略早於範圍，但範圍內仍有更新。</li>
+<li>沒有執行任何程式，成功率都是作者自己的數字。</li>
+<li>幾乎沒有論文說明接頭的碰撞形狀。也沒有找到 HDMI 從模擬到實機的落差，或任何論文實測的 HDMI 拔出力。HDMI 插入力曲線只找到 2024 年 PIPE 的一張圖。</li>
+<li>UniVTAC 是 2026 年 2 月的作品，不在範圍內；因為多篇論文用它的 HDMI 任務，所以列出。<a href="https://github.com/univtac/UniVTAC">程式</a></li>
+</ul></div></section>
+</div>
+<div id="v-deep" hidden>
+<header class="band blue" id="deep"><div class="in">
+<h1>先讓手臂變柔，再談力與學習</h1>
+<p>這一頁精讀十篇論文與一個開源專案（全文、附錄，有公開的也讀了程式），依「最值得採用的六件事」重新整理。每一題都寫：各篇怎麼做、數字是多少、哪裡互相支持或矛盾，以及我們的 HDMI 環境要照抄、要改、還是不能用。</p>
+<div class="six">
+<a href="#deep-control"><b>拿掉柔順控制，成功率就垮</b><span>模擬插銷 8/10 → 0/10；實機 USB 100% → 43%</span><em>證據強：兩篇，模擬與實機都有</em></a>
+<a href="#deep-limits"><b>力上限分段是有效的，但數字不能照抄</b><span>別人的 15–24 N 峰值，其實是自己設的上限</span><em>證據中：只有一篇完整公開</em></a>
+<a href="#deep-torque"><b>估出來的外力可以取代力感測器</b><span>實機 50/60 對 47/60；但力矩分量沒有證據</span><em>證據強（力），證據無（力矩）</em></a>
+<a href="#deep-curve"><b>沒有人把實測 HDMI 力曲線放進物理模擬</b><span>LATCH 只修正感測器讀值，我們要做的是更進一步</span><em>這是我們可以補上的空白</em></a>
+<a href="#deep-retry"><b>重試資料的效果，比多一個力輸入更大</b><span>模擬：加搜尋示範 13 → 54%，只加力 13 → 21%</span><em>證據強：兩篇，模擬與實機都有</em></a>
+<a href="#deep-skill"><b>「技能先行、再轉成策略」還沒有人完整做過</b><span>三篇各提供一塊零件，沒有一篇接起來</span><em>可行，但要自己驗證</em></a>
+</div>
+<p class="sm">「證據強弱」是我的判斷，依據是有幾篇獨立結果、是否有實機、是否做過拿掉該項的對照。</p>
+</div></header>
+
+<section class="band" id="deep-map"><div class="in">
+<h2>十一份研究放在一起看</h2>
+<p>和我們條件最接近的是 Contact Harness 的 Franka 版（沒有觸覺，只靠關節力矩估力）與 CaTS（用同一款 GF220）。沒有一份同時具備 HDMI、實機、拔出三項。</p>
+<div class="scroll"><table class="mx" id="mx"></table></div>
+</div></section>
+
+<section class="band wash" id="deep-control"><div class="in">
+<h2>一、柔順控制：側向放軟，軸向用前饋力推</h2>
+<div class="two">
+<div class="stack8">
+<h3>三種控制的差別</h3>
+<p><b>位置控制</b>：把手臂推到指定位置，碰到東西就硬頂，力由剛性決定。</p>
+<p><b>阻抗控制</b>：讀位置、輸出力。手臂像彈簧，偏離目標多少就出多少力。需要手臂能下力矩指令。</p>
+<p class="eq">F = K (x<sub>目標</sub> − x) − D v + F<sub>前饋</sub></p>
+<p><b>導納控制</b>：讀力、輸出位置。量到的力和目標力有差，就修正位置。適合只收位置指令的手臂。</p>
+<p class="eq">M a + B v + K (x − x<sub>參考</sub>) = w − w<sub>目標</sub></p>
+<p>v 是速度、a 是加速度、w 是量到的外力。兩者靜止時是同一條彈簧，差在誰負責出力、誰的誤差會進來。ForceSteer 的做法是把「要用多大力插」直接寫成 w<sub>目標</sub>，所以不必靠目標點超前很遠來產生力。</p>
+</div>
+<div class="panel" id="calc">
+<h3>試算：剛性對側向力的影響</h3>
+<label class="rg" for="kk">側向剛性 <output id="kv"></output></label><input type="range" id="kk" min="2" max="4.7" step="0.01">
+<label class="rg" for="of">側向偏差 <output id="ov"></output></label><input type="range" id="of" min="0" max="1" step="0.05">
+<div id="cout"></div>
+<p class="sm soft">只算彈簧力（剛性 × 偏差），不含摩擦與導角。超前距離是「只靠彈簧、不加前饋力」時，目標點要深入多少才推得到我們預設的 28.9 N。</p>
+</div>
+</div>
+<h3>各篇公開的數值</h3>
+<div class="scroll"><table class="stack" id="gains"></table></div>
+<div class="two">
+<div><h3>拿掉柔順之後</h3><div id="abl"></div></div>
+<div class="stack8"><h3>讀的時候要注意</h3>
+<ul>
+<li>Contact Harness 是同時拿掉柔順與力上限，兩者各值多少分不出來。</li>
+<li>ForceSteer 沒有公布剛性、質量、阻尼範圍與門檻，方法無法重做，只能學它的架構。</li>
+<li>SketchMate 沒有回報任何接觸力，而且拿掉了彈片。軸向 150 N/m 要推到 34 N，目標點得超前 227 mm，所以這個值只適合沒有阻力的零件。</li>
+<li>Models Matter 裡，只下力指令、沒有剛性的學習方法，HDMI 成功率全部是 0%。</li>
+</ul></div>
+</div>
+<div class="ours"><h3>我們的做法（G3）</h3>
+<ul>
+<li>環境同時提供<b>位置、導納、阻抗</b>三種模式，共用同一張階段表。</li>
+<li><b>建議以導納為主。</b>原因是我們自己的 1223 量測：手臂切到原生阻抗模式時，外力估計誤差 3–4 N、零點偏移 −3.7 到 +3.0 N、延遲 20–45 ms；位置跟隨時只有 0.6–1.8 N、5 ms 以內。用位置跟隨加外層導納，柔順與力的讀值可以兼得。</li>
+<li>側向從 500 N/m 起調，軸向保持較硬，插入力用前饋加上去。</li>
+<li>導納的阻尼不能太小。以接觸剛性 40–50 N/mm、延遲 5 ms 估算，下限約 130–160 N·s/m；延遲 10 ms 時加倍。這是我的估算，要在模擬裡確認。</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="deep-limits"><div class="in">
+<h2>二、力上限：每個階段一個值，卡在哪裡要靠深度判斷</h2>
+<div class="two">
+<div class="stack8">
+<h3>Contact Harness 的規則只有幾行</h3>
+<p>每 20–50 ms 走一小步。某一軸的力超過該階段的上限時，只丟掉「往更深處壓」的那個分量；往外退、沿表面滑都照常。總力超過 50 N 就整批取消。</p>
+<pre><code>每一步：讀外力 f
+  若 |f| ≥ 50 N：停止，取消剩下的動作
+  對 x、y、z 各軸：
+    若 |f_i| &gt; 階段上限 且 這一步會壓得更深：
+        這一軸這一步不走
+  送出目標點</code></pre>
+<p>接觸前先歸零 1 秒。50 N 的檢查同時看歸零前與歸零後的力，零點錯了也擋得住。</p>
+</div>
+<div><h3>把幾個力放在同一把尺上</h3><div id="fscale"></div></div>
+</div>
+<ul>
+<li><b>更正：</b>上一版寫「論文峰值大多在 15–24 N，我們要 34 N」，容易讓人以為我們的插頭特別緊。那些峰值貼著該篇自己設的 20／25 N 上限，只能說明「那些插頭不需要更多力」。HDMI 唯一公開的插入曲線（PIPE）平均峰值是 24.8 N。</li>
+<li><b>HDMI 有第二道金屬邊。</b>Contact Harness 的作者說，手邊的 HDMI 接頭開口深處藏著一圈金屬邊，插頭卡在那裡時，力和「插到底」一模一樣，他們的方法分不出來。所以「插好了」必須同時看深度與力。</li>
+<li>上限要在<b>插座座標</b>裡檢查。該篇在基座座標逐軸檢查，插入方向若是斜的，實際力可以超過上限。</li>
+</ul>
+<div class="ours"><h3>我們的階段表（起始值，G3 要調）</h3>
+<div class="scroll"><table class="stack" id="phase"></table></div>
+<p class="sm soft">500、2000 N/m、10、20、50 N、螺旋 0.6 mm／3 mm／±10° 出自論文或程式；其餘是我依我們的量測推的。</p></div>
+</div></section>
+
+<section class="band wash" id="deep-torque"><div class="in">
+<h2>三、由關節力矩推外力：力可以信，力矩還不行</h2>
+<p>這一題和我們最直接相關：天機手臂的末端六維力，也是由各關節推估，沒有另裝感測器。</p>
+<ol class="flow"><li><b>關節力矩或馬達電流</b><span>每軸一個值</span></li><li><b>扣掉手臂自己的部分</b><span>重力、慣性、摩擦、固定偏差</span></li><li><b>動量觀測器</b><span>不需要加速度，約 40 ms 濾波</span></li><li><b>每軸外力矩</b><span>可直接給策略</span></li><li><b>末端六維力</b><span>給力上限、紀錄與技能用</span></li></ol>
+<div class="two">
+<div class="stack8"><h3>ExTra 的兩個關鍵想法</h3>
+<p><b>一、示範裡本來就藏著力。</b>柔順手臂下的指令位置和實際到達的位置有落差，落差正比於外力：</p>
+<p class="eq">q<sub>指令</sub> − q<sub>到達</sub> ≈ −K⁻¹ τ<sub>外力</sub></p>
+<p>所以訓練資料若只存「到達的位置」，力的資訊就不見了：同一批任務，用指令位置訓練成功 123/240，用到達位置只有 9/240。就算另外把力矩給策略看，也只有 5/180。</p>
+<p><b>二、把「去哪裡」和「多用力」分開。</b>大模型只學去哪裡；另一個 102 萬參數的小網路看最近 31 筆外力矩，補上要多推多少。小網路約 4 分鐘訓練完。</p>
+</div>
+<div class="stack8"><h3>推估要準，關鍵在摩擦</h3>
+<p>插接頭時關節幾乎不動，誤差主要來自靜摩擦的遲滯。ExTra 用 Maxwell-slip 模型描述這段，只需要約 13 分鐘「不碰東西的動作」就能辨識全部參數。</p>
+<ul><li>KUKA 前四軸：誤差 0.26 N·m，和感測器的相關係數 0.995，沒有誤報接觸。</li><li>UR5e 只有馬達電流：誤差 1.86 N·m，沒碰東西時有 39.8% 的時間誤報接觸，策略仍完成 33/40。</li><li><b>手腕三軸只讀到真值的 0.50–0.86 倍。</b>末端力矩主要由這三軸決定，所以力矩分量沒有被證明可用。</li></ul></div>
+</div>
+<h3>三份研究怎麼處理同一件事</h3>
+<div class="scroll"><table class="stack" id="torq"></table></div>
+<h3>「有沒有用」的證據</h3>
+<div class="scroll"><table class="stack" id="tev"></table></div>
+<div class="ours"><h3>我們的做法</h3>
+<ul>
+<li><b>模擬輸出兩份力：</b>一份真值（求解器的關節約束力，加上我們自己施加的插拔力），一份依實測誤差變差的版本（增益 1.037、遲滯 0.71 N、零點漂移、延遲 5 ms）。技能與策略只能看變差的那份。</li>
+<li><b>每一步同時存指令關節角與到達關節角。</b>不花成本，但少了就補不回來。</li>
+<li>策略輸入用<b>七軸外力矩加歷史</b>；末端六維力給力上限、紀錄與技能用。</li>
+<li>實機用 ExTra 的四個指標驗收推估：不接觸時的誤差、誤報率、相關係數、增益，手腕三軸要單獨列出。</li>
+<li>側向彎矩先看 GF220 的標記點，不看推估的力矩。</li>
+<li>每次都保留一組「重新訓練、不給力」的對照。直接把輸入歸零會高估力的價值。</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="deep-curve"><div class="in">
+<h2>四、Real-to-Sim：把實測的「力對深度」放進物理</h2>
+<div class="two w6">
+<div class="panel"><h3>HDMI 插入力對深度</h3>
+<svg id="cv" role="img" aria-label="PIPE 論文的 HDMI 插入力曲線，與我們目前假設的曲線"></svg>
+<p class="sm" id="cvr" aria-live="polite">移到圖上看數值。</p>
+<details><summary class="plain">看數值表</summary><div class="scroll"><table id="cvt"></table></div></details>
+<p class="sm soft">PIPE（arXiv 2405.06991 圖 4）：UR5e，十次平均，我由向量圖讀出。橫軸是手臂行程，含手臂與夾持的變形，所以比真實深度長；是否插到底，原文沒寫。</p></div>
+<div class="stack8"><h3>這張圖告訴我們什麼</h3>
+<ul>
+<li>論文裡找到的 HDMI 插入曲線只有這一條；<b>拔出曲線一條都沒有</b>。我們錄下來的，會是我所知道的第一份。</li>
+<li>形狀和我們假設的不同。實測先有約 6 N 的小峰（可能是外殼進入），接著快速升到 22 N（可能是彈片壓上），之後維持在 20–25 N，沒有明顯下降。我們目前假設先到峰值，再降到 70%。</li>
+<li>它的峰值 24.8 N 比我們預設的 28.9 N 低，支持把力調低一些。</li>
+</ul></div>
+</div>
+<div class="two">
+<div class="stack8"><h3>LATCH 實際做了什麼</h3>
+<ol>
+<li>同一種端子實機插六次，夾爪兩片各有一個力感測器，100 Hz。</li>
+<li>用「快卡上時的力峰」對齊六條曲線，取中位數再平滑。</li>
+<li>在模擬的最後插入段，把這條曲線混進<b>模擬的感測器讀值</b>。</li>
+<li>加上實機錄到的一段雜訊，再過和實機相同的濾波。</li>
+</ol>
+<p><b>更正：</b>上一版寫「我們已用同樣的做法」，不對。LATCH 的曲線不影響零件怎麼動；我們是把阻力真的施加在插頭上。它也沒有做「拿掉曲線」的對照，所以實機 19/20 不能算是曲線的功勞。</p>
+</div>
+<div class="stack8"><h3>為什麼我們不能只修讀值</h3>
+<div class="scroll"><table class="stack" id="lvs"></table></div>
+</div>
+</div>
+<div class="ours"><h3>錄製建議：補上 LATCH 沒寫清楚的部分</h3>
+<ol>
+<li>插座固定、插頭對正。<b>深度要直接量</b>（相機或量表），不能只用關節角，因為手臂會變形。</li>
+<li>兩種速度：25 mm/min（接頭規格的測試速度）與實際作業速度。</li>
+<li>每種條件至少插 10 次、拔 10 次，並記錄這支插頭累計插拔幾次。新舊插頭各錄一組。</li>
+<li>用實際事件對齊：第一次碰到外殼、撞到底。不要只對齊力峰。</li>
+<li>保留每一次的原始曲線，不只存平均。訓練時就從這些曲線裡隨機抽。</li>
+<li>另外錄一段「手臂以作業速度移動、不碰東西」的雜訊。</li>
+</ol>
+<p><b>要做的對照：</b>不用曲線、只修讀值（LATCH）、只進物理（我們）、兩者都用。這四組目前沒有論文做過。</p></div>
+</div></section>
+
+<section class="band wash" id="deep-retry"><div class="in">
+<h2>五、示範要有碰邊、退回、重試，而且有兩種做法</h2>
+<div class="two">
+<div class="stack8"><h3>做法甲：讓它「以為」插座在別處（FINEST）</h3>
+<p>每一集開始時，在它看到的插座位置上加一個固定的誤差，整集不變。它只能靠碰觸去找，成功的過程自然包含探測、修正、退回、重試。動作本身不加干擾，只留成功的。</p>
+<p>誤差的大小要剛好。太小沒有搜尋可學，太大則動作太亂、學不起來：</p>
+<div id="noise"></div>
+<p class="sm soft">Type-C，ACT 策略，讀自論文圖 4。搜尋步數占比來自另一個任務（Peg-Gear），只能參考。</p></div>
+<div class="stack8"><h3>做法乙：故意弄壞再修好（LATCH）</h3>
+<p>腳本先故意失敗：放到孔旁邊、卡住還繼續壓。接著依<b>卡住的深度</b>選不同的救法：</p>
+<ul><li>剛進入口：側移，離開孔緣。</li><li>插到一半：退回卸力，修正角度，再插。</li><li>快到底：不退出，原地修正。</li></ul>
+<p>訓練時<b>故意做錯的那段動作不拿來學</b>，但當時的影像與力留在歷史裡。策略學到的是「看到這種狀況該怎麼救」，不是「怎麼犯錯」。</p>
+<p>94.5% 的訓練示範含失敗與修復。從準備好的失敗狀態開始，實機由 1/15 變成 15/15。</p></div>
+</div>
+<h3>效果有多大</h3>
+<div class="scroll"><table class="stack" id="rtab"></table></div>
+<ul>
+<li>模擬裡，搜尋示範比力的輸入更關鍵。到了實機，LATCH 拿掉力就從 19/20 掉到 3/20。<b>兩者都不能少，而且模擬會低估力的重要性。</b></li>
+<li>簡單的測試看不出差別：LATCH 在最簡單的起始條件下，有沒有修復示範都是 100%。測試一定要包含歪的起點與卡住的狀態。</li>
+<li>單邊間隙 0.05 mm 正好是 FINEST 開始失效的地方，就算有搜尋示範也只有 31–44%。它沒有測試柔順控制能不能改善；這正是我們可以試的。</li>
+</ul>
+<div class="ours"><h3>我們的做法</h3>
+<ul>
+<li>一般的搜尋用做法甲：插座位置誤差從 1 mm／0.5° 與 2 mm／1° 開始。</li>
+<li>搜尋碰不到的少見狀況用做法乙，先準備這幾種：<b>手指先碰到插座、插頭停在外殼面上、卡在第二道金屬邊、插頭在手中歪掉、插頭轉了 180°、拔的時候手指打滑</b>。最後一種兩篇都沒做，要自己設計。</li>
+<li>每筆示範自動標記四種狀態：探測、修正、退回、重試，才知道資料的比例。</li>
+<li>插到底之後多錄一段「壓住不動」，當作「完成」的正例。</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="deep-skill"><div class="in">
+<h2>六、技能先行，再轉成策略：零件齊了，整條路還沒人走過</h2>
+<p>先說清楚：TouchICL 執行時一直靠大模型，CaTS 產生的是程式，ForceLab 的示範來自人寫的腳本。<b>三篇都沒有把代理的技能轉成策略。</b>Agentic Skill to Policy 是新的組合，論文只能支持各段，不能保證整段。</p>
+<div class="scroll"><table class="stack" id="stab"></table></div>
+<div class="two">
+<div class="stack8"><h3>技能要能改，但每次改都要驗</h3>
+<p>TouchICL 讓模型在每輪失敗後修改技能庫。第一次更新有明顯進步，之後就來回擺盪：</p>
+<div id="evo"></div>
+<p>HDMI 最明顯：插座會動的題目由 5/10 升到 10/10；插座固定的題目反而由 6/10 掉到 2/10。原因是新技能要求「每次先試插 1 mm」，結果一直檢查、一直退，步數用完。</p>
+<p><b>結論：</b>每個修改都要先通過固定的回歸測試才能收；技能裡一定要寫「檢查過兩次就插到底」這類收尾規則。</p></div>
+<div class="stack8"><h3>GF220 的訊號怎麼用（CaTS）</h3>
+<p>CaTS 用的就是 GF220，實機 USB 拔出再插回 7/10。它不換算成牛頓，只看相對變化：</p>
+<ol><li>接觸前停住，存一段參考。</li><li>目前這段的中位數減參考的中位數，除以參考的離散程度。</li><li>方向對、持續夠久、幾個訊號一致，才算一個事件。</li><li>一段至少 4 筆新資料、跨 60 ms 以上，舊於 0.6 秒就作廢。</li><li>每做一個動作就丟掉舊資料，重新讀。</li></ol>
+<p>30 Hz 下四筆新影像橫跨 100 ms，符合條件。事件的門檻數值沒有公布。單看 USB 這一項，7/10 和對照組的 5/10、4/10 還不能算有顯著差異；六項合計 66.7% 對 21.7% 則很清楚。</p></div>
+</div>
+<div class="two">
+<div class="stack8"><h3>把力放進 GR00T N1.7（ForceLab）</h3>
+<p>程式公開（Apache-2.0）。做法是把最近一段六維力壓成一個 token，插在狀態與動作之間；語言視覺模型凍結，動作模型用 LoRA 訓練 30,000 步。</p>
+<ul><li>八項平均 15.6% → 39.1%，插銷 14% → 80%。</li><li><b>USB 只有 1% → 5%，統計上不算進步。</b>同樣的資料，Diffusion Policy 由 38% 升到 59%。</li><li>只有一台遠處的固定相機，可能是 USB 對不準的原因之一。我們有兩支手腕相機，不要重蹈覆轍。</li></ul></div>
+<div class="stack8"><h3>借用時要改的地方</h3>
+<ul><li>它的力只有約 2 N，我們約 29 N。輸入範圍改用固定的 ±60 N，不要裁掉最大的 1%，那正是插入的峰值。</li><li>它的搜尋門檻 0.22–0.45 N 比我們的推估誤差還小，至少要從 2–3 N 起。</li><li>力矩三軸先遮掉，等驗證後再開。</li><li>插頭在它的模擬裡是黏在手上的，看不到滑動。</li></ul></div>
+</div>
+<div class="ours"><h3>建議的順序</h3>
+<ol>
+<li><b>技能用 CaTS 的形式寫：</b>分階段、每段只准少數幾種有上限的動作、執行前先自動檢查。軸向力看關節推估，滑動與側向看 GF220。</li>
+<li><b>用 TouchICL 的方式改進：</b>一次失敗只改一處，要引用證據；固定插座與移動插座兩種測試都不能退步才收。</li>
+<li><b>通過的技能拿來產生示範</b>，隨機化位置、握姿、摩擦與力曲線。</li>
+<li><b>先訓練 Diffusion Policy，再訓練 GR00T N1.7。</b>前者當健康檢查：它都學不會，就先回頭修資料與相機。</li>
+<li><b>策略上線後，力上限與滑動停止仍然獨立運作。</b></li>
+</ol></div>
+</div></section>
+
+<section class="band wash" id="deep-plan"><div class="in">
+<h2>排進我們的階段</h2>
+<div class="scroll"><table class="stack" id="plan"></table></div>
+</div></section>
+
+<section class="band" id="deep-cards"><div class="in">
+<h2>逐篇重點</h2>
+<p>點開看環境、做法、數值、結果、限制與可搬用的部分。想自己讀原文，建議先後順序：Contact Harness（附錄 B 與公開的提示詞）、ExTra（第 3 節）、LATCH（III-B、III-C）、FINEST（III-B）、CaTS（附錄 F）、ForceLab（程式）。</p>
+<div id="cards"></div>
+</div></section>
+
+<section class="band wash" id="deep-fix"><div class="in">
+<h2>精讀後更正的地方</h2>
+<ul>
+<li>LATCH 的實測曲線只修正感測器讀值，不影響物理；也沒有對照實驗證明曲線有多少貢獻。</li>
+<li>「論文峰值 15–24 N」是控制器上限造成的，不代表接頭只需要這麼小的力。</li>
+<li>400–500 N/m 是模擬的設定。末端的實機剛性，只有 Contact Harness 的 Franka 版公開固定值：2000 N/m。</li>
+<li>Models Matter 有 HDMI 的強化學習數字：最高 24.7%，純力控制 0%。它的「100%」是指同一組參數連續成功三次，不是成功率。論文說每項不到一小時，但 HDMI 的附表寫約 187 分鐘。</li>
+<li>RM75-RJ45-Newton 的 218 → 105 是測試時把力輸入歸零，不是重新訓練；力的訊號也是求解器的精確值。沒有線材補償時，有沒有力都一樣（40 對 41）。</li>
+<li>CaTS 實機 USB 拔出再插回是 7/10，上一版寫「沒有找到」。</li>
+<li>ForceLab 的 USB 單邊間隙是 1.5 mm，不是 1 mm；真正的目標是藏在孔裡的彈性座。</li>
+<li>HDMI 規格力：上一版只引用 Filaire 轉載的 Molex 資料，那份原檔我打不開。另外兩份規格（FCI GS-12-309、Molex 47266-6201）我有開，數字一致：插入最大 44.1 N、拔出 9.8–39.2 N。</li>
+<li>Filaire 的 HDMI 深度 9.5 mm 沒有出處，維持我們的 6.8 mm。</li>
+</ul>
+<p class="sm soft">沒有執行任何論文的程式。標「讀自圖」的數字是近似值。統計檢定與「我的判斷」由我計算與撰寫，不是論文的說法。</p>
+</div></section>
+</div>
+<script>
+{
+// n name, d date, o organisation, u link, c [code link, state], k connectors, a actions, e environment, s simulator, i senses, t control, f family, m model, r result, w what to take
+const W=[
+{n:"SketchMate",d:"2026-10-30",u:"https://arxiv.org/abs/2610.41844",k:["HDMI","USB","RJ45","DP／VGA","電源","其他"],a:["插入"],e:"模擬",s:"Isaac Lab",i:["手腕相機","固定相機"],t:"末端阻抗：側向 500 N/m、軸向 150 N/m，卡住時做螺旋與旋轉搜尋",f:"代理",m:"VLM 代理先畫出配合面的幾何草圖，再近看一次修正；不訓練、不用示範",r:"沒看過的 6 種接頭 18 次全部成功，其中 HDMI 3/3；開發用零件 91%",w:"阻抗值可當起點。相機距離 0.6–0.7 m，和我們的頭部相機接近",x:"只有模擬，深度完全準確；拿掉了彈片，沒有插入阻力"},
+{n:"Models Matter",d:"2026-11-26",o:"慕尼黑工業大學、MBZUAI 等",u:"https://arxiv.org/abs/2611.35929",k:["HDMI","USB","電源","其他"],a:["插入"],e:"實機",i:["關節力矩"],t:"關節力矩控制 1 kHz；阻抗加前饋力",f:"結構化技能",m:"比較 PPO、SAC 與只有少數參數的結構化技能",r:"22 項平均：RL 最高 46%，結構化技能全部學會（連續成功三次）。HDMI 的 RL 最高 24.7%，純力控制 0%",w:"外力只靠手臂關節感測器，沒有另裝力感測器，和我們的做法相同",x:"假設已知孔的位置；RL 在實機上弄壞過 HDMI 插頭與插座；沒有回報推估準確度"},
+{n:"Contact Harness",sk:[],rk:["USB", "RJ45", "DP／VGA", "電源", "其他"],d:"2026-11-22",o:"南洋理工大學",u:"https://arxiv.org/abs/2611.29377",c:["https://github.com/NTUMARS/Contact-Harness","有"],k:["USB","RJ45","DP／VGA","電源","其他"],a:["插入"],e:"兩者",s:"MuJoCo",i:["觸覺影像","手腕力感測","手腕相機","頭部相機"],t:"末端阻抗加力上限：一般 10 N、對位 20–25 N、超過 50 N 停止",f:"代理",m:"不訓練的 VLM（GPT-6 Astra）依照寫好的技能操作",r:"15 種接頭 136/150。乙太網路 9/10（15.0 N）、DisplayPort 8/10（20.4 N）、USB-C 10/10（17.6 N）",w:"感測配置和我們最像：頭部相機、兩支 D405、觸覺手指。三段力上限的做法可以沿用",x:"平均一次 378 秒，約九成是模型思考時間。作者說手邊的 HDMI 接頭做不到：第二道金屬邊和插到底分不出來。峰值接近它自己設的上限"},
+{n:"ExTra",pk:{"電源":"實機"},d:"2026-12-15",o:"隆德大學、新加坡國立大學",u:"https://arxiv.org/abs/2612.24864",k:["USB","電源"],a:["插入","拔出"],e:"實機",i:["關節力矩","手腕相機"],t:"關節阻抗 1000 N·m/rad；策略 15 Hz",f:"VLA／世界模型",m:"π0.5 加 102 萬參數的小修正網路，輸入是由關節力矩估出的外力；約 4 分鐘訓練完",r:"每項 20 次：USB 35→100%，電源插頭 35→75%，拔插頭 30→90%",w:"證明用關節力矩就能補足接觸資訊；修正網路小，可加在 GR00T 類模型上",x:"沒有公開程式；沒有寫間隙與拔出力"},
+{n:"LATCH",d:"2026-12-23",o:"DGIST",u:"https://arxiv.org/abs/2612.38887",k:["端子／光模組"],a:["插入"],e:"兩者",s:"Newton",i:["夾爪力感測","固定相機"],t:"夾爪速度指令 60 Hz",f:"模仿學習",m:"只用 3,424 筆模擬示範訓練的影像加力策略，另有一個判斷是否卡榫到位的輸出",r:"模擬 95.4%，實機 19/20；加入失敗後重試的示範後，從卡住狀態救回 1/15→15/15",w:"同樣用 Newton。用六次實測的力曲線修正模擬的力讀值；依卡住深度選救法的示範方式很值得學",x:"接頭是線束端子，力峰只有約 1.9 N；曲線不影響物理，也沒有拿掉曲線的對照"},
+{n:"TacMind",sk:["HDMI", "USB"],rk:["USB", "電源"],d:"2026-10-30",o:"上海交通大學、戴盟機器人等",u:"https://arxiv.org/abs/2611.00455",k:["HDMI","USB","電源"],a:["插入"],e:"兩者",s:"Isaac Sim",i:["觸覺影像"],t:"以 cuRobo 規劃；底層控制未說明",f:"評測",m:"28 項觸覺任務的評測，每項 100 筆自動示範",r:"最好的模型 28 項平均 34.1%；HDMI 單項數字沒有找到",w:"有「插座會移動」的 HDMI 題目，可當成我們的進階情境",x:"接觸模型沒有說明"},
+{n:"Contact-WAM",sk:["HDMI"],rk:["USB", "RJ45"],d:"2026-12-01",o:"RoboForce、東北大學（美）等",u:"https://arxiv.org/abs/2612.01086",c:["https://roboforce-ai.github.io/contact-wam/","預告"],k:["HDMI","USB","RJ45"],a:["插入"],e:"兩者",s:"Isaac Sim",i:["觸覺陣列","手腕相機","頭部相機"],t:"底層控制未說明",f:"VLA／世界模型",m:"105 億參數、同時預測畫面、觸覺與動作",r:"實機各 30 次：USB 90%、乙太網路 80%；拿掉觸覺剩 30%、27%。模擬 HDMI 46%",w:"碰到孔緣後能救回 76–80%，沒有觸覺時只有 5–22%",x:"模型很大，需 1,354 小時資料做中期訓練"},
+{n:"FINEST",sk:["電源", "USB"],rk:["USB"],d:"2026-12-03",u:"https://arxiv.org/abs/2612.04960",c:["https://github.com/Awilekong/FINEST","有"],k:["USB","電源"],a:["插入"],e:"兩者",s:"MuJoCo",i:["手腕力感測"],t:"末端力矩控制 500 Hz；策略 50 Hz",f:"評測",m:"10 項次毫米插入任務；比較「直接插」與「邊找邊插」兩種示範",r:"示範包含搜尋與重試時，十項平均由 10–16% 升到 68–78%；實機 Type-C 30%→65%，再加力覺 80%",w:"採集示範時要刻意包含碰邊、退回、重新對位",x:"沒有 HDMI，也沒有插入阻力；單邊間隙 0.05 mm 時只剩 31–44%"},
+{n:"CaTS",pk:{"USB":"實機","電源":"模擬"},sk:["HDMI", "電源", "USB"],rk:["USB"],d:"2026-11-28",o:"香港大學、ViTai Robotics",u:"https://arxiv.org/abs/2611.38632",k:["HDMI","USB","電源"],a:["插入","拔出"],e:"兩者",s:"Isaac Sim",i:["GF220 觸覺","固定相機"],t:"程式分段，由觸覺訊號決定何時換段",f:"代理",m:"把一次人手示範（RGB-D）改寫成程式",r:"實機六項平均 66.7%，其中 USB 拔出再插回 7/10；模擬 HDMI 53.3%",w:"用的就是 GF220。法向力、切向力、接觸面積、標記點位移可直接當換段條件",x:"沒有公開程式"},
+{n:"TouchICL",d:"2026-12-22",u:"https://arxiv.org/abs/2612.37035",c:["https://github.com/Jeffry-wen/TouchICL","只有說明"],k:["HDMI","USB","電源"],a:["插入"],e:"模擬",s:"Isaac Sim",i:["觸覺影像"],t:"位置控制；觸覺異常時立即中斷動作",f:"代理",m:"VLM 代理邊做邊累積技能",r:"模擬 HDMI 18/20。更新四次技能後，插座會動的題目 5/10→10/10，插座固定的題目反而 6/10→2/10",w:"和 Agentic Skill to Policy 的想法最接近：由失敗累積技能",x:"每項只測 20 次；一次約 5 分鐘；沒有力的上限"},
+{n:"TouchWAM",d:"2026-12-06",o:"哈工大深圳、PHANES AI",u:"https://arxiv.org/abs/2612.09653",c:["https://github.com/PhanesAI/TouchWAM","有"],k:["HDMI"],a:["插入"],e:"模擬",s:"Isaac Sim",i:["觸覺影像"],t:"未說明",f:"VLA／世界模型",m:"觸覺世界動作模型",r:"模擬 HDMI 80%",w:"目前訓練型策略在這題的最高分，程式公開",x:"比較表沒有列出 68% 的 N0-TWAM"},
+{n:"ToaSt",d:"2026-12-07",o:"KAIST",u:"https://arxiv.org/abs/2612.10533",k:["HDMI"],a:["插入"],e:"模擬",s:"Isaac Sim",i:["觸覺影像"],t:"由代理寫的程式控制",f:"代理",m:"把觸覺影像轉成文字或狀態，再交給寫程式的代理",r:"模擬 HDMI：無觸覺 45%、直接給影像 55%、轉成狀態 75%",w:"給代理的觸覺資料，用整理過的數值比原始影像好",x:"沒有公開程式"},
+{n:"4DTac",sk:["HDMI"],rk:["電源"],d:"2026-12-22",o:"亞利桑那州立大學",u:"https://arxiv.org/abs/2612.36281",c:["https://github.com/Haoming99/4DTac","有"],k:["HDMI","電源"],a:["插入"],e:"兩者",s:"Isaac Sim",i:["由相機推估觸覺"],t:"未說明",f:"代理",m:"從相機推估接觸，供程式或策略使用；只用數位分身訓練",r:"模擬 HDMI 2%→87%。實機充電器插排插（20 次）：學習型策略 20→35%，寫程式的代理 90%",w:"實機手上沒有觸覺感測器，靠相機推估接觸也有幫助"},
+{n:"GuidedVTLA",d:"2026-12-03",o:"復旦大學等",u:"https://arxiv.org/abs/2612.05631",c:["https://github.com/Shengqi77/GuidedVTLA","有"],k:["HDMI"],a:["插入"],e:"模擬",s:"Isaac Sim",i:["觸覺影像"],t:"快慢兩層",f:"VLA／世界模型",m:"慢層看影像與語言，快層看觸覺",r:"模擬 HDMI 21%（同文 π0.5 為 8%）",w:"程式公開，可當訓練型基準"},
+{n:"RoboTouch",d:"2026-12-15",o:"南洋理工、清華、靈初智能等",u:"https://arxiv.org/abs/2612.24575",c:["https://github.com/yanglei18/RoboTouch","有"],k:["HDMI"],a:["插入"],e:"模擬",s:"Isaac Sim",i:["觸覺影像"],t:"未說明",f:"評測",m:"14 種觸覺故障下的可靠度評測",r:"拿掉觸覺後，HDMI 由 68% 降到 58%（N0-TWAM）、28% 降到 22%（ACT）",w:"可用來設計 GF220 的故障與雜訊測試"},
+{n:"Distilling Touch",sk:["HDMI"],rk:["USB"],d:"2026-11-21",o:"清華大學、高德",u:"https://arxiv.org/abs/2611.28697",c:["https://github.com/PIER-Lab/SimpleTouch","有"],k:["HDMI","USB"],a:["插入"],e:"兩者",s:"Isaac Sim",i:["觸覺影像"],t:"未說明",f:"模仿學習",m:"用有觸覺的老師教只看影像的策略",r:"模擬 HDMI 只有 3–4%；另有實機 USB",w:"HDMI 這題，只看影像的策略幾乎做不到"},
+{n:"ForceSteer",d:"2026-12-22",o:"中國科學技術大學",u:"https://arxiv.org/abs/2612.37085",k:["USB","電源"],a:["插入"],e:"實機",i:["手腕力感測","手腕相機","頭部相機"],t:"導納控制，六軸阻尼由策略調整",f:"實機 RL",m:"用實機 RL 引導不再更新的 VLA",r:"30 次：USB 40→100%（平均峰值 20.1 N），電源插頭 73→97%",w:"阻尼固定時 USB 只剩 63%，可變阻尼值得做成動作的一部分"},
+{n:"ForceLDM",d:"2026-11-02",o:"西安交通大學、中科大",u:"https://arxiv.org/abs/2611.03294",c:["https://github.com/tpy001/ForceLDM-code","有"],k:["USB","DP／VGA"],a:["插入"],e:"實機",i:["手腕力感測","馬達電流","固定相機"],t:"未說明",f:"VLA／世界模型",m:"π0（另一台用 GR00T N1.5）同時預測未來的力與畫面流動；80–100 筆示範",r:"USB 92%、VGA 85%；原始 π0 為 44%、0%",w:"第二台機器人只用馬達電流估力，也能用；有 GR00T 版本"},
+{n:"FR3 五指手 RJ45 研究",pk:{"RJ45":"實機"},d:"2026-10-29",o:"Analog Devices",u:"https://arxiv.org/abs/2610.40828",k:["RJ45"],a:["插入","拔出"],e:"實機",i:["固定相機"],t:"策略 10 Hz",f:"模仿學習",m:"比較 7 類共 281 個策略，約 1,700 次測試",r:"只看插座附近點雲的策略每次成功；換成較緊的插座剩 0–40%",w:"從一個插座拔出、插到另一個，是少數含拔出的實測；公差影響很大"},
+{n:"DemoEvo",d:"2026-12-12",o:"美團、新加坡國立大學",u:"https://arxiv.org/abs/2612.19550",c:["https://arxiv.org/abs/2612.19550","預告"],k:["RJ45"],a:["插入"],e:"兩者",s:"MuJoCo",i:["固定相機"],t:"未說明",f:"代理",m:"程式代理在數位分身中改良一筆示範",r:"模擬 91/150，實機 4/4",w:"含 RJ45 的卡榫"},
+{n:"Meituan-Robotics-0",d:"2026-11-05",o:"美團",u:"https://arxiv.org/abs/2611.08577",k:["RJ45"],a:["插入"],e:"實機",i:["固定相機"],t:"未說明",f:"VLA／世界模型",m:"VLA 加人工修正資料",r:"乙太網路 70%"},
+{n:"PARIS",d:"2026-12-21",o:"清華大學、TARSBOT",u:"https://arxiv.org/abs/2612.34830",c:["https://arxiv.org/abs/2612.34830","預告"],k:["RJ45","端子／光模組","電源"],a:["插入"],e:"實機",i:["固定相機"],t:"指令 30 Hz",f:"實機 RL",m:"VLA 不更新，另訓練小型 RL 策略；訓練時由 VLM 指導",r:"四項實機任務共 197/200",w:"RJ45 與光模組實機成功率最高的一組"},
+{n:"A2I-VLA",d:"2026-11-22",o:"哈爾濱工業大學、海康威視",u:"https://arxiv.org/abs/2611.29279",k:["RJ45"],a:["插入"],e:"實機",i:["觸覺影像","手腕力感測","手腕相機"],t:"未說明",f:"VLA／世界模型",m:"接近與插入分兩段的 VLA，同時預測力",r:"乙太網路 17/20；對照版 10/20",w:"接近與插入分開訓練有效"},
+{n:"Force2Act",d:"2026-11-22",o:"新加坡國立大學、浙江大學",u:"https://arxiv.org/abs/2611.29208",c:["https://github.com/MAGICLAB-NUS/Force2Act","有"],k:["USB"],a:["插入"],e:"模擬",s:"Genesis",i:["力"],t:"力與位置混合控制",f:"模仿學習",m:"flow 策略，50 筆示範",r:"USB 是唯一輸給基準（ForceVLA 96%）的任務",w:"USB 判定深度 ≥ 9.4 mm、公差 1 mm，比我們寬"},
+{n:"ForceLab",d:"2026-12-17",o:"天津大學",u:"https://arxiv.org/abs/2612.28978",c:["https://github.com/Linqi-Han/ForceLab","有"],k:["USB"],a:["插入"],e:"模擬",s:"ManiSkill",i:["力"],t:"策略 20 Hz",f:"評測",m:"比較怎麼把力加進 Diffusion Policy 與 GR00T N1.7；每項 1,000 筆示範",r:"USB：Diffusion Policy 38→59%，GR00T N1.7 1→5%",w:"含 Isaac-GR00T 版本。連續多步的力比單一步有用。GR00T 的 USB 進步不顯著"},
+{n:"WiTac",pk:{"USB":"實機"},d:"2026-11-16",o:"Sharpa 等",u:"https://arxiv.org/abs/2611.21057",k:["USB"],a:["插入","拔出"],e:"實機",i:["觸覺影像","手腕相機"],t:"未說明",f:"VLA／世界模型",m:"GR00T N1.7 或 π0.5，200 筆示範",r:"USB 拔出再插入 10→40%（20 次）",w:"少數同時測拔出與插入的實機工作"},
+{n:"CarryQ",sk:["USB"],rk:["電源"],d:"2026-11-26",o:"香港科技大學（廣州）",u:"https://arxiv.org/abs/2611.35389",k:["USB","電源"],a:["插入"],e:"兩者",s:"MuJoCo",i:["固定相機"],t:"策略 10 Hz",f:"VLA／世界模型",m:"修正動作量化時的捨入誤差",r:"實機充電器 16→42%（50 次）",w:"動作解析度太粗會直接影響插入"},
+{n:"ScaleVLA",d:"2026-11-16",o:"清華大學、銀河通用等",u:"https://arxiv.org/abs/2611.21607",c:["https://github.com/GalaxyGeneralRobotics/ScaleVLA","有"],k:["電源"],a:["插入"],e:"實機",i:["固定相機"],t:"未說明",f:"VLA／世界模型",m:"5,520 億參數 VLM 加 GR00T N1.7 式動作輸出",r:"充電器插排插 9/10；20 億參數版 4/10"},
+{n:"Semantics-to-Contact",d:"2026-11-05",o:"香港中文大學（深圳）",u:"https://arxiv.org/abs/2611.07532",k:["USB","電源"],a:["插入"],e:"實機",i:["手腕相機"],t:"末端阻抗",f:"實機 RL",m:"VLM 負責接近，實機 RL 負責接觸",r:"原條件下充電器與 USB 都 20/20；換桌布、燈光並移動位置後，充電器 18–20/20、USB 11–19/20"},
+{n:"Auto-Insert",sk:["其他"],rk:["USB"],d:"2026-12-14",o:"Dexmal",u:"https://arxiv.org/abs/2612.22108",c:["https://github.com/dexmal/Auto-Insert","有"],k:["USB","其他"],a:["插入"],e:"兩者",s:"MuJoCo",i:["固定相機"],t:"手臂沒有手腕力感測",f:"代理",m:"寫程式的代理，不用示範",r:"模擬軟性接頭 0→4/10；另有實機 USB 集線器",w:"MIT 授權，可看代理怎麼反覆修改插入程式"},
+{n:"REPEAT",d:"2026-12-18",o:"西門子等",u:"https://arxiv.org/abs/2612.30665",c:["https://arxiv.org/abs/2612.30665","預告"],k:["USB"],a:["插入"],e:"實機",i:["手腕相機"],t:"未說明",f:"VLA／世界模型",m:"π0.5，200 筆示範，可自動復位重測",r:"USB 線對線：28 次只成功 1 次",w:"線材兩端都不固定時難度大增"},
+{n:"Cross-Controller Transfer",d:"2026-10-29",o:"史丹佛大學",u:"https://arxiv.org/abs/2610.39280",k:["USB"],a:["插入"],e:"實機",i:["固定相機"],t:"50 Hz，比較六種控制器",f:"模仿學習",m:"從情境推斷目前控制器的 Transformer",r:"順應式控制可以壓著找孔；同樣動作用剛性控制會卡住",w:"控制器剛性要寫進環境介面，換控制器等於換任務"},
+{n:"Generative Action Synthesis",pk:{"USB":"實機"},d:"2026-12-10",o:"康乃爾、CMU、Genesis AI",u:"https://arxiv.org/abs/2612.17334",k:["USB"],a:["拔出"],e:"實機",i:["固定相機"],t:"指令 30 Hz，照錄好的動作執行",f:"模仿學習",m:"產生指令修正量",r:"USB 拔出；成功率沒有找到",w:"硬體是一對天機手臂加五指手，和我們同一家手臂"},
+{n:"AGCCD",pk:{"RJ45":"模擬"},d:"2026-12-14",o:"柏克萊加州大學",u:"https://arxiv.org/abs/2612.23116",k:["RJ45"],a:["拔出"],e:"模擬",s:"MuJoCo",i:["力"],t:"夾持力上限 50 N",f:"代理",m:"代理同時設計夾爪與控制器",r:"壓下卡榫後拔出乙太網路線；原本的手指就能成功，新設計的產出速度提高 446%",w:"少數專做 RJ45 拔出的論文",x:"作者註明是初步模擬結果"},
+{n:"Fin-Ray 觸覺手指",d:"2026-12-12",o:"柏林工業大學、Fraunhofer IPK",u:"https://arxiv.org/abs/2612.19742",c:["https://github.com/mariabuschmann/Master-s-thesis-Buschmann","有"],k:["RJ45"],a:["插入"],e:"實機",i:["觸覺陣列"],t:"觸覺置中加盲目螺旋搜尋",f:"結構化技能",m:"不學習，由壓力中心查表",r:"NIST 板乙太網路，測到 ±5 mm 偏差",w:"簡單的壓力中心就能把插頭置中"},
+{n:"SeeingTouch",d:"2026-12-03",o:"普渡大學",u:"https://arxiv.org/abs/2612.06044",c:["https://github.com/ZhangZhiyuanZhang/SeeingTouch","有"],k:["USB","電源"],a:["插入"],e:"實機",i:["觸覺影像","固定相機"],t:"未說明",f:"VLA／世界模型",m:"把觸覺畫進相機影像；每項 100 筆示範",r:"實機各 20 次：兩腳插頭 40→70%、USB 10→25%",w:"不用改模型輸入就能加觸覺"},
+{n:"Online Residual Imitation",d:"2026-11-30",o:"Z.AI、清華大學",u:"https://arxiv.org/abs/2611.40852",k:["USB","電源"],a:["插入"],e:"實機",i:["固定相機"],t:"未說明",f:"VLA／世界模型",m:"從人工接手的片段學 π0.5 的修正量，人工約 2 小時",r:"USB 0→40%、兩腳插頭 10→50%、三腳插頭 20→70%"},
+{n:"FoCo-WAM",d:"2026-12-21",o:"OriginFlow、北京大學",u:"https://arxiv.org/abs/2612.34891",c:["https://arxiv.org/abs/2612.34891","預告"],k:["電源"],a:["插入"],e:"兩者",s:"Isaac Sim",i:["夾爪力感測"],t:"未說明",f:"VLA／世界模型",m:"會預測力的世界模型",r:"實機充電器 7/10，對照 3/10；模擬 10%"},
+{n:"VeriTouch",d:"2026-11-23",o:"浙江大學等",u:"https://arxiv.org/abs/2611.30572",c:["https://arxiv.org/abs/2611.30572","預告"],k:["USB","電源"],a:["插入"],e:"實機",i:["觸覺影像"],t:"未說明",f:"模仿學習",m:"用合成的視覺加觸覺示範訓練",r:"把 USB 充電頭壓到底：由影片推回動作再重播 100%，對照 60%",x:"這是重播成功率，不是策略的成功率"},
+{n:"Language-Grounded F/T",d:"2026-10-29",u:"https://arxiv.org/abs/2610.39314",k:["其他"],a:["到位判斷"],e:"實機",s:"Genesis",i:["手腕力感測"],t:"力訊號 100 Hz",f:"其他",m:"先用 Genesis 模擬資料預訓練的力訊號模型",r:"判斷接頭是否到位，不做插入",w:"可參考用力的波形判斷到底"}
+];
+// HDMI task of UniVTAC: name, low, high, kind, source, note
+const H=[
+["GPT-GEAR",100,100,"代理","https://arxiv.org/abs/2612.37035","由 TouchICL 引用；公開紀錄只有 5 次"],
+["TouchICL",90,90,"代理","https://arxiv.org/abs/2612.37035","20 次"],
+["TacTalent",90,90,"代理","https://arxiv.org/abs/2612.37035","由 TouchICL 重測"],
+["寫程式的代理＋4DTac",87,87,"代理","https://arxiv.org/abs/2612.36281","沒有 4DTac 時只有 2%"],
+["TouchWAM",80,80,"策略","https://arxiv.org/abs/2612.09653",""],
+["ToaSt",75,75,"代理","https://arxiv.org/abs/2612.10533","沒有觸覺時 45%"],
+["N0-TWAM",68,68,"策略","https://arxiv.org/abs/2612.24575","拿掉觸覺剩 58%"],
+["CaTS",53.3,53.3,"代理","https://arxiv.org/abs/2611.38632","90 次"],
+["Contact-WAM",46,46,"策略","https://arxiv.org/abs/2612.01086",""],
+["π0.5（只看影像）",3,30,"策略","https://arxiv.org/abs/2612.05631","三篇論文分別寫 3%、8%、30%"],
+["UniVTAC-ACT",28,28,"策略","https://arxiv.org/abs/2612.24575","拿掉觸覺剩 22%"],
+["N0-VTLA",25,25,"策略","https://arxiv.org/abs/2612.24575",""],
+["GuidedVTLA",21,21,"策略","https://arxiv.org/abs/2612.05631",""],
+["ACT（只看影像）",15,15,"策略","https://arxiv.org/abs/2612.24575",""],
+["Distilling Touch",3,4,"策略","https://arxiv.org/abs/2611.28697",""]
+];
+// projects: n name, d dates, u link, k connectors, h HDMI, o unplug, g group, s simulator and contact, t control, m learning, l licence, w what to take, x limits
+const P=[
+{n:"Filaire",g:"零件模型",d:"10-24 首版，12-18 更新",u:"https://github.com/drscaon/filaire",k:"35 種接頭與線材",h:1,o:1,s:"OpenUSD；作者只在 MuJoCo、Blender 測過",t:"無",m:"無",l:"MIT",w:"HDMI 插頭、插座與線材都有，並附規格力：插入最大 44.1 N、拔出 9.8–38.2 N。可直接拿來對照",x:"插入深度 9.5 mm 沒有出處，尺寸沒有附公差；沒有在 Isaac Sim 驗證過"},
+{n:"PEGS",g:"零件模型",d:"12-20",u:"https://github.com/ianzhaoyh/experiment",k:"HDMI、USB-A、USB-C、RJ45",h:1,o:0,s:"MuJoCo，精確的凸形零件",t:"每步 20 ms",m:"寫程式的代理",l:"沒有授權",w:"HDMI 單邊間隙 0.08 與 0.04 mm、有中央舌片、插入 7 mm，可對照我們的間隙與 6.8 mm 深度",x:"沒有授權檔，只能參考，不能複製"},
+{n:"RM75-RJ45-Newton",g:"訓練環境",d:"12-22",u:"https://github.com/123tthh/RM75-RJ45-Newton",k:"RJ45",h:0,o:1,s:"Isaac Lab 3.0＋Newton，240 Hz",t:"60 Hz 修正量；有剛性、阻抗、導納三種",m:"PPO、SAC、LSTM、Transformer",l:"MIT",w:"最接近我們的公開專案：七軸手臂、由關節力矩推末端力、同時做插入與拔出。完整插拔 218/256；測試時把力輸入歸零剩 105/256",x:"插頭固定在夾爪上，沒有滑移；沒有相機與觸覺；插座沒有插拔阻力，力是精確值"},
+{n:"Isaac Lab 的 RJ45 範例（Sharpa 手）",g:"訓練環境",d:"10-14 加入，12-19 移出主線",u:"https://github.com/isaac-sim/IsaacLab/blob/38f78f7852bdd2fe2b63bc3704b5485f8586f2dd/source/isaaclab_tasks/isaaclab_tasks/contrib/gb300_sharpa_insertion/README.md",k:"RJ45",h:0,o:1,s:"Newton：手臂與接頭用 MJWarp，線材用 VBD，指墊用 hydroelastic；480 Hz",t:"寫好的動作",m:"無",l:"BSD-3（程式）",w:"插入、放手、重抓、壓卡榫、拔出一次做完。指墊與線材的設定值得看",x:"要指定舊的 commit 才看得到；線材不會反過來拉插頭"},
+{n:"Isaac Lab 3.1 NIST 任務",g:"訓練環境",d:"12-19",u:"https://github.com/isaac-sim/IsaacLab/releases/tag/v3.1.0",k:"USB-A、RJ45、D-Sub、BNC、防水接頭",h:0,o:0,s:"Newton 或 PhysX，每步 0.01 s",t:"關節位置增量",m:"RL",l:"BSD-3（程式）",w:"和我們同一版 Isaac Lab，之後擴充 USB、RJ45 可以直接接"},
+{n:"Newton 1.8／1.9",g:"模擬工具",d:"11-11、12-10",u:"https://github.com/newton-physics/newton/releases/tag/v1.9.0",k:"RJ45 範例",h:0,o:1,s:"SDF、hydroelastic；1.9 新增觸覺感測（實驗性）",t:"手動拖曳",m:"無",l:"Apache-2.0",w:"1.9 的觸覺感測可輸出指面變形圖，是做 GF220 的候選方法",x:"範例只重播錄好的動作，不算動力"},
+{n:"MuJoCo 4.2",g:"模擬工具",d:"12-16",u:"https://github.com/google-deepmind/mujoco/releases/tag/4.2.0",k:"RJ45、USB-C、OSFP",h:0,o:1,s:"可變形接觸（IPC），每步 2 ms",t:"無",m:"無",l:"Apache-2.0",w:"USB-C 用兩側彈片產生插拔力（插入 5–20 N、拔出 8–20 N），結構和 HDMI 最像"},
+{n:"newton-cable-sim",g:"訓練環境",d:"11-25",u:"https://github.com/MianzhiL/newton-cable-sim",k:"光纖接頭",h:0,o:0,s:"Isaac Lab＋Newton，全部用 VBD，960 Hz",t:"60 Hz 關節增量",m:"PPO",l:"BSD-3（程式）",w:"線材模擬與手腕力的取法",x:"手指摩擦調到 30；沒有寫成功率"},
+{n:"Insertion_Sim",g:"訓練環境",d:"12-12",u:"https://github.com/yzhao334/Insertion_Sim",k:"RJ45（Molex、USB-C 未完成）",h:0,o:0,s:"ManiSkill3，1000 Hz",t:"50 Hz 關節目標",m:"PPO 老師教影像學生",l:"沒有授權",w:"手腕用 D405、沒有力感測器，學生只看影像與馬達力矩：57/64",x:"平均峰值力 83 N，對真的接頭太大"},
+{n:"ForceLab",g:"訓練環境",d:"12-14",u:"https://github.com/Linqi-Han/ForceLab",k:"USB（方塊模型）",h:0,o:0,s:"ManiSkill，400 Hz；孔內彈性座 1,800–3,200 N/m",t:"20 Hz",m:"Diffusion Policy、GR00T N1.7，都有加力的版本",l:"Apache-2.0",w:"把力加進 GR00T 的現成程式",x:"可見的孔單邊 1.5 mm，真正目標是孔裡的彈性座；力約 2 N"},
+{n:"Contact Harness",g:"實機",d:"11-22",u:"https://github.com/NTUMARS/Contact-Harness",k:"實測 15 種，含 DisplayPort",h:0,o:0,s:"實機；MuJoCo 只有插銷",t:"阻抗加力上限",m:"VLM 加文字技能",l:"MIT",w:"插線技能的寫法，以及 Franka 用估算力（沒有觸覺）的版本",x:"Rokae 的插線設定沒有公開"},
+{n:"GR00T 2 白皮書",g:"實機",d:"2026-12",u:"https://research.nvidia.com/labs/gear/gr00t-2/",k:"乙太網路",h:0,o:0,s:"實機",t:"未說明",m:"VLA 加 RL",l:"查核時未公開",w:"乙太網路插入以網路連線判定：示範學習 76%，加 RL 後最高 94%（各 50 次）",x:"公司自己的數字，作者也說 76→92% 的差異還不夠確定；程式當時還沒公開"},
+{n:"UR5e-Cablebot",g:"實機",d:"12-04",u:"https://github.com/RandomRunt/UR5e-Cablebot",k:"USB-A、RJ45",h:0,o:0,s:"實機",t:"壓到 25 N（USB）或 40 N（RJ45）再搜尋",m:"只有 YOLO 偵測",l:"MIT",w:"不靠學習的搜尋流程：22/29",x:"至少兩次判定成功但沒有真的扣上"},
+{n:"plugged-in",g:"模擬工具",d:"12-09",u:"https://github.com/Yadunund/plugged-in",k:"SFP、SC 光纖",h:0,o:0,s:"Intrinsic 競賽的模擬環境",t:"阻抗 400 N/m，卡住時螺旋搜尋",m:"無",l:"Apache-2.0",w:"純控制的基準做法，步驟寫得很清楚",x:"只有一組設定的分數"},
+{n:"RJ45_remove-recovery",g:"資料",d:"12-10",u:"https://huggingface.co/datasets/rbtrprjkt/RJ45_remove-recovery",k:"RJ45",h:0,o:1,s:"實機，WidowX",t:"—",m:"60 筆示範，含關節力",l:"Apache-2.0",w:"少見的公開拔出資料",x:"沒有寫成功標準"},
+{n:"GPT-GEAR 的 HDMI 紀錄",g:"資料",d:"11-02",u:"https://huggingface.co/datasets/jeffry77/GPT-GEAR_Univtac_Insert_HDMI_wicl",k:"HDMI",h:1,o:0,s:"UniVTAC（Isaac Sim）",t:"—",m:"代理的完整紀錄、影片、觸覺力",l:"Apache-2.0",w:"修正相機、取樣與容許誤差後，由 1/5 變 5/5",x:"只有 5 次"}
+];
+// in-depth view: tables [header row, ...rows], bars [name, value, note, own], cards
+const T={
+mx:[["研究","測試","接頭","柔順方式","力從哪裡來","拔出","失敗與重試","程式"],
+["SketchMate","模擬","6 種，含 HDMI（單邊 0.15 mm）","阻抗，側 500、軸 150 N/m","沒有用力","無","卡住才做螺旋搜尋","無"],
+["Contact Harness","實機、模擬","15 種，沒有 HDMI","阻抗加分段力上限","控制器的外力估計；Franka 版只靠關節力矩","無","代理當場重試","MIT"],
+["ForceSteer","實機","USB、電源","導納，阻尼由網路調整","手腕六軸感測器","無","未說明","無"],
+["ExTra","實機","USB、電源","關節阻抗 1000 N·m/rad","關節力矩或馬達電流","有，電源插頭 18/20","示範中有失敗的嘗試","無"],
+["Models Matter","實機","22 項，含 HDMI","阻抗、前饋力、小幅擺動","關節力矩","無","無","標示暫不公開"],
+["RM75-RJ45-Newton","模擬","RJ45（單邊約 0.4 mm）","很軟的關節控制","求解器的精確關節力矩","有，但沒有拔出阻力","碰到就抬起、側移、再試","MIT"],
+["LATCH","模擬、實機","線束端子","未說明","夾爪兩片各一個感測器","無","94.5% 的示範含失敗","無"],
+["FINEST","模擬、實機","Type-C、USB-A 等 10 項","末端力矩控制 500 Hz","手腕六軸感測器","無","用錯誤目標引出搜尋","MIT，資料未公開"],
+["TouchICL","接頭只在模擬","HDMI、USB、三腳插頭","位置控制","觸覺影像，沒有力","只有鑰匙","文字技能","預告 12-31 前公開"],
+["CaTS","模擬、實機","實機 USB；模擬 HDMI、USB、充電器","未說明","GF220，相對值","有，實機 USB","有次數上限的反應","無"],
+["ForceLab","模擬","USB（方塊模型）","增量位姿；示範用導納","模擬的手腕六軸","無","示範含接觸後修正","Apache-2.0"],
+["我們（目標）","模擬，之後實機","HDMI，單邊 0.05 mm","位置、導納、阻抗","關節力矩推估","有","兩種做法都用","—"]],
+gains:[["研究","平移剛性 N/m","旋轉剛性 N·m/rad","平移阻尼 N·s/m","其他"],
+["SketchMate，模擬","側 500，軸 150","未說明","未說明","螺旋間距 0.6 mm、半徑 3 mm；旋轉 ±10°"],
+["Contact Harness，模擬","400","50","72（阻尼比 0.9）","三軸相同，力的大小由上限控制"],
+["Contact Harness，Franka 實機","2000","150（阻尼 7）","89","內圈 1 kHz；位置誤差最多取 30 mm。數值來自公開程式"],
+["Models Matter，實機","0–2000，自動搜尋","0–200","臨界阻尼","前饋推力 0–20 N，Schuko 插頭放寬到 80 N；擺動 0–10 N、0–2.5 Hz"],
+["ExTra，實機","關節 1000 N·m/rad","—","未說明","策略 15 Hz"],
+["ForceSteer，實機","未公布","未公布","由網路每步決定，範圍未公布","目標力由 TA-VLA 預測"],
+["我們的 G0","50,000","20","—","測試用的手；旋轉已經夠軟，只有平移要改"]],
+phase:[["階段","側向剛性","軸向","力上限","往下走的條件"],
+["自由移動","2000 N/m","2000 N/m","10 N","到達插座前方"],
+["碰觸與搜尋","500 N/m","500–1000 N/m，預壓約 5 N","10 N","深度超過導角；卡住時做螺旋（間距 0.6 mm、半徑 3 mm），再轉 ±10°"],
+["對正","500 N/m","2000 N/m","20–25 N","側向力回到接近零點"],
+["插到底","500 N/m","2000 N/m，加上前饋力慢慢增加","40–44 N","深度到 6.8 mm 且力上升。力上升但深度不夠，就是卡在第二道邊：退 1 mm、側向小幅晃動、再試"],
+["拔出","500 N/m","前饋拉力，限制速度","20 N","力突然下降後，再多拉 2 mm 都沒有阻力"],
+["任何時候","—","—","50 N 立即停止","歸零前與歸零後的力都要檢查"]],
+torq:[["項目","ExTra","Models Matter","RM75-RJ45-Newton"],
+["環境","實機：KUKA、UR5e","實機：Franka","只有模擬"],
+["原始訊號","指令力矩或馬達電流","關節力矩感測器","求解器算出的精確值"],
+["摩擦","黏性、庫倫、Maxwell-slip 遲滯","手臂內部補償，沒有數字","設為 0"],
+["濾波與延遲","約 40 ms","未說明","沒有"],
+["給策略的形式","每軸力矩，最近 31 筆","每軸力矩或末端六維力","兩者都給，再加上次碰撞時的力"],
+["力矩換算末端力","阻尼最小平方，λ = 0.2（會把力縮小）","Jacobian 虛反矩陣","阻尼最小平方，λ² = 1e-7"],
+["準確度","有完整數字","沒有回報","不適用"],
+["能照抄的","觀測器、辨識方式、四個驗收指標","三段式技能與 33 個參數的範圍","讀取關節約束力；碰到、清除推力、抬起、側移、再試"]],
+tev:[["說法","證據","強度"],
+["估計的外力可以取代關節力矩感測器","ExTra 實機：估計 50/60，感測器 47/60","強"],
+["沒扣掉重力與摩擦的原始力矩比較差","ExTra 實機：35/60 對 50/60","強"],
+["只有馬達電流、雜訊大也能用","UR5e 33/40，只測插頭與按鈕","中"],
+["拿掉力矩輸入會變差","ExTra 實機插頭 15/20 → 8/20，只有一項任務","中"],
+["估計有偏差時，力就沒有幫助","RM75 沒有線材補償時：有力 40/256，沒有力 41/256","弱，只是跡象"],
+["推估的末端力矩（彎矩）夠準","三份都沒有證據；ExTra 手腕三軸只有 0.50–0.86 倍","無"]],
+lvs:[["","LATCH","我們"],
+["力峰","約 1.9 N","插 28.9 N、拔 11.0 N"],
+["曲線作用在","感測器讀值","插頭本身，反作用力給插座"],
+["橫軸","夾爪行程，最後 1.6 mm","插頭相對插座的深度，全程 6.8 mm"],
+["方向","只有插入","插入與拔出各一條"],
+["手指滑動","模擬裡夾死，不會滑","會滑，而且是評分項目"],
+["停住時","未說明","像靜摩擦一樣撐住，不會自己滑出（G0 已完成）"]],
+rtab:[["研究與條件","沒有搜尋或修復","有搜尋或修復","補充"],
+["FINEST 模擬，十項平均，ACT","10.3%","68.4%","五種策略都一樣：10–16% → 68–78%"],
+["FINEST 模擬，Peg-Gear，沒有力","12.7%","54.3%","只加力、不加搜尋示範：21.3%"],
+["FINEST 模擬，Peg-Gear，有力","21.3%","63.0%","兩者都有最好，接觸力也降低 25%"],
+["FINEST 實機，三項平均，沒有力","16.7%","51.7%","再加上力：66.7%"],
+["LATCH 模擬，從失敗狀態開始","4.4%","89.8%","每種狀態 128 次"],
+["LATCH 實機，從失敗狀態開始","1/15","15/15","只加 5% 修復資料時是 2/15"]],
+stab:[["項目","TouchICL","CaTS","ForceLab"],
+["執行時誰在動作","大模型加本地觸覺監看","產生好的程式，不再呼叫模型","訓練好的策略"],
+["技能的形式","文字：何時用、怎麼做、何時停","分階段程式加事件規則","沒有技能；示範來自人寫的腳本"],
+["會不會越做越好","會改技能庫，但不穩定","不會，每項任務一份程式","不會"],
+["接觸訊號","觸覺影像與標記位移","GF220 影像、標記、相對力","六維力，牛頓"],
+["接頭結果","模擬 HDMI 18/20","實機 USB 拔出再插回 7/10；模擬 HDMI 53.3%","模擬 USB 59%（Diffusion Policy）、5%（GR00T）"],
+["每次執行的成本","約 14 次模型呼叫、317 秒","0 次；每項任務先花 4–5 分鐘產生程式","0 次"],
+["力的安全上限","沒有","沒有","超過 12 N 算損壞"],
+["我們拿走什麼","技能格式、失敗後修改、回歸測試的教訓","程式形式、GF220 的事件算法","把力放進 GR00T 的程式"]],
+plan:[["階段","要做的事","依據","怎麼算過關"],
+["G3 控制與力","位置、導納、阻抗三種模式；分段力上限；前饋插入力","Contact Harness、ForceSteer、Models Matter","側偏 0.5 mm 時插入力明顯低於 G0 的 45 N；任何情況不超過 50 N"],
+["G3 力的觀測","真值與變差的推估值各一份；存指令與到達關節角","ExTra、RM75-RJ45-Newton","變差版的誤差與實機量測一致"],
+["G3 力曲線","插入、拔出兩條，可直接匯入實測檔","LATCH、PIPE","匯入後模擬重現曲線，誤差 10% 內"],
+["G3 滑動判定","扣掉膠體變形再判斷滑動","我們的 G2 結果","沒打滑時不誤報，打滑時抓得到"],
+["實機量測","錄 HDMI 插拔力對深度；手臂空跑約 13 分鐘","LATCH、ExTra","曲線每種條件 10 次；推估用四個指標驗收"],
+["技能","CaTS 形式的程式；錯誤目標與六種失敗狀態","CaTS、TouchICL、FINEST、LATCH","固定與移動插座兩組回歸測試都不退步"],
+["策略","先 Diffusion Policy，再 GR00T N1.7；有力、沒有力各訓練一次","ForceLab、ExTra","從正常、偏位、失敗三種起點分開計分"]]
+};
+const AB=[["ForceSteer 實機 USB，完整",100,"30 次，平均峰值 20.1 N"],["　阻尼固定",63.3,"22.0 N"],["　沒有柔順",43.3,"15.8 N，多半沒插到底"],["Contact Harness 模擬插銷，完整",80,"10 次，20.9 N"],["　沒有柔順與力上限",0,"86.6 N"]];
+const FS=[["搜尋階段上限",10,"Contact Harness"],["對位與插入上限",25,"Contact Harness，大插頭用 25 N"],["PIPE 的 HDMI 插入峰值",24.8,"十次平均"],["我們的模擬預設",28.9,"實測 × 0.85",1],["我們的實測",34,"近全新插頭，二十次平均",1],["規格上限",44.1,"HDMI 插入力規格"],["立即停止",50,"Contact Harness"]];
+const NS=[["沒有誤差",19,"搜尋步數 0.3%"],["1 mm、0.5°",49,"搜尋步數 20%"],["2 mm、1°",71,"搜尋步數 35%"],["2 mm、1.5°",66,"搜尋步數 52%"],["3 mm、2°",54,"搜尋步數 67%"]];
+const EV=[["起始 12 個技能",74.2,""],["更新一次",84.2,"新增 8 個"],["更新兩次",79.2,""],["更新三次",75.8,""],["更新四次",78.3,"和起始相比，不算顯著"]];
+const CV=[[0,0],[.23,1.3],[.41,1.3],[.57,2.7],[.68,3.6],[.92,5],[1.02,6.1],[1.2,5.5],[1.49,5.1],[1.67,5],[1.99,6.4],[2.18,7.6],[2.39,9.4],[2.54,12.2],[2.7,16.1],[2.89,20],[3.12,22.3],[3.3,20.6],[3.44,20],[3.75,20.7],[4,22.6],[4.21,24.3],[4.44,22.9],[4.68,23.9],[4.88,24.6],[4.97,23]];
+const C=[
+{n:"SketchMate",t:"大模型先畫出配合面的幾何草圖，再近看一次修正",u:"https://arxiv.org/abs/2610.41844",
+r:[["環境","Isaac Lab 裡的 Franka，兩指夾爪。三台固定 RGB-D、一台手腕相機、一台桌面朝上的相機，深度沒有雜訊。插座放大到單邊 0.12–0.3 mm，拿掉卡榫與彈片。"],
+["做法","模型用七個工具量尺寸，得到軸向、插入點、參考方向與深度。抓起後把插頭拿到相機前近看，用外形比對修正角度與位置，再交給阻抗控制器。"],
+["數值","側 500、軸 150 N/m；對正到 0.15 mm 以內才下降；卡住時螺旋間距 0.6 mm、半徑 3 mm、旋轉 ±10°；超過預期深度 5 mm 就停。"],
+["結果","沒看過的 6 種接頭 18/18，其中 HDMI 3/3。HDMI 三次裡有兩次一開始把插頭看反 180°，靠近看才修正。第一次約 90 秒，重複使用約 3.4 秒。"],
+["限制","沒有回報接觸力。沒有彈片就沒有插入阻力，18/18 不能說明推得進去。"],
+["照抄","側向 500 N/m、卡住才啟動的螺旋搜尋、用另一支手腕相機看插頭有沒有轉反。"],
+["要改","軸向要更硬或加前饋；間隙改 0.05 mm；深度要加雜訊。"]]},
+{n:"Contact Harness",t:"模型負責看和決定，底層用柔順與力上限守住安全",u:"https://arxiv.org/abs/2611.29377",
+r:[["環境","Rokae 七軸手臂，AG-95 夾爪，兩支 D405、一台頭部相機、每指一片觸覺。另有 Franka 版，沒有觸覺，只靠關節力矩。模擬用 MuJoCo。"],
+["做法","文字技能告訴模型怎麼讀影像、力與觸覺，每段選一個力上限。底層阻抗控制加「不准再往深處壓」的規則。沒有螺旋、沒有振動，一次只改一個方向，力矩變大就退回。"],
+["數值","搜尋 10 N、對位 20 N（大插頭 25 N）、硬停 50 N；速度 25–35 mm/s；每次最多 5 mm 或 3°；放開夾爪前先退 3 cm 卸力。"],
+["結果","15 種接頭 136/150。Franka 只靠力矩估計，USB-A 10/10。失敗多半是插頭在手指間轉動或滑動。"],
+["限制","平均 378 秒一次，約九成是模型思考。作者說手邊的 HDMI 接頭做不到，因為深處的第二道邊和插到底分不出來。Rokae 的剛性與提示詞沒公開。"],
+["照抄","力上限規則、階段表、歸零方式、提示詞的寫法、Franka 的 2000／89／150／7。"],
+["要改","插入上限提高到 40–44 N；在插座座標檢查；完成判斷改成深度加力。"]]},
+{n:"ForceSteer",t:"凍結大模型，用實機強化學習只調整「起始雜訊」與「阻尼」",u:"https://arxiv.org/abs/2612.37085",
+r:[["環境","Monte 雙臂（xArm 七軸），手腕六軸力感測器，手腕與頭部相機，30 Hz。"],
+["做法","網路看最近 20 筆力，決定六個方向的阻尼；目標力由 TA-VLA 預測，直接寫進導納公式。獎勵會懲罰力過大、力突變與動作不順。人可以隨時接手修正。"],
+["數值","剛性、質量、阻尼範圍、力門檻與獎勵權重都沒有公布。"],
+["結果","五項平均 47.3% → 81.3%。USB 40% → 100%，插頭 73.3% → 96.7%，各 30 次。"],
+["限制","無法重做；固定阻尼的對照怎麼設定沒有說明；用了手腕感測器。"],
+["照抄","帶目標力的導納公式；用力的歷史當輸入；三項懲罰可以當評分指標。"],
+["要改","先用人訂的三段阻尼，再考慮讓網路學。論文只證明比「一個固定值」好，沒有和分段設定比較。"]]},
+{n:"ExTra",t:"由馬達出力推外力矩，再用小網路補上該多推多少",u:"https://arxiv.org/abs/2612.24864",
+r:[["環境","兩支 KUKA iiwa 7 與一支 UR5e，全部實機。每項 60 筆示範，物件在 30×20 cm 內隨機擺放。"],
+["做法","大模型用「到達位置」訓練，只學去哪裡。小網路看關節狀態、31 筆外力矩與接下來的計畫，輸出關節指令的修正量。"],
+["數值","關節剛性 1000 N·m/rad；策略 15 Hz，每次走 10 步；觀測器約 40 ms；辨識用 12.5 分鐘（KUKA）與 10.3 分鐘（UR5e）的空跑資料。"],
+["結果","π0.5 四項平均 40% → 85%；插頭 15/20、USB 20/20、拔插頭 18/20。UR5e 42.5% → 82.5%。"],
+["限制","沒有以牛頓回報的力、沒有力上限、沒有程式。修正量和剛性綁在一起，採集與執行要用同一個剛性。"],
+["照抄","動量觀測器與 Maxwell-slip 摩擦、四個驗收指標、同時存指令與到達關節角。"],
+["要改","G0 的剛性太硬，34 N 只對應 0.37 mm 的落差，看不出力。要先有柔順模式。"]]},
+{n:"Models Matter",t:"同樣的實機預算下，結構化技能遠勝強化學習",u:"https://arxiv.org/abs/2611.35929",
+r:[["環境","22 支 Franka 各做一項任務，插頭已夾緊、插座位置已知，沒有相機。清單含 HDMI、USB-A、USB-C、電源。"],
+["做法","三段式技能：靠近、接觸、插入。每段用阻抗控制加固定推力與小幅擺動，共 33 個參數，用 160 次實機嘗試自動搜尋。"],
+["數值","位置偏移 ±5 mm、傾斜 ±10°、剛性到 2000 N/m 與 200 N·m/rad、推力 0–20 N、擺動 0–2.5 Hz。"],
+["結果","HDMI：強化學習最高 24.7%，純力控制 0%；技能達到連續三次成功，學習過程中 23.9% 的嘗試成功。對 HDMI 最重要的參數依序是推力、側向偏移、側向擺動。"],
+["限制","「100%」不是成功率。沒有測位置誤差、沒有拔出、沒有推估準確度。強化學習弄壞過 HDMI 插頭與插座。"],
+["照抄","三段式結構與參數範圍，當作代理寫技能時的樣板與搜尋範圍；模擬裡跑 160 次很便宜。"],
+["要改","推力上限放寬到約 45 N，並另設停止值；加入位置誤差與手中滑動。"]]},
+{n:"RM75-RJ45-Newton",t:"和我們最像的公開環境：Newton、七軸、插入加拔出",u:"https://github.com/123tthh/RM75-RJ45-Newton",
+r:[["環境","Isaac Lab 3.0 加 Newton，240 Hz，控制 60 Hz。插頭固定在手腕上，單邊間隙約 0.41 mm。沒有相機與觸覺。"],
+["做法","固定的程式負責往下走。向上的力超過 0.048 N 就把目標重設到目前位置、抬起、由策略決定往哪側移，再往下試。"],
+["數值","起始側偏 ±1.2 mm；關節剛性 1.5–8 N·m/rad，非常軟；52 萬步訓練。"],
+["結果","Transformer 策略加線材補償：完整插拔 218/256。測試時把力輸入歸零：105/256。沒有線材補償：有力 40、沒有力 41。"],
+["限制","力是精確值，沒有雜訊、延遲與摩擦；插座沒有插拔阻力；0.05 N 等級的門檻遠小於我們 0.5–0.7 N 的誤差。"],
+["照抄","讀取 Newton 關節約束力的方法（我們自己施加的力要另外加上去）；碰到後重試的順序；記住上次碰撞時的力。"],
+["要改","門檻提高到 2–3 N，並放進誤差模型與真實阻力。"]]},
+{n:"LATCH",t:"只用模擬示範訓練，靠大量失敗與修復資料轉到實機",u:"https://arxiv.org/abs/2612.38887",
+r:[["環境","Newton，1,200 Hz，線材用桿件模型。實機是 Meca500，夾爪兩片各有力感測器，兩台固定相機。插的是線束端子。"],
+["做法","知道全部狀態的腳本產生 3,606 筆示範，大多故意先失敗再修復。策略看影像與最近 1.5 秒的力，另有一個「完成」判斷。"],
+["數值","六次實機力曲線取中位數；材質參數 ±20%；線材彎曲到 40°；插座 ±40 mm。"],
+["結果","實機 19/20；拿掉力 3/20；從失敗狀態修復 15/15，沒有修復資料時 1/15。"],
+["限制","力峰只有約 1.9 N。夾持不會滑。曲線怎麼混、速度多少、濾波怎麼設都沒寫。沒有拔出，沒有程式。"],
+["照抄","依深度選救法、遮掉故意做錯的動作、插好後多錄一段、從失敗狀態開始的測試。"],
+["要改","曲線要作用在物理上、以插頭深度為橫軸、插拔分開。"]]},
+{n:"FINEST",t:"給專家錯的目標，讓它自己找路，再拿這些過程當示範",u:"https://arxiv.org/abs/2612.04960",
+r:[["環境","MuJoCo，10 項任務；實機 Flexiv Rizon 4s 加手腕力感測器，一台固定、一台手腕相機。Type-C 與 USB-A 放大 1.5 倍，單邊 0.25 mm。"],
+["做法","強化學習專家看到的目標位置有固定誤差，只能靠力去找；只留成功的過程。每項用 100 筆示範訓練五種策略。"],
+["數值","最佳誤差 1–2 mm、0.5–1°；此時約 20–35% 的步數在搜尋、3–8% 在退回重試；力做指數平均（0.25）。"],
+["結果","十項平均 10–16% → 68–78%。實機 16.7% → 66.7%（含力）。間隙 0.05 mm 時只剩 31–44%。"],
+["限制","沒有插入阻力，接觸力只有 4–5 N；沒有拔出；公開程式的預設值和論文不同，資料還沒公開。"],
+["照抄","每集固定一個插座位置誤差。這不需要強化學習，技能腳本也能用。"],
+["要改","加上插拔阻力與柔順控制，看能不能突破 0.05 mm 的瓶頸。"]]},
+{n:"TouchICL",t:"大模型邊看觸覺邊操作，失敗後修改自己的技能庫",u:"https://arxiv.org/abs/2612.37035",
+r:[["環境","Isaac Sim 裡 49 項任務；實機 RM75 加觸覺，但實機沒有接頭任務。"],
+["做法","遠處走大步、接觸時走小步。本地監看即時觸覺是否和示範不同，連續兩步異常就停，並要求模型選一個修復技能。"],
+["數值","起始 12 個技能，每個只有四欄：名稱、何時用、怎麼做、何時停。每集最多主動用兩次。"],
+["結果","固定插座的 HDMI 18/20（更簡單的 GPT-GEAR 是 20/20，差異不顯著）。觸覺停止讓手中滑動的峰值由 3.37 降到 1.67 mm。"],
+["限制","每集約 5 分鐘；沒有力的上限；1.67 mm 仍遠大於我們的 0.3 mm。"],
+["照抄","技能的四欄格式；每一步寫下「接下來應該看到什麼」；由同一個狀態比較停與不停。"],
+["要改","時間窗依 GF220 的 30 Hz 重設；修改技能要先過回歸測試。"]]},
+{n:"CaTS",t:"把觸覺變成有名稱的訊號，由程式決定何時換段",u:"https://arxiv.org/abs/2611.38632",
+r:[["環境","Franka Research 3，兩指都是 GF220，一台 D435。模擬用 GF225 等感測器，沒有模擬 GF220。"],
+["做法","由一段人手示範影片分出階段。模型為每段寫一個監看規則與幾個有上限的動作，檢查通過後編成程式，執行時不再呼叫模型。"],
+["數值","動作例：按 1–2 mm、轉 10°、試拉 2 mm。訊號窗至少 4 筆、60 ms，舊於 0.6 秒作廢，左右手指時間差 0.15 秒內。"],
+["結果","實機六項平均 66.7%，對照組 21.7%。USB 拔出再插回 7/10，對照 5/10 與 4/10。模擬 HDMI 53.3%。"],
+["限制","沒有公布 USB 的程式與事件門檻，沒有回報力，也沒有分析 USB 失敗的原因。"],
+["照抄","階段、有限動作、檢查器的架構；相對變化的算法；「訊號提出、再用小動作確認」。"],
+["要改","軸向力改用關節推估；加上絕對的力上限。"]]},
+{n:"ForceLab",t:"比較各種把力放進策略的方式，含 GR00T N1.7",u:"https://arxiv.org/abs/2612.28978",
+r:[["環境","ManiSkill 的 Franka，一台遠處固定相機，沒有手腕相機。USB 是方塊，可見的孔單邊 1.5 mm，真正的目標是孔裡偏移 0.35–0.95 mm 的彈性座。"],
+["做法","每項 1,000 筆腳本示範。比較不加力、簡單網路、時間序列、接觸開關、混合專家五種。"],
+["數值","GR00T 版：力的歷史 96 步（4.8 秒），壓成一個 token；LoRA 16，30,000 步。示範腳本是導納：側向每牛頓修正 0.35 mm，軸向 0.22 mm。"],
+["結果","Diffusion Policy 平均 28% → 52.4%，GR00T 15.6% → 39.1%。插銷兩者都到 80%，USB 是 59% 與 5%。"],
+["限制","只有模擬；插頭黏在手上；力約 2 N；沒有測雜訊與延遲。"],
+["照抄","GR00T 加力的程式；力取「上一步」的平均，不偷看當下；示範腳本的導納寫法。"],
+["要改","力的範圍、雜訊、手腕相機、滑動、力矩遮罩。"]]}
+];
+
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const K=['HDMI','USB','RJ45','DP／VGA','電源','端子／光模組'];
+const sim=(w,k)=>w.sk?(k?w.sk.includes(k):w.sk.length>0):w.e!='實機'&&(!k||w.k.includes(k));
+const real=(w,k)=>w.rk?(k?w.rk.includes(k):w.rk.length>0):w.e!='模擬'&&(!k||w.k.includes(k));
+const out=(w,k)=>w.pk?(k?!!w.pk[k]:true):false, ins=w=>w.a.includes('插入');
+const top=['Contact Harness','ExTra','LATCH','CaTS','TouchICL','SketchMate','Models Matter','FINEST','ForceLab','Contact-WAM'];
+const rank=w=>{const i=top.indexOf(w.n);return i<0?(w.k.includes('HDMI')?20:w.pk?30:w.w?40:50):i};
+const F0={q:'',fk:'',fe:'',fa:'',fi:'',ff:'',fc:'',so:'u'};
+let S={...F0,kind:'全部',pg:'全部',pick:[],open:[],kk:2.7,of:.5,dop:[]};
+const opt=(id,a)=>$(id).innerHTML='<option value="">全部</option>'+a.map(x=>`<option>${E(x)}</option>`).join('');
+opt('fk',[...K,'其他']);opt('fi',['觸覺','力感測','關節力矩或馬達電流','手腕相機','頭部相機']);opt('ff',[...new Set(W.map(w=>w.f))]);
+const sense=(w,v)=>v=='觸覺'?w.i.some(x=>x.includes('觸覺')):v=='力感測'?w.i.some(x=>x=='力'||x.includes('力感測')):v=='關節力矩或馬達電流'?w.i.some(x=>x=='關節力矩'||x=='馬達電流'):w.i.includes(v);
+const env=w=>w.e=='兩者'?'模擬與實機':w.e;
+const M=[['在模擬裡插入',(w,k)=>ins(w)&&sim(w,k),'模擬','插入'],['在實機上插入',(w,k)=>ins(w)&&real(w,k),'實機','插入'],['拔出（模擬或實機）',out,'','拔出']];
+const mx=Math.max(...M.flatMap(m=>K.map(k=>W.filter(w=>m[1](w,k)).length)));
+$('multi').innerHTML=M.map((m,j)=>`<div class="panel"><h3>${m[0]}</h3>${K.map(k=>{const n=W.filter(w=>m[1](w,k)).length;return`<button type="button" class="r${k=='HDMI'?' hd':''}" data-m="${j}" data-k="${k}" aria-label="${k}，${m[0]}，${n} 篇"><span>${k}</span><i style="width:${n/mx*100}%"></i><b>${n}</b></button>`}).join('')}</div>`).join('');
+const keep=w=>{const t=(w.n+(w.o||'')+w.k+w.i+w.t+w.m+w.r+(w.w||'')+(w.s||'')+w.f).toLowerCase();
+ if(S.q&&!t.includes(S.q.toLowerCase()))return 0;if(S.ff&&w.f!=S.ff)return 0;if(S.fi&&!sense(w,S.fi))return 0;if(S.fc&&w.c?.[1]!='有')return 0;
+ if(S.fa=='拔出'){if(!w.pk)return 0;const v=S.fk?[w.pk[S.fk]]:Object.values(w.pk);return v.some(x=>x&&(!S.fe||x==S.fe))}
+ if(S.fa=='插入'&&!ins(w))return 0;
+ if(S.fk&&!w.k.includes(S.fk))return 0;if(S.fe=='模擬'&&!sim(w,S.fk))return 0;if(S.fe=='實機'&&!real(w,S.fk))return 0;return 1};
+const code=w=>!w.c?'沒有找到':w.c[1]=='預告'?'作者預告會公開':`<a href="${E(w.c[0])}">${w.c[1]=='有'?'已公開':'儲存庫只有說明文字'}</a>`;
+const act=w=>w.a.join('、')+(w.pk?'（拔出：'+Object.entries(w.pk).map(([k,v])=>k+' '+v).join('、')+'）':'');
+const rows=[['單位',w=>E(w.o||'未說明')],['環境',w=>E(env(w)+(w.s?'，'+w.s:''))],['接頭',w=>E(w.k.join('、'))],['動作',w=>E(act(w))],['感測',w=>E(w.i.join('、'))],['控制',w=>E(w.t)],['模型',w=>E(w.m)],['結果',w=>E(w.r)],['可用之處',w=>E(w.w||'—')],['限制',w=>E(w.x||'—')],['程式',code],['論文',w=>`<a href="${E(w.u)}">${E(w.u.replace('https://',''))}</a>`]];
+function bars(){const L=H.filter(h=>S.kind=='全部'||h[3]==S.kind);
+ $('kind').innerHTML=['全部','代理','策略'].map(k=>`<button type="button" class="btn" data-v="${k}" aria-pressed="${S.kind==k}">${k=='策略'?'訓練出來的策略':k}</button>`).join('');
+ $('bars').innerHTML=L.map(([n,a,b,k,u,x])=>`<div class="hb"><a href="${E(u)}">${E(n)}</a><div class="t"><i class="${k=='代理'?'a':''}" style="left:${a==b?0:a*.86}%;width:${(a==b?b:b-a)*.86}%"></i><b style="left:calc(${b*.86}% + 8px)">${a==b?a:a+'–'+b}%</b></div>${x?`<em>${E(x)}</em>`:''}</div>`).join('')}
+function list(){const L=W.filter(keep).sort((a,b)=>S.so=='d'?b.d.localeCompare(a.d):S.so=='n'?a.n.localeCompare(b.n):rank(a)-rank(b)||b.d.localeCompare(a.d));
+ $('cnt').textContent=L.length?`符合 ${L.length} 篇，共 ${W.length} 篇。勾選最多三篇可並排比較。`:(S.fk=='HDMI'&&S.fa=='拔出'?'找到的論文裡，沒有一篇做 HDMI 拔出。最接近的是 USB、RJ45 與電源插頭的拔出。':'沒有符合的論文，請放寬條件。');
+ $('list').innerHTML=L.map(w=>{const id=W.indexOf(w);return`<div class="w"><label class="pick"><input type="checkbox" id="p${id}" data-n="${E(w.n)}" aria-label="比較 ${E(w.n)}"${S.pick.includes(w.n)?' checked':''}></label><details data-n="${E(w.n)}"${S.open.includes(w.n)?' open':''}><summary><span class="top"><strong>${E(w.n)}</strong><span class="sm soft">${w.d}　${E(w.f)}　${E(env(w))}</span></span><span>${E(w.k.join('、'))}${w.pk?'　<span class="hotx">含拔出</span>':''}</span><span class="soft">${E(w.r)}</span></summary><dl>${rows.filter(r=>r[0]!='結果'&&r[0]!='接頭').map(r=>[r[0],r[1](w)]).filter(r=>r[1]!='—').map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl></details></div>`}).join('')}
+function cmp(){const L=S.pick.map(n=>W.find(w=>w.n==n)).filter(Boolean);
+ $('cmp').innerHTML=L.length<1?'':L.length<2?`<p>已選 ${E(L[0].n)}，再選一篇就會並排比較。</p>`:`<div class="scroll"><table><thead><tr><th>比較</th>${L.map(w=>`<th>${E(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><th>${r[0]}</th>${L.map(w=>`<td>${r[1](w)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><button type="button" class="btn" id="cc">清除比較</button>`}
+function proj(){const G=['全部','有 HDMI','有拔出',...new Set(P.map(p=>p.g))];
+ $('pg').innerHTML=G.map(g=>`<button type="button" class="btn" data-v="${g}" aria-pressed="${S.pg==g}">${g}</button>`).join('');
+ $('plist').innerHTML=P.filter(p=>S.pg=='全部'||(S.pg=='有 HDMI'?p.h:S.pg=='有拔出'?p.o:p.g==S.pg)).map(p=>`<details class="pj" style="border-bottom:1px solid var(--line)"><summary><span class="top"><strong>${E(p.n)}</strong><span class="sm soft">${E(p.d)}　${E(p.g)}　${E(p.l)}</span></span><span>${E(p.k)}${p.o?'　<span class="hotx">含拔出</span>':''}</span><span class="soft">${E(p.w)}</span></summary><dl><dt>模擬與接觸</dt><dd>${E(p.s)}</dd><dt>控制</dt><dd>${E(p.t)}</dd><dt>模型</dt><dd>${E(p.m)}</dd>${p.x?`<dt>限制</dt><dd>${E(p.x)}</dd>`:''}<dt>連結</dt><dd><a href="${E(p.u)}">開啟來源</a></dd></dl></details>`).join('')}
+const save=()=>window.claude?.hot?.snapshot(()=>S);
+const draw=()=>{for(const k in F0)$(k).value=S[k];bars();list();cmp();proj();calc();cards()};
+for(const k in F0)$(k).addEventListener('input',e=>{S[k]=e.target.value;list();save()});
+$('clr').onclick=()=>{Object.assign(S,F0);draw();save()};
+$('multi').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=M[b.dataset.m];Object.assign(S,F0,{fk:b.dataset.k,fe:m[2],fa:m[3]});draw();save();$('papers').scrollIntoView()};
+$('kind').onclick=e=>{const b=e.target.closest('button');if(b){S.kind=b.dataset.v;bars();save()}};
+$('pg').onclick=e=>{const b=e.target.closest('button');if(b){S.pg=b.dataset.v;proj();save()}};
+$('list').addEventListener('change',e=>{const n=e.target.dataset.n;if(!n)return;if(e.target.checked){if(S.pick.length>2){const o=S.pick.shift();for(const x of $('list').querySelectorAll('input'))if(x.dataset.n==o)x.checked=false}S.pick.push(n)}else S.pick=S.pick.filter(x=>x!=n);cmp();save()});
+$('list').addEventListener('toggle',e=>{const n=e.target.dataset?.n;if(!n)return;S.open=S.open.filter(x=>x!=n);if(e.target.open)S.open.push(n);save()},true);
+$('cmp').onclick=e=>{if(e.target.id=='cc'){S.pick=[];list();cmp();save()}};
+
+/* in-depth view */
+const pickv=d=>{for(const v of['over','deep']){$('v-'+v).hidden=$('s-'+v).hidden=(v=='deep')!=d}for(const a of document.querySelectorAll('.tabs a')){const on=(a.dataset.v=='deep')==d;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}};
+const route=()=>{const h=location.hash.slice(1),d=h.startsWith('deep');pickv(d);if(d)curve();const e=h&&$(h);if(e&&h!='overview'&&h!='deep')e.scrollIntoView();else if(h)scrollTo(0,0)};
+for(const k in T){const[h,...r]=T[k];$(k).innerHTML=`<thead><tr>${h.map(x=>`<th>${E(x)}</th>`).join('')}</tr></thead><tbody>${r.map(o=>`<tr>${o.map((x,i)=>`<td data-l="${E(h[i])}"${i?'':' class="name"'}>${E(x)}</td>`).join('')}</tr>`).join('')}</tbody>`}
+const barset=(id,a,max,unit)=>$(id).innerHTML=a.map(([n,v,s,o])=>`<div class="b${o?' a':''}"><span>${E(n)}</span><span class="t"><i style="width:${v/max*78}%"></i><b>${v} ${unit}</b></span>${s?`<small>${E(s)}</small>`:''}</div>`).join('');
+barset('abl',AB,100,'%');barset('fscale',FS,50,'N');barset('noise',NS,100,'%');barset('evo',EV,100,'%');
+function calc(){const k=10**S.kk,o=+S.of,f=k*o/1000;$('kk').value=S.kk;$('of').value=S.of;$('kv').textContent=(+k.toPrecision(2)).toLocaleString()+' N/m';$('ov').textContent=o.toFixed(2)+' mm';
+ const m=50*Math.max(o,.05),R=[['你選的剛性',f,'推到 28.9 N 要超前 '+(28900/k).toFixed(k>9999?1:0)+' mm',1],['SketchMate 500',.5*o],['Franka 實機 2000',2*o],['我們的 G0，50,000',50*o]];
+ $('cout').innerHTML=R.map(([n,v,s,a])=>`<div class="b${a?' a':''}"><span>${n}</span><span class="t"><i style="width:${Math.min(v/m,1)*70}%"></i><b>${v<10?v.toFixed(2):v.toFixed(1)} N</b></span>${s?`<small>${s}</small>`:''}</div>`).join('')}
+const own=(d,s)=>{const q=[[0,0],[2.72,1],[4.08,.7],[6.8,.7]];for(let i=1;i<4;i++)if(d<=q[i][0])return 34*s*(q[i-1][1]+(d-q[i-1][0])/(q[i][0]-q[i-1][0])*(q[i][1]-q[i-1][1]));return null};
+const pipe=d=>{for(let i=1;i<CV.length;i++)if(d<=CV[i][0])return CV[i-1][1]+(d-CV[i-1][0])/(CV[i][0]-CV[i-1][0])*(CV[i][1]-CV[i-1][1]);return null};
+function curve(at){const s=$('cv'),w=s.clientWidth,h=320,l=34,b=36,t=14,r=10;if(!w)return;const X=d=>l+d/7*(w-l-r),Y=f=>h-b-f/48*(h-b-t),P=a=>a.map(([d,f],i)=>(i?'L':'M')+X(d).toFixed(1)+' '+Y(f).toFixed(1)).join('');
+ const o=k=>[[0,0],[2.72,34*k],[4.08,23.8*k],[6.8,23.8*k]];
+ s.innerHTML=[0,10,20,30,40].map(f=>`<line x1="${l}" x2="${w-r}" y1="${Y(f)}" y2="${Y(f)}" stroke="#2a3862"/><text x="${l-6}" y="${Y(f)+4}" text-anchor="end">${f}</text>`).join('')+[0,1,2,3,4,5,6,7].map(d=>`<text x="${X(d)}" y="${h-16}" text-anchor="middle">${d}</text>`).join('')+`<text x="${w-r}" y="${h-1}" text-anchor="end">深度或行程 mm</text><text x="4" y="${Y(48)+2}">N</text>
+<line x1="${l}" x2="${w-r}" y1="${Y(44.1)}" y2="${Y(44.1)}" stroke="#a9b4d3" stroke-dasharray="5 5"/><text x="${w-r}" y="${Y(44.1)-5}" text-anchor="end">規格上限 44.1 N</text>
+<path d="${P(o(.85))}" fill="none" stroke="#f0508c" stroke-width="2.5"/><path d="${P(CV)}" fill="none" stroke="#6f8ff0" stroke-width="2.5"/>
+<text class="v" x="${X(3.0)}" y="${Y(30.8)}">我們的假設（峰值 28.9 N）</text><text class="v" x="${X(5.08)}" y="${Y(23.6)}" style="fill:#a9bdf5">PIPE 實測</text>`+(at==null?'':`<line x1="${X(at)}" x2="${X(at)}" y1="${t}" y2="${h-b}" stroke="#e8ecf8" opacity=".6"/>`);
+ if(at!=null){const p=pipe(at),q=own(at,.85);$('cvr').textContent=`${at.toFixed(1)} mm：PIPE ${p==null?'沒有資料':p.toFixed(1)+' N'}，我們的假設 ${q==null?'—':q.toFixed(1)+' N'}`}}
+$('cvt').innerHTML='<thead><tr><th>mm</th><th>PIPE N</th><th>我們的假設 N</th></tr></thead><tbody>'+[0,.5,1,1.5,2,2.5,3,3.5,4,4.5,4.9,6,6.8].map(d=>`<tr><td>${d}</td><td>${pipe(d)==null?'—':pipe(d).toFixed(1)}</td><td>${own(d,.85).toFixed(1)}</td></tr>`).join('')+'</tbody>';
+const hov=e=>{const q=$('cv').getBoundingClientRect(),d=(e.clientX-q.left-34)/(q.width-44)*7;curve(Math.max(0,Math.min(6.8,d)))};$('cv').addEventListener('pointermove',hov);$('cv').addEventListener('pointerdown',hov);
+const roc=new ResizeObserver(()=>curve());roc.observe($('cv'));
+const cards=()=>$('cards').innerHTML=C.map(c=>`<details data-n="${E(c.n)}" style="border-bottom:1px solid var(--line)"${S.dop.includes(c.n)?' open':''}><summary><span class="top"><strong>${E(c.n)}</strong></span><span>${E(c.t)}</span></summary><dl>${c.r.map(([a,b])=>`<dt>${a}</dt><dd>${E(b)}</dd>`).join('')}<dt>來源</dt><dd><a href="${E(c.u)}">${E(c.u.replace('https://',''))}</a></dd></dl></details>`).join('');
+$('cards').addEventListener('toggle',e=>{const n=e.target.dataset?.n;if(!n)return;S.dop=S.dop.filter(x=>x!=n);if(e.target.open)S.dop.push(n);save()},true);
+for(const i of['kk','of'])$(i).addEventListener('input',e=>{S[i]=e.target.value;calc();save()});
+addEventListener('hashchange',route);
+const start=d=>{if(d&&typeof d=='object')S={...S,...d};draw()};
+draw();route();window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script></body></html>

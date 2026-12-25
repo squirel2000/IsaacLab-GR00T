@@ -19,10 +19,12 @@ from isaaclab_ov.renderers import OVRTXRendererCfg
 from scipy.spatial.transform import Rotation
 
 from hdmi_env.assets.build import build
-from hdmi_env.assets.connector import shell_length
+from hdmi_env.assets.connector import housing, shell_length
 from hdmi_env.config.load import load
 from hdmi_env.env import linkage
 from hdmi_env.env.arm import Arm
+from hdmi_env.sensors.fingers import OUTWARD, Fingers
+from hdmi_env.sensors.touch import Body
 from hdmi_env.sensors.view import intrinsics
 
 DT, SUBSTEPS = 0.002, 4
@@ -107,6 +109,7 @@ class Cell:
         self.held = [i for i, n in enumerate(names) if n.startswith("tianji_")]
         self.target = self.robot.data.default_joint_pos.torch.clone()
         self.k = {n: intrinsics(cam["head_hfov"][cam["head_model"]] if n == "head" else cam["wrist_hfov"], cam["size"]) for n in CAMERAS}
+        self.fingers, self.plug = Fingers(str(self.target.device)), Body(*housing(), str(self.target.device))
         self.teleport(self.target)
 
     # --- motion
@@ -187,6 +190,24 @@ class Cell:
         out = self.scene[name].data.output
         rgb, depth = (getattr(out[k], "torch", out[k])[0].cpu().numpy() for k in ("rgb", "distance_to_image_plane"))
         return rgb[..., :3].astype(np.uint8), depth.squeeze().astype(float)
+
+    def gels(self) -> list[float]:
+        """y of both undeformed gel surfaces in the gripper base frame, mm."""
+        q = self.joints()
+        return [-n * q[self.names.index(f"{self.r['side']}_gripper_finger_joint{i + 1}")] * 1e3 for i, n in enumerate(OUTWARD)]
+
+    def touch(self, grip: float | None = None, load=(0, 0, 0), noise: bool = True) -> list:
+        """Pictures and truth of both GF220 fingers holding the plug (sensors/fingers.Touch).
+
+        The plug has no contacts yet (G3), so its forces are given here: grip per finger [N], by default 20 N once the fingers have
+        closed on it, and an outside load on the plug in world axes [N], shared equally by both fingers."""
+        half = self.r["plug_half_thickness"] * 1e3
+        if grip is None:
+            grip = self.r["finger_force"] / 2 if max(map(abs, self.gels())) <= half + 0.1 else 0.0
+        pose = np.eye(4)
+        pose[2, 3] = self.r["plug_z"] * 1e3
+        pull = self.body_pose(f"{self.r['side']}_gripper_base")[:3, :3].T @ np.asarray(load, float) / 2 if grip > 0 else np.zeros(3)
+        return self.fingers.read(self.plug, pose, self.gels(), [pull * (1, 0, 1) + (0, -n * grip, 0) for n in OUTWARD], noise=noise)
 
     # --- targets
     def mouth(self) -> np.ndarray:

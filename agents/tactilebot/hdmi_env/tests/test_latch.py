@@ -26,10 +26,11 @@ def path(c, mm):
 class LatchTest(unittest.TestCase):
     def setUp(self):
         self.c = load("connector")
+        self.new = {**self.c, "connector_state": 1.0}
         self.inward = [i * 0.01 for i in range(681)]
 
     def test_peaks_and_direction(self):
-        f = path(self.c, self.inward + self.inward[::-1])
+        f = path(self.new, self.inward + self.inward[::-1])
         self.assertAlmostEqual(f.max(), 34.0, places=1)
         self.assertAlmostEqual(f.min(), -12.9, places=1)
         self.assertAlmostEqual(f[-1], 0.0, places=3)
