@@ -9,3 +9,9 @@ error_x: {v: [0.9, 1.8], src: measured, ev: "report 1223 p.4: RMS error of Fx up
 error_z: {v: [0.5, 0.7], src: measured, ev: "report 1223 p.4: RMS error of Fz up to 45 N, not corrected"}
 flange_x: {v: 0.004, src: measured, ev: "report 1223 p.1: flange movement along x, mm per N"}
 flange_z: {v: 0.015, src: measured, ev: "report 1223 p.2: 1.4-1.5 mm at 94-98 N along z, mm per N"}
+# The same estimate while the arm runs its own impedance mode: worse zero, noise and delay.
+impedance_gain: {v: [1.0, 1.0, 0.93, 1.0, 1.0, 1.0], src: measured, ev: "report 1223 p.4-6: Cartesian impedance Fx 0.98-1.00, Fz 0.93"}
+impedance_noise: {v: [0.5, 0.5, 0.5, 0.05, 0.05, 0.05], src: suggested, ev: "not reported alone"}
+impedance_hysteresis: {v: [6.0, 6.0, 3.0, 0.0, 0.0, 0.0], src: suggested, ev: "chosen so that the total error is the measured 3.2 N on x and 1.6 N on z (report 1223)"}
+impedance_drift: {v: [2.0, 0.0, -2.0, 0.0, 0.0, 0.0], src: measured, ev: "report 1223: the zero moves by -3.7 to +3.0 N from test to test; one value of that size"}
+impedance_delay: {v: 0.03, src: measured, ev: "report 1223: 20-45 ms"}

@@ -1,0 +1,22 @@
+# Failure codes of the unplug verb family (pull a plug out of its socket). Numbers are in the cards' Contracts.
+schema: skillkit/failure_signatures@3
+verb: unplug
+codes:
+  - code: UNPLUG_GRIP_SLIP
+    meaning: "the hand moves away while the plug stays in the socket"
+    signals: [gf220.markers, marvin.wrench, marvin.joints]
+    status: stalled
+    recovery: R2
+    seen_in: [tactilebot/hdmi_env start grip_slip]
+  - code: UNPLUG_STUCK
+    meaning: "the pull reaches its limit and the plug does not move"
+    signals: [marvin.wrench, marvin.joints]
+    status: stalled
+    recovery: R2
+    seen_in: []
+  - code: UNPLUG_FORCE_LIMIT
+    meaning: "the hand force went over the hard limit"
+    signals: [marvin.wrench]
+    status: constraint_violation
+    recovery: R5
+    seen_in: []

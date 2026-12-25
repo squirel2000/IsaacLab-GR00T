@@ -1,0 +1,81 @@
+# Embodiment Card: two Tianji Marvin Pro M6 arms (696 mm) with the Tianji two-finger gripper, GF220 gel pads and wrist cameras.
+# Written for the HDMI cell on 2026-12-25 from agents/tactilebot/hdmi_env/config/*.yaml. Camera mounts are simulation values.
+# The robot files are proprietary and stay outside this repository: only their path and hash are given, and the joint
+# limits are read from them at run time (hdmi_env/control/arm.py). Fields marked null are not verified yet.
+schema: skillkit/embodiment_card@1
+id: marvin_m6_tianji_gripper
+usd:
+  path: src/tianji_gripper_description/isaac/tianji_gripper_gripper.usd   # below workspace.yaml key tianji_gripper
+  sha256: 85aa7fdef2e7696356f32444e46e7e443036af5edfed0bcb82147870f7b996e9
+urdf: {path: null, sha256: null}
+source: agents/tactilebot/hdmi_env/assets/build.py
+arms:
+  - side: left
+    dof: 7
+    joints: "see hdmi_env/control/arm.py Arm.names"
+    joint_limits_rad: null
+    vel_limits: null
+    torque_limits: null
+    src: spec
+    conf: high
+    ev: "operating arm; the real gripper and all force measurements are on the left arm. Limits: Arm.low, Arm.high from the robot file"
+  - side: right
+    dof: 7
+    joints: "same names on the other side"
+    joint_limits_rad: null
+    vel_limits: null
+    torque_limits: null
+    src: spec
+    conf: high
+    ev: "parked in this cell"
+hands:
+  - side: left
+    model: Tianji two-finger gripper with one GF220 per finger
+    dof: 1
+    actuated: [left_gripper_finger_joint1]
+    grip_force_max_n: 20
+    note: "per finger, 40 N for the motor that both fingers share; the GF220 is rated 20 N"
+  - side: right
+    model: Tianji two-finger gripper with one GF220 per finger
+    dof: 1
+    actuated: [right_gripper_finger_joint1]
+    grip_force_max_n: 20
+    note: "stays open and parked"
+control:
+  mode: "TCP pose + finger opening; below it position following, admittance on top of it (default) or joint impedance (hdmi_env/control/compliance.py)"
+  sim_rate_hz: 500          # 8 solver substeps inside
+  policy_rate_hz: 50        # HdmiEnv.step = 0.02 s
+  real_rate_hz: null
+  latency_ms: null
+conventions:
+  quaternion_order: {isaaclab_3_1: xyzw}
+  world_frame: "floor below the robot base; x forward, y left, z up; base_link is 1.2 m above the floor"
+  hand_axes:
+    v:
+      left: {frame: left_gripper_base, finger_dir: [0, 0, 1], closing_dir: [0, 1, 0]}
+      right: {frame: right_gripper_base, finger_dir: [0, 0, 1], closing_dir: [0, 1, 0]}
+    src: spec
+    conf: high
+    ev: "gate G1 compares the gel frames with the robot model"
+cameras:
+  - id: head
+    mount: base_link
+    resolution: [640, 480]
+    intrinsics: {v: {hfov_deg: 84.0, fx: 355.4, fy: 355.4, cx: 320.0, cy: 240.0}, src: spec, conf: med, ev: "ZED 2i, 2.1 mm lens; left eye only. D435i (55 deg) is prepared"}
+    extrinsic: {v: {parent: base_link, pos_m: [0.1113, 0.06, 0.2489], tilt_down_deg: 55.0}, src: suggested, conf: low, ev: "config/cameras.yaml; the real height and angle are not fixed yet"}
+    verified_by: "hdmi_env/tools/g1.py --part cameras"
+    real: "pending: serial-number calibration file and mount"
+  - id: left_wrist
+    mount: left_gripper_camera_optical_frame
+    resolution: [640, 480]
+    intrinsics: {v: {hfov_deg: 73.3, fx: 430.1, fy: 430.1, cx: 320.0, cy: 240.0}, src: suggested, conf: med, ev: "D405, 87 x 58 deg cropped to 4:3"}
+    extrinsic: {v: {parent: left_gripper_camera_optical_frame, extra_tilt_deg: 0.0}, src: spec, conf: med, ev: "66 deg mark of the real bracket, from the robot model"}
+    verified_by: "hdmi_env/tools/g1.py --part cameras"
+    real: "pending: hand-eye calibration"
+  - id: right_wrist
+    mount: right_gripper_camera_optical_frame
+    resolution: [640, 480]
+    intrinsics: {v: {hfov_deg: 73.3, fx: 430.1, fy: 430.1, cx: 320.0, cy: 240.0}, src: suggested, conf: med, ev: "as left_wrist"}
+    extrinsic: {v: {parent: right_gripper_camera_optical_frame, extra_tilt_deg: 0.0}, src: spec, conf: med, ev: "as left_wrist"}
+    verified_by: "hdmi_env/tools/g1.py --part cameras"
+    real: "pending: hand-eye calibration"

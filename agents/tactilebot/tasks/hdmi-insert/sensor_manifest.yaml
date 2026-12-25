@@ -1,0 +1,82 @@
+# Sensor Manifest of the HDMI insertion and removal task. All rows were proposed by the agent; a human confirms them.
+schema: skillkit/sensor_manifest@1
+task: marvin-gripper-insert-hdmi
+channels:
+  - id: marvin_wrench
+    status: proposed
+    device: "Marvin Pro M6 joint torque sensors (commons:sensors/marvin_arm.yaml#marvin.wrench)"
+    real: true
+    sim: true
+    model: null
+    depth: null
+    native: "6 values at the TCP, base axes"
+    derived:
+      - {name: push, via: "Fz after taring close to the socket", range: "2-45 N", p95_err: "rms 0.5-0.7 N", measurement: null}
+      - {name: side, via: "Fx, Fy after taring", range: "3-45 N", p95_err: "Fx rms 0.9-1.8 N; Fy not measured", measurement: null}
+    sim_model: "hdmi_env/sensors/wrench.py with the measured errors"
+    noise: {sigma: "gain 1.037 / 1.008, hysteresis 0.71 / 1.1 N, noise 0.19 / 0.09 N on x / z", latency_ms: 5, rate_hz: null, source: "measured, report 1223"}
+    fidelity: F2
+    deploy_allowed: true
+    note: "in position following or admittance only; the impedance mode of the arm estimates 2 to 3 times worse"
+  - id: marvin_joints
+    status: proposed
+    device: "joint encoders and finger opening (commons:sensors/marvin_arm.yaml#marvin.joints)"
+    real: true
+    sim: true
+    model: null
+    depth: null
+    native: "7 joint angles, commanded and reached; 1 finger opening"
+    derived:
+      - {name: hand_depth, via: "reached TCP height against the seen socket", range: "0-20 mm", p95_err: "arm give 0.015 mm per N along z", measurement: null}
+    sim_model: "articulation joint state"
+    noise: {sigma: "arm give as measured", latency_ms: 0, rate_hz: null, source: "measured, report 1223 (give of the arm)"}
+    fidelity: F2
+    deploy_allowed: true
+    note: "encoder noise is not modelled; it is far below the give of the arm"
+  - id: head_cam
+    status: proposed
+    device: "head camera, left eye and depth"
+    real: true
+    sim: true
+    model: Stereolabs ZED 2i
+    embodiment_cameras: [head]
+    depth: {has: true, range_m: [0.3, 20]}
+    native: "RGB 640x480 @ 30 Hz + depth"
+    sim_model: "OVRTX picture; depth with the camera error model of the OpenArm environment"
+    noise: {sigma: "depth: stereo model", latency_ms: 33, rate_hz: 30, source: "datasheet"}
+    fidelity: F1
+    deploy_allowed: false
+    note: "mount not fixed yet; may become a D435i"
+  - id: wrist_cam
+    status: proposed
+    device: "camera at the operating gripper"
+    real: true
+    sim: true
+    model: Intel RealSense D405
+    embodiment_cameras: [left_wrist]
+    depth: {has: true, range_m: [0.07, 0.5]}
+    native: "RGB 640x480 @ 30 Hz + depth"
+    sim_model: "OVRTX picture; depth with the D405 error model"
+    noise: {sigma: "depth: stereo model, nothing under 70 mm", latency_ms: 33, rate_hz: 30, source: "datasheet"}
+    fidelity: F1
+    deploy_allowed: false
+    note: "sees both gels over the whole stroke; the hole is hidden by the plug during insertion"
+  - id: gf220
+    status: proposed
+    device: "two visuotactile fingers (commons:sensors/gf220.yaml)"
+    real: true
+    sim: true
+    model: VITAI GF220
+    depth: null
+    native: "RGB 640x480 raw, 300x200 straightened @ 30 Hz per finger"
+    derived:
+      - {name: markers, via: "movement of 10 x 7 dots", range: "up to 20 N per finger", p95_err: "not compared with the real finger", measurement: null}
+      - {name: slip, via: "dot movement left after the load is gone", range: "0.3 mm limit", p95_err: "0.05 mm in simulation (gate G2)", measurement: null}
+    sim_model: "hdmi_env/sensors/gf220.py"
+    noise: {sigma: "1.5 grey levels, assumed", latency_ms: null, rate_hz: 30, source: "vendor page (rate)"}
+    fidelity: F1
+    deploy_allowed: false
+    note: "needed to tell a false seat (plug slid in the hand) from a real one; ask for marker pictures with known forces to reach F2"
+not_measurable:
+  - "true plug depth in the socket"
+  - "true pose of the plug in the hand"

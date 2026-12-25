@@ -5,9 +5,11 @@ from pathlib import Path
 from pxr import Usd
 
 from hdmi_env.assets import connector, library
+from hdmi_env.assets.hand import hand
 from hdmi_env.assets.room import room
 from hdmi_env.config.load import load
 from hdmi_env.config.paths import output, where
+from hdmi_env.sensors.fingers import grip_springs
 
 
 def robot_usd(r: dict) -> Path:
@@ -25,14 +27,18 @@ def robot_usd(r: dict) -> Path:
     return copy
 
 
-def build() -> dict:
+def build(second_edge: bool = False) -> dict:
     r, c, look, folder = load("robot"), load("connector"), load("room"), output() / "assets"
     shelf = library.pictures(look["downloads"], folder / "library")
     room(r, shelf, folder / "room.usda")
     connector.plug(c, folder / "plug.usda")
-    connector.socket(c, r["socket_height"] * 1e3, folder / "socket.usda")
+    socket = folder / f"socket{"_edge" * second_edge}.usda"
+    connector.socket(c, r["socket_height"] * 1e3, socket, second_edge)
+    robot = robot_usd(r)
+    springs, centre = grip_springs(r["plug_z"] * 1e3, r["finger_force"] / 2)
+    soft = hand(robot, r["side"], springs, centre / 1e3, folder / f"hand_{r["side"]}.usda")
     objects = {n: library.isaac_object(o[0], shelf) for n, o in look["objects"].items()}
-    return dict(robot=robot_usd(r), plug=folder / "plug.usda", socket=folder / "socket.usda", room=folder / "room.usda",
+    return dict(robot=soft, plug=folder / "plug.usda", socket=socket, room=folder / "room.usda",
                 plant=shelf / "plant.usdc", sky=shelf / "room.hdr", objects=objects)
 
 

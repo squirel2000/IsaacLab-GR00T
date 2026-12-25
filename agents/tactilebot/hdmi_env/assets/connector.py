@@ -5,12 +5,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from hdmi_env.assets.draw import Drawing
-from hdmi_env.physics.geometry import PLUG, SOCKET, profile
+from hdmi_env.physics.geometry import PLUG, SOCKET, plug_hulls, profile, socket_floor, socket_walls
 
 N = 180  # corners per outline
 ANGLES = np.linspace(0, 2 * np.pi, N, endpoint=False) + 1e-4
 OVERMOLD = (20.5, 11.0, 30.0)  # width, thickness, length; the specification allows 20.9 x 11.45
 FRAME, INSERT = (92.0, 216.0), (76.0, 200.0)  # desk socket box: aluminium frame and black insert, x and y
+FACE = 6.0  # flat rim around the opening that the plug can slide on
 GAP = 2.0  # the overmold stays this far from the seated socket (HDMI Specification 1.3, Figure 4-3)
 LOOKS = {"steel": ((0.78, 0.78, 0.80), 1.0, 0.28), "black": ((0.025, 0.025, 0.03), 0.0, 0.5), "gold": ((0.9, 0.68, 0.25), 1.0, 0.3),
          "boot": ((0.02, 0.02, 0.022), 0.0, 0.55), "aluminium": ((0.72, 0.73, 0.75), 0.9, 0.35), "blue": ((0.02, 0.13, 0.55), 0.0, 0.4),
@@ -76,6 +77,11 @@ def plug(c: dict, path: Path):
     for _ in range(60):  # smooth the corners
         line[1:-1] = (line[:-2] + line[1:-1] + line[2:]) / 3
     f.tube("cable", "boot", np.insert(line, 1, 0.0, axis=1), 2.9)  # leaves between the fingers and runs up the wrist
+    lift = tip - c["insertion_depth"] / 2
+    for s in plug_hulls(c):
+        f.collider(s.name, np.array(s.points) + (0, 0, lift), c["wall_friction"])
+    f.collider("housing", [(x, y, z) for x in (-w / 2, w / 2) for y in (-h / 2, h / 2) for z in (-length, 0)], c["gel_friction"])
+    f.body(c["plug_mass"], (0, 0, -length / 2 * 1e-3), (1.5e-5,) * 3)
     f.save()
 
 
@@ -101,7 +107,7 @@ def _labels(file: Path):
     im.transpose(Image.Transpose.ROTATE_270).save(file)
 
 
-def socket(c: dict, height: float, path: Path):
+def socket(c: dict, height: float, path: Path, second_edge: bool = False):
     """Desk socket box with the HDMI socket in the middle. Mouth at z = 0, hole towards -z, wide edge at +y."""
     path.parent.mkdir(parents=True, exist_ok=True)
     _labels(picture := path.with_name("socket_labels.png"))
@@ -131,4 +137,11 @@ def socket(c: dict, height: float, path: Path):
     for i, x in enumerate((-6.35, 6.35)):
         f.box(f"mains_slot{i}", "black", (1.8, 8.0, 0.5), (x, -55, -0.5))
     f.box("mains_earth", "black", (5.0, 5.0, 0.5), (0, -66, -0.5))
+    floor = socket_floor(c)
+    f.collider("floor", [np.add(floor.pos, np.multiply(floor.half, k)) for k in np.array(np.meshgrid(*[(-1, 1)] * 3)).reshape(3, -1).T], c["wall_friction"])
+    for s in socket_walls(c, FACE, second_edge):  # wide enough for the plug to slide around on the face while it looks for the hole
+        f.collider(s.name, s.points, c["wall_friction"])
+    (bx, by), x0, y0 = np.divide(FRAME, 2), c["socket_opening_w"] / 2 + FACE, c["socket_opening_h"] / 2 + FACE
+    for n, (x1, x2, y1, y2) in enumerate(((-bx, bx, y0, by), (-bx, bx, -by, -y0), (x0, bx, -y0, y0), (-bx, -x0, -y0, y0))):
+        f.collider(f"face{n}", [(x, y, z) for x in (x1, x2) for y in (y1, y2) for z in (-height, -0.3)], c["wall_friction"])
     f.save()

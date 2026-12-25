@@ -18,3 +18,9 @@ unplug_peak: {v: 12.9, src: measured, ev: "tactile progress report 1223 p.10: 20
 connector_state: {v: 0.85, src: human, ev: "2026-12-25: the measured plug was nearly new and tight, lower the force slightly; the factor 0.85 is our choice, no worn plug was measured. 1.0 = as measured; randomise 0.45-1.2 (Molex HDMI A: unmating floor 9 N new, 4 N after 10000 cycles)"}
 force_shape_depth: {v: [0.0, 0.4, 0.6, 1.0], src: suggested, ev: "fraction of insertion depth; curve not measured yet"}
 force_shape_ratio: {v: [0.0, 1.0, 0.7, 0.7], src: suggested, ev: "fraction of the peak; curve not measured yet"}
+second_edge_depth: {v: 1.5, src: suggested, ev: "optional inner rim (open_cell(second_edge=True)); Contact Harness, arXiv 2611.29377, reports one deep in an HDMI socket, without dimensions"}
+second_edge_gap: {v: 0.40, src: suggested, ev: "how much wider the entrance above that rim is, each side; not measured"}
+second_edge_lead: {v: 0.10, src: suggested, ev: "chamfer of that rim; not measured"}
+plug_mass: {v: 0.05, src: suggested, ev: "kg, plug with the first part of its cable; not weighed"}
+wall_friction: {v: 0.2, src: suggested, ev: "metal shell on metal socket, as in G0; not measured"}
+gel_friction: {v: 1.0, src: suggested, ev: "gel on plug housing, as in G0; to be replaced by the real pre-test B"}

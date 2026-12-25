@@ -2,7 +2,24 @@
 from pathlib import Path
 
 import numpy as np
-from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
+from scipy.spatial import ConvexHull
+
+SOLREF, SOLIMP = [0.001, 1.0], [0.99, 0.999, 0.0001, 0.5, 2.0]  # contact time constant [s] and damping ratio; hardness
+
+
+def contact(prim, friction: float, dim: int = 3):
+    """Collision with the hard contact settings of physics/g0_scene.py."""
+    UsdPhysics.CollisionAPI.Apply(prim)
+    for key, kind, value in (("condim", Sdf.ValueTypeNames.Int, dim), ("solref", Sdf.ValueTypeNames.DoubleArray, SOLREF),
+                             ("solimp", Sdf.ValueTypeNames.DoubleArray, SOLIMP)):
+        prim.CreateAttribute(f"mjc:{key}", kind).Set(value)
+    path = prim.GetPath().AppendChild("rub")
+    look = UsdShade.Material.Define(prim.GetStage(), path)
+    rub = UsdPhysics.MaterialAPI.Apply(look.GetPrim())
+    rub.CreateStaticFrictionAttr(friction)
+    rub.CreateDynamicFrictionAttr(friction)
+    UsdShade.MaterialBindingAPI.Apply(prim).Bind(look, materialPurpose="physics")
 
 
 class Drawing:
@@ -98,6 +115,30 @@ class Drawing:
         i, j, n = np.arange(around), (np.arange(around) + 1) % around, around
         faces = [np.stack((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i), 1).reshape(-1) for k in range(len(line) - 1)]
         self.mesh(name, look, np.concatenate(points), [4] * (n * (len(line) - 1)), np.concatenate(faces))
+
+    def body(self, mass: float, centre, inertia):
+        """Make the whole drawing one free rigid body. kg, m, kg m2."""
+        root = self.stage.GetDefaultPrim()
+        UsdPhysics.RigidBodyAPI.Apply(root)
+        m = UsdPhysics.MassAPI.Apply(root)
+        m.CreateMassAttr(mass)
+        m.CreateCenterOfMassAttr(Gf.Vec3f(*centre))
+        m.CreateDiagonalInertiaAttr(Gf.Vec3f(*inertia))
+        m.CreatePrincipalAxesAttr(Gf.Quatf(1, 0, 0, 0))
+
+    def collider(self, name, points, friction: float):
+        """Invisible convex collision shape around these points."""
+        p = np.asarray(points, float)
+        hull = ConvexHull(p)
+        faces = [t if np.dot(np.cross(p[t[1]] - p[t[0]], p[t[2]] - p[t[0]]), e[:3]) > 0 else t[::-1] for t, e in zip(hull.simplices, hull.equations)]
+        m = UsdGeom.Mesh.Define(self.stage, f"/Root/contact/{name}")
+        m.CreatePointsAttr([Gf.Vec3f(*map(float, q)) for q in p * self.unit])
+        m.CreateFaceVertexCountsAttr([3] * len(faces))
+        m.CreateFaceVertexIndicesAttr([int(i) for f in faces for i in f])
+        m.CreateSubdivisionSchemeAttr("none")
+        m.CreateVisibilityAttr("invisible")
+        contact(m.GetPrim(), friction)
+        UsdPhysics.MeshCollisionAPI.Apply(m.GetPrim()).CreateApproximationAttr("convexHull")
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)

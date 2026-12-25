@@ -1,0 +1,24 @@
+# Sensor rows for the VITAI GF220 visuotactile finger (one per gripper finger). Fidelity: see zed2i.yaml.
+schema: skillkit/sensor_rows@1
+device: VITAI GF220
+rows:
+  - id: gf220.rgb
+    status: proposed
+    real: true
+    sim: true
+    native: "RGB 640x480 @ 30 Hz raw, 300x200 straightened by the SDK"
+    sim_model: "elastic layer (FFT) for pressure and surface movement, light and view fitted to pictures of report 1215 (hdmi_env/sensors/gf220.py)"
+    noise: {sigma: "1.5 grey levels, assumed", latency_ms: null, rate_hz: 30, source: "vendor page (rate); noise not measured"}
+    fidelity: F1
+    deploy_allowed: false
+    note: "becomes F2 after raw pictures of the real finger are compared (with a one-sided press to settle left and right)"
+  - id: gf220.markers
+    status: proposed
+    real: true
+    sim: true
+    native: "movement of 10 x 7 dots, px of the straightened picture"
+    sim_model: "tracked in the simulated picture like on the real finger (Gf220.track)"
+    noise: {sigma: "0.09 px without contact in simulation; 0.15 px per N normal force on the real finger", latency_ms: null, rate_hz: 30, source: "report 1215 p.11"}
+    fidelity: F1
+    deploy_allowed: false
+    note: "a flat 15 mm press moves the dots 1/4 less than on the real finger; refit the gel with hdmi_env/tools/fit_gel.py once marker pictures with known forces exist"

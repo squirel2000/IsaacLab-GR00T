@@ -1,0 +1,135 @@
+# Draft for the user to sign. Deploy predicates use only channels that are allowed today: hand force and joints.
+schema: skillkit/task_card@1
+status: proposed
+signoff: {by: null, date: null}
+
+task:
+  id: marvin-gripper-insert-hdmi
+  verb_family: insert
+  summary: "A held HDMI Type A plug goes into its socket, is let go of pushing, and is pulled out again; done = seated for 2 s and later 5 mm clear, without slipping in the hand."
+  embodiment: agents/shared/commons/embodiments/marvin_m6_tianji_gripper.yaml
+  objects:
+    - id: hdmi_plug
+      mesh: {v: agents/tactilebot/hdmi_env/assets/connector.py, src: spec, conf: med, ev: "drawn from public Type A dimensions; official drawing still to be compared"}
+      symmetric: {v: false, src: spec, conf: high, ev: "trapezoid shell; turned by 180 degrees it does not fit"}
+      textured: {v: false, src: suggested, conf: med, ev: "black overmold, metal shell"}
+      size_mm: {v: [20.5, 11.0, 6.8], src: spec, conf: med, ev: "overmold width and thickness, insertion depth; config/connector.yaml"}
+      mass_kg: {v: 0.05, src: suggested, conf: low, ev: "plug and the part of the cable that hangs on it"}
+      parts: [shell, overmold]
+      initial_state: {v: "held between both gels, tip 10-20 mm above the socket, up to 3 mm beside it", src: suggested, conf: med, ev: "env/starts.py normal"}
+      final_state: {v: "held, tip at least 5 mm out of the socket", src: human, conf: high, ev: "limits decided on 2026-12-24"}
+    - id: hdmi_socket
+      mesh: {v: agents/tactilebot/hdmi_env/assets/connector.py, src: spec, conf: med, ev: "0.05 mm play per side, 0.3 mm lead-in"}
+      symmetric: {v: false, src: spec, conf: high, ev: "as the plug"}
+      textured: {v: false, src: suggested, conf: med, ev: "metal rim in a dark desk box"}
+      size_mm: {v: [14.0, 4.55, 6.8], src: spec, conf: med, ev: "opening and depth, rounded; config/connector.yaml"}
+      mass_kg: {v: 1.0, src: suggested, conf: low, ev: "fixed to the table in simulation"}
+      parts: [opening, face]
+      initial_state: {v: "fixed on the table, opening up", src: human, conf: high, ev: "2026-12-24"}
+      final_state: {v: "unchanged", src: human, conf: high, ev: "2026-12-24"}
+
+demo:
+  sources: []
+  used_for: "no demonstration yet; phase order from hdmi_env/control/check.py"
+
+phases:
+  - id: approach
+    intent: "Move the plug over the seen socket and zero the force estimate."
+    start: {v: "plug held, no contact", src: suggested, conf: high, ev: "start normal"}
+    end: {v: "TCP 4 mm above first contact, force estimate zeroed", src: suggested, conf: high, ev: "control/check.py; 1 deg zero error means 0.6-0.8 N"}
+    contact: none
+    required_obs: [{signal: marvin_joints, need: "TCP within 0.1 mm of the command", capability: null}]
+    post: {v: "marvin_wrench.push below 1 N", src: suggested, conf: high, ev: "zeroed"}
+    timeout_s: {v: 5, src: suggested, conf: med, ev: "3 x check motion"}
+    failure_modes: []
+    recovery: R1
+  - id: touch_and_search
+    intent: "Go down to the first contact, press lightly, and spiral until the plug drops into the hole."
+    start: {v: "zeroed", src: suggested, conf: high, ev: "as above"}
+    end: {v: "hand goes 0.2 mm deeper under 5-10 N", src: suggested, conf: med, ev: "control.yaml sink"}
+    contact: contact
+    required_obs: [{signal: marvin_wrench.push, need: "contact sure from 3 N"}, {signal: marvin_joints.hand_depth, need: "0.1 mm"}]
+    post: {v: "marvin_joints.hand_depth over 0.3 mm", src: suggested, conf: med, ev: "past the lead-in"}
+    timeout_s: {v: 15, src: suggested, conf: med, ev: "spiral to 3 mm takes 5-8 s"}
+    failure_modes: [INSERT_ON_FACE, INSERT_HOLE_NOT_FOUND, INSERT_UPSIDE_DOWN, INSERT_TILTED_GRASP]
+    recovery: R2
+  - id: insert
+    intent: "Push along the socket axis, soft sideways, until depth and force both say seated."
+    start: {v: "in the lead-in", src: suggested, conf: med, ev: "as above"}
+    end: {v: "hand_depth within 0.8 mm of 6.8 mm and push over 31 N", src: suggested, conf: med, ev: "control.yaml; force alone is not enough because of the second metal edge"}
+    contact: insertion
+    required_obs: [{signal: marvin_wrench.push, need: "1 N"}, {signal: marvin_wrench.side, need: "2 N"}, {signal: marvin_joints.hand_depth, need: "0.3 mm"}]
+    post: {v: "depth and force reached together", src: suggested, conf: med, ev: "Contact Harness, arXiv 2611.29377"}
+    timeout_s: {v: 8, src: suggested, conf: med, ev: "control/check.py"}
+    failure_modes: [INSERT_CAUGHT_INSIDE, INSERT_FALSE_SEAT, INSERT_FINGER_ON_SOCKET, INSERT_GRIP_SLIP, INSERT_FORCE_LIMIT]
+    recovery: R2
+  - id: hold
+    intent: "Stop pushing and rest for 2 s; slip is judged now, after the load is gone."
+    start: {v: "seated", src: suggested, conf: med, ev: "as above"}
+    end: {v: "2 s with less than 3 N", src: human, conf: high, ev: "2026-12-24"}
+    contact: contact
+    required_obs: [{signal: marvin_wrench.push, need: "below 3 N"}]
+    post: {v: "hand_depth unchanged within 0.3 mm", src: suggested, conf: med, ev: "gels relax by up to 0.4 mm"}
+    timeout_s: {v: 8, src: suggested, conf: med, ev: "3 x"}
+    failure_modes: [INSERT_FALSE_SEAT, INSERT_GRIP_SLIP]
+    recovery: R0
+  - id: unplug
+    intent: "Pull along the axis with rising force until the plug is out."
+    start: {v: "seated, relaxed", src: suggested, conf: high, ev: "as above"}
+    end: {v: "pull drops below 2 N and stays there for 2 mm", src: suggested, conf: med, ev: "control/check.py"}
+    contact: release
+    required_obs: [{signal: marvin_wrench.push, need: "1 N"}, {signal: marvin_joints.hand_depth, need: "0.3 mm"}]
+    post: {v: "hand 5 mm above the mouth, push below 1 N", src: human, conf: high, ev: "2026-12-24"}
+    timeout_s: {v: 5, src: suggested, conf: med, ev: "control/check.py"}
+    failure_modes: [UNPLUG_GRIP_SLIP, UNPLUG_STUCK, UNPLUG_FORCE_LIMIT]
+    recovery: R2
+
+success:
+  deploy_predicate: {v: "hand_depth within 1.0 mm of 6.8 mm and push peak over 31 N, then below 3 N for 2 s; later the hand 5 mm clear", src: suggested, conf: low, ev: "cannot see slip in the hand: a plug that slid back looks seated. Needs gf220.slip, which is F1 today"}
+  deploy_signals: [marvin_wrench.push, marvin_joints.hand_depth]
+  grader_predicate: "HdmiEnv.grade(): inserted and unplugged and not slipped (env/grading.py, config/success.yaml)"
+  tolerances:
+    - {name: seat_gap, v: 1.0, unit: mm, src: human, conf: high, ev: "2026-12-24"}
+    - {name: lateral, v: 0.10, unit: mm, src: human, conf: high, ev: "2026-12-24"}
+    - {name: tilt, v: 1.0, unit: deg, src: human, conf: high, ev: "2026-12-24"}
+    - {name: slip_after_release, v: 0.3, unit: mm, src: human, conf: high, ev: "2026-12-24; judged after the load is gone, 2026-12-25"}
+    - {name: slip_turn, v: 1.0, unit: deg, src: human, conf: high, ev: "2026-12-24"}
+    - {name: insert_force, v: 44.1, unit: N, src: human, conf: high, ev: "connector specification"}
+
+dr:
+  items:
+    - {param: seen_socket_position, range: "0-2 mm, constant in an episode", dist: "direction uniform", perturbs_pose: true, src: suggested, conf: med, ev: "FINEST, arXiv 2612.04960"}
+    - {param: seen_socket_angle, range: "0-1 deg", dist: "direction uniform", perturbs_pose: true, src: suggested, conf: med, ev: "same"}
+    - {param: start_state, range: "normal and six bad starts", dist: "declared per episode", perturbs_pose: true, src: human, conf: high, ev: "2026-12-25: demonstrations must include touching, backing off and trying again"}
+    - {param: connector_state, range: "0.45-1.0 of the new connector's force", dist: uniform, perturbs_pose: false, src: suggested, conf: med, ev: "worn to new; default 0.85"}
+    - {param: gel_friction, range: "0.7-1.2", dist: uniform, perturbs_pose: false, src: suggested, conf: low, ev: "not measured"}
+  not_randomized: [socket_orientation, light, plug_colour, cable, table]
+
+fidelity_tiers:
+  screening: {obs: state_gt, envs: 1, purpose: "environment checks only"}
+  confirmation: {obs: deploy, envs: 1, purpose: "fresh-seed admission"}
+
+admission:
+  target_success: 0.90
+  bound: wilson95_lower
+  trials: 50
+  dr: on
+  seeds: fresh
+  paired_with_parent: true
+  variants: [normal, on_face, caught_inside, finger_on_socket, tilted_grasp, upside_down, grip_slip]
+
+budget:
+  rounds: {v: 10, src: suggested, conf: low, ev: "to be decided by the user"}
+  gpu_h: {v: 20, src: suggested, conf: low, ev: "to be decided by the user"}
+  tokens: {v: "2 M", src: suggested, conf: low, ev: "to be decided by the user"}
+  stop_rule: "3 rounds without improvement -> back to S0"
+
+exits:
+  infeasible_if: ["the gel friction measured on the real finger holds less than 1.2 x the insertion force"]
+  sensor_requests:
+    - {signal: gf220.slip, why: "tell a false seat from a real one", fidelity_needed: F2}
+    - {signal: wrist_cam, why: "find the socket and see an upside-down plug", fidelity_needed: F2}
+
+known_failures: [INSERT_ON_FACE, INSERT_CAUGHT_INSIDE, INSERT_FALSE_SEAT, INSERT_FINGER_ON_SOCKET, INSERT_TILTED_GRASP, INSERT_UPSIDE_DOWN, INSERT_GRIP_SLIP, INSERT_HOLE_NOT_FOUND, INSERT_FORCE_LIMIT, UNPLUG_GRIP_SLIP, UNPLUG_STUCK, UNPLUG_FORCE_LIMIT]
+
+open_questions: ["friction between gel and overmold", "force over depth of the real connector", "left and right of the GF220 picture", "camera mounts"]

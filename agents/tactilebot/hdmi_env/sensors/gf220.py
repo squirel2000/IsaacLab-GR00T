@@ -113,7 +113,7 @@ class Gf220:
         """Dot shifts since rest in px, 10 x 7 x (towards the tip, across); nan where a dot is lost.
 
         last = shifts in the picture before; needed when dots move by more than half their distance, as on the real finger."""
-        grey = np.asarray(torch.as_tensor(straight).cpu(), float).mean(-1)
+        grey = np.array(straight.cpu() if torch.is_tensor(straight) else straight, float).mean(-1)
         dark = ndimage.gaussian_filter(grey, 6) - ndimage.gaussian_filter(grey, 1.2)
         peak = (dark == ndimage.maximum_filter(dark, 9)) & (dark > 6)
         found = np.array([ndimage.center_of_mass(np.clip(dark[a - 3:a + 4, b - 3:b + 4] - 0.25 * dark[a, b], 0, None)) + np.array([a - 3, b - 3])

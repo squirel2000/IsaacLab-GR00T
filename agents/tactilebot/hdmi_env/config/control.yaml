@@ -1,0 +1,32 @@
+# How the hand moves in contact. Units: N, m, s, rad. Socket frame: z out of the socket. Every value: v, src (spec | measured | human | suggested), ev.
+# Stiffness is [sideways, along the socket axis].
+phases:
+  v:
+    approach: {stiffness: [2000, 2000], limit: 10}
+    touch: {stiffness: [500, 1000], limit: 10}
+    search: {stiffness: [500, 1000], limit: 10}
+    insert: {stiffness: [500, 2000], limit: 36}
+    hold: {stiffness: [500, 2000], limit: 36}
+    back_off: {stiffness: [500, 1000], limit: 36}
+    unplug: {stiffness: [500, 2000], limit: 20}
+    leave: {stiffness: [2000, 2000], limit: 20}
+  src: suggested
+  ev: "2000 N/m in free motion, 400-500 N/m sideways in contact, 10 N while touching: SketchMate (arXiv 2610.41844) and Contact Harness (arXiv 2611.29377). Insert 36 N: the plug needs 28.9 N, the assumed gel friction holds 40 N, the connector specification allows 44.1 N. Unplug 20 N: the plug needs 11.0 N"
+mass: {v: 2.0, src: suggested, ev: "virtual mass of the admittance, kg; tuned in tools/g3.py"}
+damping: {v: [600, 1500], src: suggested, ev: "admittance, N s/m. Lower bound 2/pi x contact stiffness x delay; our arm drive lags about 15 ms, so 160 N s/m (force delay alone) is not enough"}
+turn_stiffness: {v: 20.0, src: suggested, ev: "impedance mode only, N m/rad, as the hand of G0; in the other modes the hand keeps its direction, because the estimated moments are not trusted"}
+spare_stiffness: {v: 20.0, src: suggested, ev: "impedance mode only: joint spring that keeps the elbow in place, N m/rad"}
+touch_speed: {v: 0.005, src: suggested, ev: "m/s down to the socket"}
+touch_force: {v: 3.0, src: measured, ev: "report 1223: contact is sure from 2-3 N"}
+search_force: {v: 5.0, src: suggested, ev: "light preload on the socket face while searching"}
+spiral_pitch: {v: 0.0006, src: suggested, ev: "SketchMate spiral, m per turn; equals our lead-in"}
+spiral_radius: {v: 0.003, src: suggested, ev: "SketchMate spiral, m"}
+spiral_speed: {v: 0.006, src: suggested, ev: "m/s along the spiral"}
+insert_ramp: {v: 25.0, src: suggested, ev: "N/s, rise of the push"}
+insert_speed: {v: 0.01, src: suggested, ev: "m/s; the push rises only while the plug moves slower than this"}
+seat_tolerance: {v: 0.0008, src: suggested, ev: "m; believed depth this close to the full depth, together with the force rise, counts as seated"}
+unplug_ramp: {v: 20.0, src: suggested, ev: "N/s, rise of the pull"}
+stop_force: {v: 50.0, src: suggested, ev: "Contact Harness: stop at 50 N, checked before and after taring"}
+back_off: {v: 0.001, src: suggested, ev: "m, retreat after a push that found force without depth"}
+sink: {v: 0.0002, src: suggested, ev: "m; going down this much under a light push means that the plug found the hole"}
+tries: {v: 4, src: suggested, ev: "pushes before giving up"}

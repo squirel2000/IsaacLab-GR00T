@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>接頭插拔研究整理</title>
-<meta name="claude:search" content="以繁體中文整理 2026-10-24 到 12-24 之間，機器人插拔 USB、RJ45、HDMI 等接頭的論文與開源專案。分兩頁：總覽可依接頭、測試方式、感測與方法篩選並排比較；深入研讀依六個題目整理十一份研究的控制參數、力推估、力曲線與示範做法，附剛性試算與 HDMI 力曲線圖。全頁深色，深藍底、藍色長條、洋紅色標重點。文獻調查、survey、literature review。">
+<meta name="claude:search" content="以繁體中文整理 2026-10-24 到 12-24 之間，機器人插拔 USB、RJ45、HDMI 等接頭的論文與開源專案。分三頁：總覽可依接頭、測試方式、感測與方法篩選並排比較；深入研讀依六個題目整理十一份研究；G3 與控制說明解釋導納控制的原理、三種控制模式的模擬結果、插好了的判斷規則、PIPE 曲線比較與 GF220 校正，附可操作的試算。全頁黑底、灰色長條、琥珀色標重點。文獻調查、survey、literature review。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#070f26;--ink:#e8ecf8;--soft:#a9b4d3;--line:#2a3862;--band:#0b1f4b;--panel:#111d42;--bar:#6f8ff0;--hot:#f0508c;--hott:#ff8ab4;--wash:#0d1735}
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--soft:#ababab;--line:#303030;--band:#000;--panel:#141414;--bar:#8a8a8a;--hot:#d28e05;--hott:#f0b83c;--wash:#0b0b0b}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:64px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Red Hat Text","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
@@ -13,7 +13,7 @@ h1,h2,h3{font-family:"Red Hat Display","Noto Sans TC","PingFang TC","Microsoft J
 h1{font-size:clamp(30px,4.4vw,48px);line-height:1.15}h2{font-size:clamp(23px,2.8vw,32px)}h3{font-size:18px}
 p{margin:0;max-width:44em}a{color:inherit;text-underline-offset:3px}
 .band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto;display:grid;gap:22px}
-.blue{background:var(--band);color:#fff}.blue p{color:#d4dcf3}
+.blue{background:var(--band);color:#fff;border-bottom:1px solid var(--line)}.blue p{color:#d0d0d0}
 .wash{background:var(--wash)}.soft{color:var(--soft)}small,.sm{font-size:14px}
 nav{position:static;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(5vw,16px);z-index:2}
 nav div{max-width:1240px;margin:auto;display:flex;gap:22px;overflow-x:auto}nav a{flex:none;text-decoration:none;line-height:48px;font-weight:500}nav a:hover{color:var(--hott)}
@@ -60,24 +60,37 @@ nav .sub{display:flex;gap:20px;flex:none;padding-left:8px;border-left:1px solid 
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 40px}.w6{grid-template-columns:3fr 2fr}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
 .stack8{display:grid;gap:10px;align-content:start}
 .eq{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:19px;background:var(--panel);padding:10px 14px;overflow-x:auto;white-space:nowrap}
-pre{margin:0;background:var(--panel);padding:14px;overflow-x:auto}code{font:14px/1.6 ui-monospace,"Noto Sans TC",monospace}
-.ours{background:#16264f;padding:18px 20px;display:grid;gap:10px}.ours h3{color:var(--hott)}
+.ours{background:#191919;border-left:3px solid var(--hot);padding:18px 20px;display:grid;gap:10px}.ours h3{color:var(--hott)}
 ol{margin:0;padding-left:1.4em;display:grid;gap:8px;max-width:52em}
-.flow{list-style:none;padding:0;max-width:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}.flow li{background:var(--panel);padding:12px 14px;display:grid;gap:4px;align-content:start;position:relative}.flow li+li::before{content:"→";position:absolute;left:-19px;top:12px;color:var(--hott)}.flow span{font-size:14px;color:var(--soft)}
-@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr);gap:26px}.flow li+li::before{content:"↓";left:14px;top:-25px}}
 .b{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr);gap:2px 12px;padding:6px 0;align-items:center}.b .t{display:flex;align-items:center;gap:8px}.b i{display:block;height:16px;background:var(--bar);border-radius:0 4px 4px 0;flex:none}.b.a i{background:var(--hot)}.b b{white-space:nowrap}.b small{grid-column:2;color:var(--soft)}
 @media(max-width:480px){.b{grid-template-columns:minmax(0,1fr)}.b small{grid-column:1}}
-.mx{min-width:1050px}.mx tr:last-child td{background:#16264f}.scroll .name{font-weight:700}
+.mx{min-width:1050px}.mx tr:last-child td{background:#1d1d1d}.scroll .name{font-weight:700}
 input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0}output{font-weight:700;color:var(--ink)}#calc{display:grid;gap:8px;align-content:start}
 svg{display:block;width:100%;height:320px;touch-action:pan-y}svg text{fill:var(--soft);font-size:13px}svg .v{fill:var(--ink);font-weight:700}
+.fig{overflow-x:auto}.fig svg{height:auto;min-width:760px;touch-action:auto}.two .fig svg{min-width:0}.fig text{font-size:15px}.fig .t3 text,.fig text.t3{font-size:20px;fill:var(--ink);font-weight:700}.fig .t2 text,.fig text.t2{font-size:17px;fill:var(--ink);font-weight:500}.fig .sm text,.fig text.sm{font-size:15px;fill:var(--soft)}.fig text.lab{font-size:15px;fill:var(--soft)}.fig text.hotl{font-size:15px;fill:var(--hott)}
+.fig text.eqs{font:italic 20px "Cambria Math","STIX Two Math",Georgia,serif;fill:var(--ink)}
+.box rect{fill:#1a1a1a;stroke:#666;stroke-width:1.5}.boxh{fill:#1f1804;stroke:var(--hot);stroke-width:2}.zone{fill:#0d0d0d;stroke:#555;stroke-dasharray:7 6}.sum{fill:#1a1a1a;stroke:#8c8c8c;stroke-width:1.5}.ar path{fill:none;stroke:#b5b5b5;stroke-width:2;marker-end:url(#ah)}.arh{fill:none;stroke:var(--hot);stroke-width:2.5;marker-end:url(#ahh)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.kpis div{background:var(--panel);padding:16px;display:grid;gap:4px;align-content:start}.kpis b{font:700 30px/1.2 "Red Hat Display",sans-serif}.kpis span{font-size:14px;color:#d0d0d0}@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dot{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}.bad{color:#eb6263}
 summary.plain{display:list-item;list-style:revert;font-weight:500}.go{white-space:nowrap;font-weight:700;color:var(--hott)}
 @media(max-width:600px){table{font-size:14px}.scroll .name{position:sticky;inset-inline-start:0;background:var(--bg)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:3px 0}.stack td:not(:first-child)::before{content:attr(data-l) "：";color:var(--soft)}.stack td:first-child{font-weight:700}.stack td:empty{display:none}.stack .name{position:static;background:none}}
 label.rg{display:block;font-size:16px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<nav aria-label="頁面"><div><span class="tabs"><a href="#overview" data-v="over">總覽</a><a href="#deep" data-v="deep">六件事深入研讀</a></span>
+<nav aria-label="頁面"><div><span class="tabs"><a href="#overview" data-v="over">總覽</a><a href="#deep" data-v="deep">六件事深入研讀</a><a href="#g3" data-v="g3">G3 與控制說明</a></span>
 <span class="sub" id="s-over"><a href="#use">六件事</a><a href="#hdmi">HDMI 成功率</a><a href="#papers">論文</a><a href="#projects">專案與資料</a><a href="#limits">限制</a></span>
-<span class="sub" id="s-deep" hidden><a href="#deep-map">對照表</a><a href="#deep-control">柔順</a><a href="#deep-limits">力上限</a><a href="#deep-torque">關節力矩</a><a href="#deep-curve">力曲線</a><a href="#deep-retry">重試示範</a><a href="#deep-skill">技能到策略</a><a href="#deep-plan">排程</a><a href="#deep-cards">逐篇</a><a href="#deep-fix">更正</a></span></div></nav>
+<span class="sub" id="s-deep" hidden><a href="#deep-map">對照表</a><a href="#deep-control">柔順</a><a href="#deep-limits">力上限</a><a href="#deep-torque">關節力矩</a><a href="#deep-curve">力曲線</a><a href="#deep-retry">重試示範</a><a href="#deep-skill">技能到策略</a><a href="#deep-plan">排程</a><a href="#deep-cards">逐篇</a><a href="#deep-fix">更正</a></span>
+<span class="sub" id="s-g3" hidden><a href="#g3-adm">導納控制</a><a href="#g3-res">三種模式</a><a href="#g3-seat">插好了</a><a href="#g3-frame">力上限</a><a href="#g3-pipe">PIPE 曲線</a><a href="#g3-gel">GF220 校正</a></span></div></nav>
+<svg width="0" height="0" style="position:absolute;height:0" aria-hidden="true"><defs>
+<linearGradient id="gm" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#6e6e6e"/><stop offset=".5" stop-color="#9a9a9a"/><stop offset="1" stop-color="#5e5e5e"/></linearGradient>
+<linearGradient id="gp1" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#e4e4e4"/><stop offset="1" stop-color="#8f8f8f"/></linearGradient>
+<pattern id="hat" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#1f1f1f"/><path d="M0 0V9" stroke="#7a7a7a" stroke-width="3"/></pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#c9c9c9"/></marker>
+<marker id="ahs" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#f2f2f2"/></marker>
+<marker id="ahh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#d28e05"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="17" markerHeight="17" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#eb6263"/></marker>
+</defs></svg>
+
 <div id="v-over">
 <header class="band blue" id="overview"><div class="in">
 <h1>HDMI 插入多半只在模擬裡做，拔出還找不到論文</h1>
@@ -90,8 +103,8 @@ label.rg{display:block;font-size:16px}
 <h2>對我們的插拔環境，最值得採用的六件事</h2>
 <p class="soft">以下是我讀完全文後的建議，不是論文的結論。每一題都有更完整的整理：<a class="go" href="#deep">六件事深入研讀</a>。</p>
 <div class="key">
-<article><h3>控制要有「柔順」模式</h3><p>拿掉柔順後，模擬插銷由 8/10 變 0/10，實機 USB 由 100% 變 43%。公開的側向剛性是模擬 400–500 N/m、實機 2000 N/m，我們 G0 的手是 50,000 N/m。G3 會同時提供位置、導納、阻抗三種控制。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2610.41844">SketchMate</a>、<a href="https://arxiv.org/abs/2611.29377">Contact Harness</a>、<a href="https://arxiv.org/abs/2612.37085">ForceSteer</a>　<a class="go" href="#deep-control">深入</a></p></article>
-<article><h3>力上限分段，完成要看深度加力</h3><p>找孔 10 N、對位 20–25 N、超過 50 N 停止。HDMI 插到底要 40–44 N 的上限。論文裡 15–24 N 的峰值是控制器設的上限，不能拿來和我們的 34 N 比。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2611.29377">Contact Harness</a>、<a href="https://arxiv.org/abs/2405.06991">PIPE</a>　<a class="go" href="#deep-limits">深入</a></p></article>
+<article><h3>控制要有「柔順」模式</h3><p>拿掉柔順後，模擬插銷由 8/10 變 0/10，實機 USB 由 100% 變 43%。公開的側向剛性是模擬 400–500 N/m、實機 2000 N/m，我們 G0 的手是 50,000 N/m。G3 已提供位置、導納、阻抗三種控制，<a class="go" href="#g3-adm">看原理與結果</a>。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2610.41844">SketchMate</a>、<a href="https://arxiv.org/abs/2611.29377">Contact Harness</a>、<a href="https://arxiv.org/abs/2612.37085">ForceSteer</a>　<a class="go" href="#deep-control">深入</a></p></article>
+<article><h3>力上限分段，完成要看深度加力</h3><p>找孔 10 N、對位 20–25 N、超過 50 N 停止。我們的 HDMI 插入上限設 36 N。論文裡 15–24 N 的峰值是控制器設的上限，不能拿來和我們的 34 N 比。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2611.29377">Contact Harness</a>、<a href="https://arxiv.org/abs/2405.06991">PIPE</a>　<a class="go" href="#deep-limits">深入</a></p></article>
 <article><h3>關節力矩推估外力可行</h3><p>ExTra 在實機上用估計的外力 50/60，用感測器 47/60。關鍵是扣掉靜摩擦，並同時記錄指令與到達的關節角。末端的力矩分量還沒有人證明夠準。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2612.24864">ExTra</a>、<a href="https://arxiv.org/abs/2611.35929">Models Matter</a>、<a href="https://github.com/123tthh/RM75-RJ45-Newton">RM75-RJ45-Newton</a>　<a class="go" href="#deep-torque">深入</a></p></article>
 <article><h3>插拔力用實測曲線，不靠碰撞算</h3><p>LATCH 用六次實機曲線修正模擬的力讀值，實機 19/20，但沒有證明是曲線的功勞。我們把曲線直接放進物理，更進一步。公開的 HDMI 插入曲線只有一條，拔出曲線沒有找到。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2612.38887">LATCH</a>、<a href="https://arxiv.org/abs/2405.06991">PIPE</a>　<a class="go" href="#deep-curve">深入</a></p></article>
 <article><h3>示範要包含碰邊、退回、重試</h3><p>只錄順利插入的示範，十項平均 10–16%；加入搜尋與重試後 68–78%。有兩種產生方式：給錯的目標位置，或故意失敗再修復。兩種都用。</p><p class="sm">依據：<a href="https://arxiv.org/abs/2612.04960">FINEST</a>、<a href="https://arxiv.org/abs/2612.38887">LATCH</a>　<a class="go" href="#deep-retry">深入</a></p></article>
@@ -197,12 +210,11 @@ label.rg{display:block;font-size:16px}
 <li>Models Matter 裡，只下力指令、沒有剛性的學習方法，HDMI 成功率全部是 0%。</li>
 </ul></div>
 </div>
-<div class="ours"><h3>我們的做法（G3）</h3>
+<div class="ours"><h3>我們的做法（G3，已完成）</h3>
 <ul>
-<li>環境同時提供<b>位置、導納、阻抗</b>三種模式，共用同一張階段表。</li>
-<li><b>建議以導納為主。</b>原因是我們自己的 1223 量測：手臂切到原生阻抗模式時，外力估計誤差 3–4 N、零點偏移 −3.7 到 +3.0 N、延遲 20–45 ms；位置跟隨時只有 0.6–1.8 N、5 ms 以內。用位置跟隨加外層導納，柔順與力的讀值可以兼得。</li>
-<li>側向從 500 N/m 起調，軸向保持較硬，插入力用前饋加上去。</li>
-<li>導納的阻尼不能太小。以接觸剛性 40–50 N/mm、延遲 5 ms 估算，下限約 130–160 N·s/m；延遲 10 ms 時加倍。這是我的估算，要在模擬裡確認。</li>
+<li>環境同時提供<b>位置、導納、阻抗</b>三種模式，共用同一張階段表。原理、圖解與試算見<a class="go" href="#g3-adm">導納控制</a>。</li>
+<li><b>預設用導納。</b>插座偏 0.5 mm 時，最大側向力由位置模式的 9.9 N 降到 3.1 N，力的讀值仍然準。</li>
+<li><b>更正：</b>上一版估導納阻尼下限 130–160 N·s/m，只算了 5 ms 的力延遲，漏了手臂跟隨的 15 ms。模擬裡 160 會抖動，現在側向用 600、軸向 1500。</li>
 </ul></div>
 </div></section>
 
@@ -212,30 +224,38 @@ label.rg{display:block;font-size:16px}
 <div class="stack8">
 <h3>Contact Harness 的規則只有幾行</h3>
 <p>每 20–50 ms 走一小步。某一軸的力超過該階段的上限時，只丟掉「往更深處壓」的那個分量；往外退、沿表面滑都照常。總力超過 50 N 就整批取消。</p>
-<pre><code>每一步：讀外力 f
-  若 |f| ≥ 50 N：停止，取消剩下的動作
-  對 x、y、z 各軸：
-    若 |f_i| &gt; 階段上限 且 這一步會壓得更深：
-        這一軸這一步不走
-  送出目標點</code></pre>
+<div class="fig"><svg viewBox="0 0 620 300" role="img" aria-label="力超過上限時，只取消往深處壓的分量">
+<rect x="20" y="196" width="400" height="60" fill="url(#hat)" stroke="#6b6b6b"/><text class="sm" x="30" y="282">碰到的表面</text><rect x="150" y="118" width="70" height="78" rx="6" fill="url(#gp1)"/>
+<path d="M220 150L330 232" stroke="#f2f2f2" stroke-width="3" fill="none" marker-end="url(#ahs)"/><text class="t2" x="290" y="184">想走的一步</text>
+<path d="M185 196V246" stroke="#eb6263" stroke-width="5" fill="none" marker-end="url(#ahr)"/><text x="60" y="232" class="t2" style="fill:#eb6263">✕ 更深：取消</text>
+<path d="M226 134H330" stroke="#00a888" stroke-width="5" fill="none" marker-end="url(#ah)"/><text class="t2" x="340" y="140">✓ 沿表面滑：照常</text>
+<path d="M185 112V52" stroke="#00a888" stroke-width="5" fill="none" marker-end="url(#ah)"/><text class="t2" x="200" y="60">✓ 退出：照常</text>
+<text class="sm" x="430" y="282">總力超過 50 N：整個停止</text></svg></div>
 <p>接觸前先歸零 1 秒。50 N 的檢查同時看歸零前與歸零後的力，零點錯了也擋得住。</p>
 </div>
 <div><h3>把幾個力放在同一把尺上</h3><div id="fscale"></div></div>
 </div>
 <ul>
 <li><b>更正：</b>上一版寫「論文峰值大多在 15–24 N，我們要 34 N」，容易讓人以為我們的插頭特別緊。那些峰值貼著該篇自己設的 20／25 N 上限，只能說明「那些插頭不需要更多力」。HDMI 唯一公開的插入曲線（PIPE）平均峰值是 24.8 N。</li>
-<li><b>HDMI 有第二道金屬邊。</b>Contact Harness 的作者說，手邊的 HDMI 接頭開口深處藏著一圈金屬邊，插頭卡在那裡時，力和「插到底」一模一樣，他們的方法分不出來。所以「插好了」必須同時看深度與力。</li>
-<li>上限要在<b>插座座標</b>裡檢查。該篇在基座座標逐軸檢查，插入方向若是斜的，實際力可以超過上限。</li>
+<li><b>HDMI 有第二道金屬邊。</b>Contact Harness 的作者說，手邊的 HDMI 接頭開口深處藏著一圈金屬邊，插頭卡在那裡時，力和「插到底」一模一樣，他們的方法分不出來。所以「插好了」必須同時看深度與力。<a class="go" href="#g3-seat">圖解</a></li>
+<li>上限要在<b>插座座標</b>裡檢查。該篇在基座座標逐軸檢查，插入方向若是斜的，實際力可以超過上限。<a class="go" href="#g3-frame">圖解</a></li>
 </ul>
-<div class="ours"><h3>我們的階段表（起始值，G3 要調）</h3>
+<div class="ours"><h3>我們的階段表（G3 調過的值）</h3>
 <div class="scroll"><table class="stack" id="phase"></table></div>
-<p class="sm soft">500、2000 N/m、10、20、50 N、螺旋 0.6 mm／3 mm／±10° 出自論文或程式；其餘是我依我們的量測推的。</p></div>
+<p class="sm soft">500、2000 N/m、10、20、50 N、螺旋 0.6 mm／3 mm 出自論文或程式；其餘是我依我們的量測推的。插入上限由原本的 40–44 N 降到 36 N，因為凝膠的摩擦只撐得住約 40 N，再推就是手滑。</p></div>
 </div></section>
 
 <section class="band wash" id="deep-torque"><div class="in">
 <h2>三、由關節力矩推外力：力可以信，力矩還不行</h2>
 <p>這一題和我們最直接相關：天機手臂的末端六維力，也是由各關節推估，沒有另裝感測器。</p>
-<ol class="flow"><li><b>關節力矩或馬達電流</b><span>每軸一個值</span></li><li><b>扣掉手臂自己的部分</b><span>重力、慣性、摩擦、固定偏差</span></li><li><b>動量觀測器</b><span>不需要加速度，約 40 ms 濾波</span></li><li><b>每軸外力矩</b><span>可直接給策略</span></li><li><b>末端六維力</b><span>給力上限、紀錄與技能用</span></li></ol>
+<div class="fig"><svg viewBox="0 0 1080 210" role="img" aria-label="由關節力矩推估末端六維力的五個步驟">
+<g class="box"><rect x="4" y="16" width="180" height="180" rx="8"/><rect x="228" y="16" width="180" height="180" rx="8"/><rect x="452" y="16" width="180" height="180" rx="8"/><rect x="676" y="16" width="180" height="180" rx="8"/></g><rect class="boxh" x="900" y="16" width="176" height="180" rx="8"/>
+<g class="ar"><path d="M188 106H224"/><path d="M412 106H448"/><path d="M636 106H672"/><path d="M860 106H896"/></g>
+<g fill="none" stroke="#c9c9c9" stroke-width="2.5"><circle cx="94" cy="62" r="22"/><path d="M78 62a16 16 0 1 1 16 16" stroke="#d28e05" marker-end="url(#ahh)"/><path d="M268 84V44M268 44l24 -8M292 36l30 22M322 58l34 -12"/><path d="M318 78h44" stroke="#eb6263" stroke-width="4"/><path d="M476 62q8 -30 14 0t14 0t10 6q18 -20 34 -14t62 -4" stroke="#6b6b6b"/><path d="M476 70Q540 66 556 54T608 50" stroke="#d28e05"/></g>
+<g fill="#c9c9c9"><rect x="700" y="58" width="12" height="26"/><rect x="720" y="44" width="12" height="40"/><rect x="740" y="66" width="12" height="18"/><rect x="760" y="50" width="12" height="34"/><rect x="780" y="72" width="12" height="12"/><rect x="800" y="62" width="12" height="22"/><rect x="820" y="76" width="12" height="8"/></g>
+<g fill="none" stroke-width="3"><path d="M988 74V36" stroke="#d28e05" marker-end="url(#ahh)"/><path d="M988 74L1026 86" stroke="#d28e05" marker-end="url(#ahh)"/><path d="M988 74L954 90" stroke="#d28e05" marker-end="url(#ahh)"/></g>
+<g class="t2" text-anchor="middle"><text x="94" y="124">關節力矩或電流</text><text x="318" y="124">扣掉手臂自己</text><text x="542" y="124">動量觀測器</text><text x="766" y="124">每軸外力矩</text><text x="988" y="124">末端六維力</text></g>
+<g class="sm" text-anchor="middle"><text x="94" y="150">每軸一個值</text><text x="318" y="150">重力、慣性、摩擦、</text><text x="318" y="172">固定偏差</text><text x="542" y="150">不需要加速度，</text><text x="542" y="172">約 40 ms 濾波</text><text x="766" y="150">可直接給策略</text><text x="988" y="150">給力上限、紀錄</text><text x="988" y="172">與技能用</text></g></svg></div>
 <div class="two">
 <div class="stack8"><h3>ExTra 的兩個關鍵想法</h3>
 <p><b>一、示範裡本來就藏著力。</b>柔順手臂下的指令位置和實際到達的位置有落差，落差正比於外力：</p>
@@ -264,19 +284,10 @@ label.rg{display:block;font-size:16px}
 
 <section class="band" id="deep-curve"><div class="in">
 <h2>四、Real-to-Sim：把實測的「力對深度」放進物理</h2>
-<div class="two w6">
-<div class="panel"><h3>HDMI 插入力對深度</h3>
-<svg id="cv" role="img" aria-label="PIPE 論文的 HDMI 插入力曲線，與我們目前假設的曲線"></svg>
-<p class="sm" id="cvr" aria-live="polite">移到圖上看數值。</p>
-<details><summary class="plain">看數值表</summary><div class="scroll"><table id="cvt"></table></div></details>
-<p class="sm soft">PIPE（arXiv 2405.06991 圖 4）：UR5e，十次平均，我由向量圖讀出。橫軸是手臂行程，含手臂與夾持的變形，所以比真實深度長；是否插到底，原文沒寫。</p></div>
-<div class="stack8"><h3>這張圖告訴我們什麼</h3>
-<ul>
-<li>論文裡找到的 HDMI 插入曲線只有這一條；<b>拔出曲線一條都沒有</b>。我們錄下來的，會是我所知道的第一份。</li>
-<li>形狀和我們假設的不同。實測先有約 6 N 的小峰（可能是外殼進入），接著快速升到 22 N（可能是彈片壓上），之後維持在 20–25 N，沒有明顯下降。我們目前假設先到峰值，再降到 70%。</li>
-<li>它的峰值 24.8 N 比我們預設的 28.9 N 低，支持把力調低一些。</li>
-</ul></div>
-</div>
+<div class="stack8"><ul>
+<li>論文裡找到的 HDMI 插入曲線只有 PIPE 這一條；<b>拔出曲線一條都沒有</b>。你們錄下來的，會是我所知道的第一份。</li>
+<li>它的形狀和我們假設的不同：先有約 6 N 的小峰，接著快速升到 22 N，之後維持在 20–25 N，沒有明顯下降。<a class="go" href="#g3-pipe">看互動圖與逐項差別</a></li>
+<li>峰值 24.8 N 比我們預設的 28.9 N 低，支持把力調低一些。</li></ul></div>
 <div class="two">
 <div class="stack8"><h3>LATCH 實際做了什麼</h3>
 <ol>
@@ -291,6 +302,12 @@ label.rg{display:block;font-size:16px}
 <div class="scroll"><table class="stack" id="lvs"></table></div>
 </div>
 </div>
+<div class="fig"><svg viewBox="0 0 1080 236" role="img" aria-label="LATCH 只改感測器讀值，我們把曲線施加在插頭上">
+<text class="t2" x="4" y="58">LATCH</text><text class="t2" x="4" y="178">我們</text>
+<g class="box"><rect x="110" y="20" width="190" height="66" rx="8"/><rect x="360" y="20" width="190" height="66" rx="8"/><rect x="610" y="20" width="190" height="66" rx="8"/><rect x="110" y="140" width="190" height="66" rx="8"/><rect x="610" y="140" width="190" height="66" rx="8"/><rect x="860" y="140" width="216" height="66" rx="8"/></g><rect class="boxh" x="360" y="140" width="190" height="66" rx="8"/>
+<g class="ar"><path d="M300 53H355"/><path d="M550 53H605"/><path d="M300 173H355"/><path d="M550 173H605"/><path d="M800 173H855"/></g>
+<g class="t2" text-anchor="middle"><text x="205" y="48">實測力曲線</text><text x="455" y="48">感測器讀值</text><text x="705" y="48">策略看到的力</text><text x="205" y="168">實測力曲線</text><text x="455" y="168">施加在插頭上</text><text x="705" y="168">物理求解</text><text x="968" y="168">手臂、滑動、凝膠、力</text></g>
+<g class="sm" text-anchor="middle"><text x="205" y="70">力對行程</text><text x="455" y="70">直接改數字</text><text x="705" y="70">變像了</text><text x="205" y="190">力對深度</text><text x="455" y="190">反作用力給插座</text><text x="705" y="190">推不夠就進不去</text><text x="968" y="190">全部一起跟著變</text></g><text class="sm" x="830" y="58">零件怎麼動，不受影響</text></svg></div>
 <div class="ours"><h3>錄製建議：補上 LATCH 沒寫清楚的部分</h3>
 <ol>
 <li>插座固定、插頭對正。<b>深度要直接量</b>（相機或量表），不能只用關節角，因為手臂會變形。</li>
@@ -390,6 +407,150 @@ label.rg{display:block;font-size:16px}
 <li>Filaire 的 HDMI 深度 9.5 mm 沒有出處，維持我們的 6.8 mm。</li>
 </ul>
 <p class="sm soft">沒有執行任何論文的程式。標「讀自圖」的數字是近似值。統計檢定與「我的判斷」由我計算與撰寫，不是論文的說法。</p>
+</div></section>
+</div>
+<div id="v-g3" hidden>
+<header class="band blue" id="g3"><div class="in">
+<h1>手臂保持硬，柔順加在外面</h1>
+<p>G3 讓天機手臂在模擬裡真的用手把 HDMI 插進去、再拔出來，並比較三種控制。這一頁說明導納控制的原理、我們量到的結果、判斷「插好了」的規則、PIPE 曲線和我們假設的差別，以及 GF220 要怎麼重新校正。</p>
+<div class="kpis">
+<div><b>1.6 N</b><span>導納模式對正插入時的最大側向力；位置模式是 7.6 N</span></div>
+<div><b>2.0 mm</b><span>插座位置錯這麼多，導納模式靠搜尋仍插得進去</span></div>
+<div><b>1.51 mm</b><span>卡在第二道金屬邊時的深度，推力卻已有 27.5 N</span></div>
+<div><b>2.0 %</b><span>匯入 PIPE 曲線後，手臂推出來的力和原曲線的最大差距</span></div>
+</div>
+</div></header>
+
+<section class="band" id="g3-adm"><div class="in">
+<h2>導納控制：量到力，就把目標往旁邊挪一點</h2>
+<p>插頭插歪 0.5 mm 時，手要讓開，不能硬頂。讓手「變軟」有兩條路：一條是改馬達的出力方式（阻抗），另一條是手臂照舊硬邦邦地跟著位置走，只改「要它去哪裡」（導納）。</p>
+<div class="fig"><svg viewBox="0 0 1080 400" role="img" aria-label="三種控制的比較：位置控制硬頂，阻抗控制由馬達模仿彈簧，導納控制把目標往回挪">
+<g class="t3"><text x="20" y="28">位置控制</text><text x="390" y="28">阻抗控制</text><text x="760" y="28">導納控制</text></g>
+<g class="sm"><text x="20" y="52">目標在牆內 0.5 mm，手臂硬頂</text><text x="390" y="52">馬達直接出力，讓手像一條彈簧</text><text x="760" y="52">手臂仍然硬，但目標被力推回來</text></g>
+<g id="arms"></g>
+<g class="t2"><text x="20" y="300">側向力約 20 N</text><text x="390" y="300">側向力約 0.25 N</text><text x="760" y="300">側向力約 0.25 N</text></g>
+<g class="sm"><text x="20" y="326">手臂本身約 40 N/mm，</text><text x="20" y="348">0.5 mm 就是 20 N。</text>
+<text x="390" y="326">彈簧 0.5 N/mm × 0.5 mm。</text><text x="390" y="348">關節摩擦會混進出力，</text><text x="390" y="370">力的讀值誤差 3–4 N。</text>
+<text x="760" y="326">算出來的彈簧一樣是 0.5 N/mm。</text><text x="760" y="348">手臂維持位置跟隨，</text><text x="760" y="370">力的讀值誤差 0.6–1.8 N。</text></g>
+</svg></div>
+<p class="sm soft">圖中的數字只算手臂與彈簧。完整模擬裡，凝膠與插座間隙也會讓開一些，插座偏 0.5 mm 時量到的最大側向力是：位置 9.9 N、導納 3.1 N、阻抗 1.3 N。</p>
+<h3>「架在位置跟隨上」是兩個圈套在一起</h3>
+<div class="fig"><svg viewBox="0 58 1080 372" role="img" aria-label="方塊圖：外圈導納把量到的力變成位置修正，加到技能給的目標上，內圈由手臂的位置控制執行">
+<rect class="zone" x="300" y="70" width="560" height="150" rx="10"/><text class="lab" x="318" y="96">內圈：手臂原本的位置控制（硬，不改動）</text>
+<g class="box"><rect x="16" y="120" width="150" height="76" rx="8"/><rect x="330" y="120" width="140" height="76" rx="8"/><rect x="510" y="120" width="150" height="76" rx="8"/><rect x="700" y="120" width="140" height="76" rx="8"/><rect x="920" y="120" width="144" height="76" rx="8"/><rect x="700" y="300" width="210" height="86" rx="8"/></g>
+<rect class="boxh" x="300" y="292" width="270" height="102" rx="8"/>
+<circle class="sum" cx="240" cy="158" r="19"/><text class="t2" x="240" y="164" text-anchor="middle">+</text>
+<circle class="sum" cx="635" cy="343" r="19"/><text class="t2" x="635" y="349" text-anchor="middle">−</text>
+<g class="ar"><path d="M166 158H216"/><path d="M259 158H325"/><path d="M470 158H505"/><path d="M660 158H695"/><path d="M840 158H915"/><path d="M992 196V343H915"/><path d="M700 343H659"/><path d="M616 343H575"/></g><path class="arh" d="M300 343H240V182"/>
+<g class="t2" text-anchor="middle"><text x="91" y="152">技能</text><text x="400" y="152">逆運動學</text><text x="585" y="152">關節伺服</text><text x="770" y="152">手臂</text><text x="992" y="152">插頭與插座</text><text x="805" y="336">外力推估</text><text x="435" y="322">導納：虛擬的彈簧</text></g>
+<g class="sm" text-anchor="middle"><text x="91" y="176">要去哪裡</text><text x="400" y="176">位置 → 七軸角度</text><text x="585" y="176">緊緊跟著角度</text><text x="770" y="176">七軸</text><text x="992" y="176">碰到就產生力</text><text x="805" y="362">七軸力矩 − 重力與慣性</text></g>
+<text class="eqs" x="435" y="352" text-anchor="middle">M a + B v + K x = F − F目標</text><text class="sm" x="435" y="379" text-anchor="middle">輸入力，輸出小位移 x</text>
+<text class="hotl" x="222" y="262" text-anchor="end">位置修正 x</text><text class="sm" x="635" y="392" text-anchor="middle">減去 F目標</text><text class="sm" x="1004" y="262">接觸力</text>
+<text class="lab" x="300" y="420">外圈：我們加上去的（軟），模擬裡每 2 ms 算一次</text>
+</svg></div>
+<div class="two">
+<div class="stack8"><h3>一步一步看</h3><ol>
+<li><b>技能給目標</b>，例如「往下到 6.8 mm」，並指定這一段想要的推力 F<sub>目標</sub>。</li>
+<li><b>量力。</b>由七軸力矩扣掉手臂自己的重量與慣性，換算成手上的外力 F。</li>
+<li><b>解一條虛擬彈簧。</b>假裝手上掛著質量 M、阻尼 B、彈簧 K，問它「受到這個力差，會被推開多少」，得到 x。</li>
+<li><b>把 x 加到目標上</b>，交給手臂原本的位置控制。手臂不知道自己變軟了。</li>
+<li>下一個 2 ms 重來。力消失時，彈簧把 x 拉回 0。</li></ol></div>
+<div class="stack8"><h3>三個參數各管什麼</h3><ul>
+<li><b>K 彈簧</b>：歪 1 mm 會有多少側向力。側向 0.5 N/mm，插入方向 2 N/mm。</li>
+<li><b>B 阻尼</b>：讓開的速度。太小會抖，太大會慢半拍、碰撞瞬間力較大。側向 600、軸向 1500 N·s/m。</li>
+<li><b>M 虛擬質量</b>：濾掉突跳。我們用 2 kg。</li></ul>
+<p>想用力插時，不必把目標放到很深的地方；直接把 F<sub>目標</sub> 慢慢加到 36 N，軸向的力就會跟著走，側向仍是軟的。</p></div>
+</div>
+<div class="panel" id="sim"><h3>試試看：插座偏了，手會頂多大力？</h3>
+<div class="two w6"><div><svg id="simc" role="img" aria-label="側向力隨時間的變化，三種控制"></svg><p class="sm" id="simr" aria-live="polite"></p></div>
+<div class="stack8"><label class="rg" for="sd">插座偏差 <output id="sdv"></output></label><input type="range" id="sd" min="0.1" max="1" step="0.1">
+<label class="rg" for="sk">側向彈簧 K <output id="skv"></output></label><input type="range" id="sk" min="200" max="4000" step="100">
+<label class="rg" for="sb">側向阻尼 B <output id="sbv"></output></label><input type="range" id="sb" min="100" max="1500" step="20">
+<label class="rg" for="sl">力的延遲 <output id="slv"></output></label><input type="range" id="sl" min="0" max="45" step="5">
+<button type="button" class="btn" id="srs">回到我們的設定</button></div></div>
+<p class="sm soft">簡化的單軸試算：手在 0.1 秒內被要求往旁邊移動「偏差」的距離，前面是不動的插座壁。手臂剛性 40 N/mm，手臂本身慢 15 ms。把阻尼拉到 160 以下，或把延遲拉到 45 ms，手就會反覆彈開又撞上。</p></div>
+<div class="two">
+<div class="stack8"><h3>為什麼力的讀值能保留</h3>
+<p>力是從關節力矩推估的。位置跟隨時，手臂走得穩、慢，力矩裡只剩重量與外力，容易扣乾淨。切到原生阻抗模式後，馬達要自己製造「柔軟」，關節摩擦與出力誤差和外力混在一起，分不開。</p>
+<p>你們 1223 報告的實機量測：阻抗模式 Fx 誤差 3.24 N、Fz 1.6 N，零點漂移 −3.7 到 +3.0 N，延遲 20–45 ms；位置跟隨 0.6–1.8 N，5 ms 以內。導納用的正是後者。</p></div>
+<div class="stack8"><h3>代價與限制</h3><ul>
+<li><b>有延遲就有上限。</b>要算的是整圈的延遲：力的 5 ms 加手臂跟隨的 15 ms，不是只有 5 ms。上一版我只用 5 ms 估出阻尼 130–160，在模擬裡會抖，現在改成 600。</li>
+<li><b>碰撞的第一瞬間仍然是硬的。</b>外圈還沒反應前，是手臂的 40 N/mm 在頂，所以接觸前要慢，我們用 5 mm/s。</li>
+<li><b>力讀錯，手就跑錯。</b>零點偏 1 N，側向 0.5 N/mm 的手會自己偏 2 mm。接觸前一定要歸零。</li>
+<li>力矩分量還不可信，所以方向保持不動，只讓平移變軟。</li></ul></div>
+</div>
+</div></section>
+
+<section class="band wash" id="g3-res"><div class="in">
+<h2>三種模式插同一個插座：導納最平衡</h2>
+<p>模擬中由手臂夾著插頭插入、停住、拔出。力的讀值帶有依實機量測設定的誤差。圖是插座偏 0.5 mm 的那一次。</p>
+<div class="lg" id="g3lg"></div>
+<div class="two"><div class="panel"><h3>推力對深度</h3><svg id="gp" role="img" aria-label="三種模式的推力對插入深度"></svg></div><div class="panel"><h3>側向力對深度</h3><svg id="gs" role="img" aria-label="三種模式的側向力對插入深度"></svg></div></div>
+<p class="sm" id="g3r" aria-live="polite">移到圖上看數值。</p>
+<div class="scroll"><table class="stack" id="g3t"></table></div>
+<ul>
+<li><b>位置模式</b>插得進去，但側向力與傾斜最大；而且手一直頂著，插到底之後推力不會消，所以依我們的規則不算「插好」。</li>
+<li><b>導納模式</b>側向力小、力的讀值最準，插座錯 2 mm 時會自己畫螺旋找到孔。<b>建議當預設。</b></li>
+<li><b>阻抗模式</b>側向力最小，但力的誤差約兩倍；移動中軸向誤差 2.4 N，另外兩種是 0.6 N。插座偏 2 mm 時沒有找到孔。</li>
+</ul>
+<h3>從不順利的狀態開始</h3>
+<p>六種失敗起點都可以指定，同一個亂數種子會得到同一個起點（差異 0）。每一步也會自動標上狀態；起點那段「故意做錯」的動作會標成不要學。</p>
+<div class="fig"><svg viewBox="0 0 1080 330" role="img" aria-label="六種失敗起點的剖面圖" id="starts"></svg></div>
+<div class="scroll"><table class="stack" id="g3s"></table></div>
+</div></section>
+
+<section class="band" id="g3-seat"><div class="in">
+<h2>「插好了」要同時看深度、力，還有滑動</h2>
+<p>只看力會被第二道金屬邊騙；只看手的位置會被手中滑動騙。下面兩種錯誤我們都在模擬裡重現了。</p>
+<div class="fig"><svg viewBox="0 0 1080 420" role="img" aria-label="三種狀態的剖面：真的到底、卡在第二道邊、插頭在手中滑掉" id="seat"></svg></div>
+<div class="scroll"><table class="stack" id="seatt"></table></div>
+<p>結論和你們先前 G0–G2 的測試相同，再多一條：手臂以為的深度是「手」的深度，插頭若在手裡滑了，要靠 GF220 才看得出來。依你確認的作法，滑動在放鬆後才量，門檻 0.3 mm 不變。</p>
+</div></section>
+
+<section class="band wash" id="g3-frame"><div class="in">
+<h2>力上限在插座座標裡檢查</h2>
+<div class="two w6"><div class="fig"><svg viewBox="0 0 620 380" role="img" aria-label="插座傾斜時，基座座標逐軸檢查與插座座標檢查的差別" id="frame"></svg></div>
+<div class="stack8"><label class="rg" for="an">插座傾斜 <output id="anv"></output></label><input type="range" id="an" min="0" max="45" step="1">
+<p id="anr" aria-live="polite"></p>
+<p>基座座標的每一軸只看到推力的一部分。插入方向越斜，每一軸分到的越少，檢查就越晚動作。我們先把力轉到插座座標，再逐軸比較，所以傾斜多少都一樣。</p>
+<p>超過上限時，只取消「往更深處壓」的那一步；退出與沿著表面滑動照常。總力超過 50 N 就整個停止。</p></div></div>
+</div></section>
+
+<section class="band" id="g3-pipe"><div class="in">
+<h2>PIPE 的 HDMI 曲線和我們的假設差在哪裡</h2>
+<p>PIPE（arXiv 2405.06991 圖 4）是我唯一找到的公開 HDMI 插入曲線：UR5e 手臂、十次平均。我們的假設是一條三段折線，峰值取自你們的實測再乘 0.85。</p>
+<div class="panel"><svg id="cv" role="img" aria-label="PIPE 論文的 HDMI 插入力曲線，與我們目前假設的曲線"></svg>
+<p class="sm" id="cvr" aria-live="polite">移到圖上看數值。</p>
+<details><summary class="plain">看數值表</summary><div class="scroll"><table id="cvt"></table></div></details></div>
+<div class="fig"><svg viewBox="0 0 1080 300" role="img" aria-label="PIPE 曲線三個階段的可能成因：外殼入口、彈片壓上、滑行" id="stages"></svg></div>
+<div class="scroll"><table class="stack" id="pipet"></table></div>
+<div class="two">
+<div class="stack8"><h3>為什麼這個差別重要</h3><ul>
+<li><b>小峰會讓門檻誤判。</b>約 6 N 的入口小峰比搜尋時的 5 N 預壓高。技能若寫「超過 5 N 就是卡住」，在真的插頭上會太早退回。</li>
+<li><b>力不掉，就不能靠「力下降」判斷插入。</b>我們的假設在 4 mm 後降到 70%，PIPE 一直維持在 20–25 N。</li>
+<li><b>上升很快。</b>2.2 到 3.1 mm 之間每公釐多 16 N，和我們的 10.6 N 相比，同樣的速度下力衝得更快，插入要更慢。</li></ul></div>
+<div class="stack8"><h3>哪一條是對的？</h3>
+<p>還不能說。PIPE 的橫軸是<b>手臂走了多少</b>，含手臂與夾持的變形，也沒有說有沒有插到底。手臂剛性若是 20–40 N/mm，25 N 就會多出 0.6–1.3 mm。插頭、插座、手臂都和我們不同。</p>
+<p>所以做法是<b>不猜</b>：曲線改成可以匯入的檔案。你們錄到自己的「力對深度」後，換掉 CSV 就好，插入、拔出各一條。我先用 PIPE 測過這條路。</p></div>
+</div>
+<div class="panel"><h3>匯入測試：手臂推出來的力，和匯入的曲線</h3><svg id="gi" role="img" aria-label="匯入的 PIPE 曲線與模擬手臂量到的推力"></svg><p class="sm soft">PIPE 的行程拉長到我們的 6.8 mm 後匯入。最大差 2.0%，門檻是 10%。</p></div>
+</div></section>
+
+<section class="band wash" id="g3-gel"><div class="in">
+<h2>平面按壓少了約四分之一：不調參數，要補量</h2>
+<p>實機紀錄裡，球面與平面按壓時，標記點每 1 N 都移動約 0.15 px。模擬是球面 0.193、平面 0.117。我先查能不能靠調凝膠參數解決，答案是不能。</p>
+<div class="fig"><svg viewBox="0 0 1080 360" role="img" aria-label="球面與平面按壓凝膠的差別，以及側向力的影響" id="gel"></svg></div>
+<div class="two">
+<div class="stack8"><h3>調參數為什麼沒用</h3>
+<div class="fig"><svg viewBox="0 0 520 150" role="img" aria-label="平面對球面的移動比例：模型能達到 0.52 到 0.80，實機紀錄是 1.0" id="ratio"></svg></div>
+<p>凝膠的軟硬、壓縮性、厚度在合理範圍內怎麼換，平面的移動量都只有球面的 0.52–0.80 倍。實機紀錄卻是 1.0 倍。硬調一個，另一個就壞。</p></div>
+<div class="stack8"><h3>更可能的原因：按的時候帶了一點側向力</h3>
+<p>側向力只要是按壓力的 10%，平面就會多移動約 0.03 px/N，0.117 變成 0.144，幾乎補滿差距。手拿著平面往下按，歪一點點就會有這麼多。現有的資料只有單一數字，沒有整片標記點的影像，分不出來。</p></div>
+</div>
+<div class="ours"><h3>建議：補量一次，再做 Real-to-Sim</h3>
+<p>你提的第二個方法是對的。重點是錄下<b>整片 10×7 個標記點的影像，並同時記錄力</b>，校正程式才能把「凝膠軟硬」和「側向力、扭轉、按壓位置」分開。</p>
+<div class="scroll"><table class="stack" id="gelt"></table></div>
+<p>校正工具已寫好並測過：用一塊參數未知的虛擬凝膠產生影像，再讓工具反推。剪切模量真值 0.170，找到 0.173；厚度 2.60 mm，找到 2.62 mm；標記點平均只差 0.03 px，約 8 秒算完。若不考慮側向力，誤差是 0.35 px，差 12 倍。</p></div>
 </div></section>
 </div>
 <script>
@@ -498,11 +659,12 @@ gains:[["研究","平移剛性 N/m","旋轉剛性 N·m/rad","平移阻尼 N·s/m
 ["ForceSteer，實機","未公布","未公布","由網路每步決定，範圍未公布","目標力由 TA-VLA 預測"],
 ["我們的 G0","50,000","20","—","測試用的手；旋轉已經夠軟，只有平移要改"]],
 phase:[["階段","側向剛性","軸向","力上限","往下走的條件"],
-["自由移動","2000 N/m","2000 N/m","10 N","到達插座前方"],
-["碰觸與搜尋","500 N/m","500–1000 N/m，預壓約 5 N","10 N","深度超過導角；卡住時做螺旋（間距 0.6 mm、半徑 3 mm），再轉 ±10°"],
-["對正","500 N/m","2000 N/m","20–25 N","側向力回到接近零點"],
-["插到底","500 N/m","2000 N/m，加上前饋力慢慢增加","40–44 N","深度到 6.8 mm 且力上升。力上升但深度不夠，就是卡在第二道邊：退 1 mm、側向小幅晃動、再試"],
-["拔出","500 N/m","前饋拉力，限制速度","20 N","力突然下降後，再多拉 2 mm 都沒有阻力"],
+["靠近","2000 N/m","2000 N/m","10 N","到達插座前方，先歸零"],
+["碰觸","500 N/m","1000 N/m，5 mm/s","10 N","碰到約 3 N"],
+["搜尋","500 N/m","1000 N/m，預壓 5 N","10 N","螺旋（間距 0.6 mm、半徑 3 mm），往下掉 0.2 mm 就是找到孔"],
+["插到底","500 N/m","2000 N/m，推力每秒加 25 N","36 N","深度離 6.8 mm 不到 0.8 mm，而且力上升。力上升但深度不夠：退 1 mm 再試，最多四次"],
+["停住","500 N/m","2000 N/m","36 N","放鬆後量滑動"],
+["拔出","500 N/m","拉力每秒加 20 N","20 N","力突然下降後，再離開"],
 ["任何時候","—","—","50 N 立即停止","歸零前與歸零後的力都要檢查"]],
 torq:[["項目","ExTra","Models Matter","RM75-RJ45-Newton"],
 ["環境","實機：KUKA、UR5e","實機：Franka","只有模擬"],
@@ -544,10 +706,10 @@ stab:[["項目","TouchICL","CaTS","ForceLab"],
 ["力的安全上限","沒有","沒有","超過 12 N 算損壞"],
 ["我們拿走什麼","技能格式、失敗後修改、回歸測試的教訓","程式形式、GF220 的事件算法","把力放進 GR00T 的程式"]],
 plan:[["階段","要做的事","依據","怎麼算過關"],
-["G3 控制與力","位置、導納、阻抗三種模式；分段力上限；前饋插入力","Contact Harness、ForceSteer、Models Matter","側偏 0.5 mm 時插入力明顯低於 G0 的 45 N；任何情況不超過 50 N"],
-["G3 力的觀測","真值與變差的推估值各一份；存指令與到達關節角","ExTra、RM75-RJ45-Newton","變差版的誤差與實機量測一致"],
-["G3 力曲線","插入、拔出兩條，可直接匯入實測檔","LATCH、PIPE","匯入後模擬重現曲線，誤差 10% 內"],
-["G3 滑動判定","扣掉膠體變形再判斷滑動","我們的 G2 結果","沒打滑時不誤報，打滑時抓得到"],
+["G3 控制與力（完成）","位置、導納、阻抗三種模式；分段力上限；前饋插入力","Contact Harness、ForceSteer、Models Matter","側偏 0.5 mm：導納最大推力 36.9 N，G0 的硬手是 44.8 N；沒有超過 50 N"],
+["G3 力的觀測（完成）","真值與變差的推估值各一份；存指令與到達關節角","ExTra、RM75-RJ45-Newton","停住時的誤差：導納 Fx 0.24–0.29、Fz 0.42–0.50 N"],
+["G3 力曲線（完成）","插入、拔出兩條，可直接匯入實測檔","LATCH、PIPE","匯入 PIPE 後最大差 2.0%，門檻 10%"],
+["G3 失敗起點（完成）","六種失敗起點、自動標記狀態","FINEST、LATCH","全部判斷正確，同一種子重複差異 0"],
 ["實機量測","錄 HDMI 插拔力對深度；手臂空跑約 13 分鐘","LATCH、ExTra","曲線每種條件 10 次；推估用四個指標驗收"],
 ["技能","CaTS 形式的程式；錯誤目標與六種失敗狀態","CaTS、TouchICL、FINEST、LATCH","固定與移動插座兩組回歸測試都不退步"],
 ["策略","先 Diffusion Policy，再 GR00T N1.7；有力、沒有力各訓練一次","ForceLab、ExTra","從正常、偏位、失敗三種起點分開計分"]]
@@ -647,6 +809,7 @@ r:[["環境","ManiSkill 的 Franka，一台遠處固定相機，沒有手腕相�
 ["照抄","GR00T 加力的程式；力取「上一步」的平均，不偷看當下；示範腳本的導納寫法。"],
 ["要改","力的範圍、雜訊、手腕相機、滑動、力矩遮罩。"]]}
 ];
+const G={"c":{"position":[[-0.59,-0.0,0.02],[-0.49,-0.0,0.02],[-0.39,-0.0,0.02],[-0.29,-0.0,0.02],[-0.19,-0.0,0.02],[-0.09,-0.0,0.02],[0.01,0.1,0.02],[0.1,1.0,0.01],[0.18,1.9,0.02],[0.25,3.2,0.26],[0.31,6.1,1.24],[0.32,4.5,0.98],[0.31,0.8,0.41],[0.3,-0.8,0.29],[0.31,0.4,0.4],[0.31,3.2,0.94],[0.31,5.8,1.37],[0.31,6.8,1.6],[0.32,6.7,1.59],[0.32,6.8,1.62],[0.32,7.5,1.8],[0.32,8.7,2.26],[0.33,9.7,2.56],[0.34,10.5,2.87],[0.34,10.8,3.0],[0.34,10.7,2.99],[0.34,10.2,2.9],[0.34,9.8,2.8],[0.34,9.4,2.7],[0.34,9.1,2.64],[0.34,9.0,2.57],[0.34,5.7,1.9],[0.34,2.9,1.22],[0.34,2.8,1.43],[0.34,4.1,1.67],[0.34,5.8,2.03],[0.34,6.5,2.21],[0.34,6.2,2.12],[0.34,5.2,1.91],[0.34,4.1,1.7],[0.34,3.7,1.6],[0.34,4.2,1.8],[0.34,4.9,1.75],[0.34,5.2,1.29],[0.35,4.9,0.98],[0.37,4.3,0.4],[0.38,4.0,0.06],[0.38,4.1,0.05],[0.38,4.5,1.73],[0.38,5.0,3.85],[0.37,5.7,6.08],[0.36,6.9,7.89],[0.35,7.6,9.27],[0.33,7.7,9.78],[0.29,7.0,9.24],[0.27,6.3,8.8],[0.24,5.9,7.78],[0.22,5.3,6.5],[0.2,4.7,5.36],[0.2,4.4,4.66],[0.19,4.3,4.43],[0.19,4.3,4.53],[0.19,4.3,4.15],[0.19,4.8,3.88],[0.2,4.7,3.07],[0.2,4.4,2.33],[0.21,4.0,1.68],[0.23,3.3,0.9],[0.25,2.8,0.17],[0.27,2.9,0.02],[0.29,3.4,0.22],[0.31,3.7,0.32],[0.34,3.7,0.04],[0.38,4.0,0.02],[0.4,4.4,0.15],[0.48,6.1,0.65],[0.56,11.0,2.15],[0.77,8.6,1.35],[0.95,10.4,1.49],[1.11,12.1,1.45],[1.27,13.8,1.03],[1.43,15.4,0.89],[1.59,17.1,1.04],[1.75,18.8,0.81],[1.92,20.5,0.64],[2.08,22.2,0.53],[2.24,23.9,0.5],[2.4,25.6,0.49],[2.56,27.3,0.41],[2.72,28.9,0.14],[2.92,27.6,0.17],[3.16,26.2,0.4],[3.39,24.7,0.25],[3.63,23.2,0.39],[3.86,21.8,0.76],[4.09,20.3,0.85],[4.3,20.4,1.01],[4.51,20.4,0.83],[4.71,20.4,0.61],[4.91,20.4,0.78],[5.11,20.4,0.86],[5.3,20.4,0.88],[5.5,20.4,0.79],[5.71,20.4,0.89],[5.91,20.4,1.08],[6.11,20.4,0.64],[6.3,20.3,0.32],[6.51,20.4,0.62],[6.71,20.4,0.89],[6.8,28.2,1.23],[6.8,37.6,3.14],[6.8,33.0,1.02],[6.8,30.3,1.26],[6.8,29.7,1.36],[6.8,29.3,1.76],[6.8,28.8,1.82],[6.8,28.0,1.66],[6.8,27.1,1.43],[6.8,26.4,1.3],[6.8,25.7,0.95],[6.8,25.2,1.63],[6.8,24.7,1.99]],"admittance":[[-0.59,-0.0,0.02],[-0.49,-0.0,0.02],[-0.39,-0.0,0.01],[-0.29,-0.0,0.01],[-0.19,-0.0,0.02],[-0.09,-0.0,0.02],[0.01,0.1,0.02],[0.1,1.0,0.01],[0.17,1.8,0.02],[0.24,2.6,0.02],[0.29,4.1,0.64],[0.31,3.6,0.51],[0.31,1.8,0.25],[0.3,1.0,0.08],[0.3,1.0,0.05],[0.31,1.6,0.07],[0.31,2.8,0.17],[0.31,3.9,0.32],[0.32,4.8,0.61],[0.33,5.6,0.9],[0.34,6.2,1.12],[0.36,6.9,1.37],[0.38,7.4,1.49],[0.4,7.7,1.53],[0.42,8.3,1.66],[0.45,8.5,1.68],[0.47,8.6,1.58],[0.49,8.5,1.42],[0.51,8.5,1.36],[0.53,8.3,1.21],[0.55,8.8,1.44],[0.76,7.2,1.09],[0.99,10.6,0.77],[1.17,12.5,0.5],[1.31,13.9,0.34],[1.4,14.8,0.11],[1.42,15.1,0.01],[1.42,13.3,0.02],[1.41,9.9,0.02],[1.4,6.8,0.08],[1.4,5.1,0.19],[1.4,5.2,0.21],[1.4,6.8,0.11],[1.41,9.3,0.03],[1.41,11.7,0.03],[1.42,13.4,0.04],[1.42,14.1,0.08],[1.42,14.1,0.15],[1.42,13.8,0.2],[1.42,13.4,0.24],[1.42,13.2,0.26],[1.42,13.2,0.23],[1.42,13.4,0.19],[1.42,14.2,0.18],[1.42,15.2,0.05],[1.45,15.4,0.01],[1.48,15.7,0.02],[1.52,16.2,0.04],[1.57,16.7,0.06],[1.63,17.4,0.12],[1.7,18.1,0.17],[1.76,18.8,0.25],[1.84,19.6,0.27],[1.91,20.3,0.35],[1.98,21.1,0.37],[2.05,21.8,0.38],[2.11,22.5,0.43],[2.17,23.1,0.49],[2.22,23.7,0.49],[2.26,24.1,0.53],[2.3,24.6,0.53],[2.34,24.9,0.54],[2.37,25.3,0.57],[2.4,25.6,0.57],[2.43,25.9,0.49],[2.46,26.2,0.54],[2.49,26.5,0.55],[2.52,26.9,0.56],[2.56,27.3,0.6],[2.6,27.7,0.59],[2.64,28.1,0.63],[2.68,28.6,0.65],[2.73,29.0,0.64],[2.81,28.5,0.58],[2.89,27.9,0.55],[3.0,27.3,0.62],[3.13,26.4,0.57],[3.3,25.3,0.44],[3.53,23.9,0.5],[3.83,22.0,0.57],[4.21,20.3,0.5],[4.63,20.4,0.66],[5.1,20.4,0.7],[5.59,20.3,0.44],[6.11,20.3,0.56],[6.62,20.2,0.44]],"impedance":[[-0.54,0.0,0.0],[-0.45,0.0,0.0],[-0.35,0.0,0.0],[-0.26,0.0,0.0],[-0.16,0.0,0.0],[-0.06,0.0,0.0],[0.04,0.4,0.02],[0.1,1.1,0.02],[0.13,1.4,0.0],[0.13,1.1,0.02],[0.13,0.9,0.01],[0.13,1.2,0.0],[0.13,1.3,0.0],[0.13,1.3,0.0],[0.13,1.4,0.0],[0.14,1.5,0.0],[0.14,1.5,0.0],[0.15,1.6,0.0],[0.16,1.7,0.0],[0.17,1.8,0.0],[0.18,1.9,0.0],[0.19,2.0,0.0],[0.2,2.1,0.0],[0.21,2.2,0.0],[0.22,2.3,0.0],[0.23,2.4,0.0],[0.23,2.5,0.0],[0.24,2.6,0.0],[0.25,2.7,0.0],[0.26,2.8,0.0],[0.27,2.9,0.0],[0.28,3.0,0.0],[0.29,3.0,0.0],[0.3,3.2,0.04],[0.3,3.3,0.04],[0.31,3.3,0.04],[0.31,3.4,0.03],[0.32,3.6,0.09],[0.33,3.6,0.06],[0.34,3.8,0.08],[0.34,3.8,0.07],[0.35,3.9,0.08],[0.35,4.0,0.11],[0.36,4.1,0.12],[0.37,4.1,0.09],[0.37,4.2,0.09],[0.39,4.7,0.2],[0.41,5.3,0.33],[0.46,6.1,0.46],[0.53,6.9,0.52],[0.59,7.0,0.28],[0.7,7.5,0.05],[0.81,8.7,0.04],[0.92,9.8,0.14],[1.01,10.8,0.29],[1.08,11.6,0.21],[1.14,12.2,0.2],[1.2,12.8,0.18],[1.25,13.3,0.23],[1.27,13.6,0.26],[1.28,13.4,0.24],[1.28,13.1,0.17],[1.28,13.1,0.18],[1.28,13.2,0.18],[1.28,13.4,0.06],[1.34,14.2,0.03],[1.43,15.2,0.23],[1.47,15.6,0.38],[1.47,14.6,0.23],[1.47,14.8,0.14],[1.47,15.7,0.19],[1.48,15.8,0.14],[1.5,16.0,0.14],[1.54,16.4,0.15],[1.59,16.9,0.16],[1.64,17.5,0.18],[1.69,18.0,0.2],[1.74,18.5,0.19],[1.79,19.0,0.17],[1.83,19.5,0.2],[1.88,20.1,0.18],[1.93,20.6,0.17],[1.98,21.0,0.18],[2.02,21.5,0.15],[2.07,22.1,0.19],[2.12,22.6,0.21],[2.16,23.0,0.19],[2.21,23.6,0.2],[2.26,24.1,0.19],[2.31,24.5,0.18],[2.35,25.1,0.23],[2.4,25.5,0.19],[2.45,26.0,0.17],[2.49,26.6,0.22],[2.54,27.1,0.19],[2.59,27.6,0.2],[2.63,28.1,0.2],[2.68,28.5,0.18],[2.73,28.9,0.18],[2.8,28.5,0.08],[2.92,27.8,0.01],[3.12,26.5,0.02],[3.44,24.5,0.03],[3.92,21.4,0.0],[4.47,20.2,0.05],[5.01,20.1,0.06],[5.45,20.1,0.17],[5.78,20.2,0.45],[5.96,20.2,0.57],[6.0,19.7,0.57],[5.99,17.4,0.2],[6.0,18.4,0.11],[6.0,19.3,0.27],[6.0,19.6,0.24],[6.0,20.1,0.24],[6.01,20.3,0.22],[6.03,20.3,0.16],[6.08,20.3,0.13],[6.17,20.3,0.07],[6.3,20.3,0.06],[6.46,20.3,0.09],[6.66,20.3,0.2],[6.8,27.0,0.88],[6.8,22.9,0.52],[6.8,19.9,0.06],[6.8,22.7,0.32],[6.8,23.1,0.37],[6.8,23.0,0.2],[6.8,23.8,0.29],[6.8,24.3,0.28],[6.8,24.6,0.25],[6.8,25.2,0.25],[6.8,25.7,0.26],[6.8,26.1,0.26],[6.8,26.6,0.24],[6.8,27.1,0.26],[6.8,27.6,0.24],[6.8,28.1,0.25],[6.8,28.6,0.25],[6.8,29.0,0.24],[6.8,29.5,0.21],[6.8,30.0,0.24],[6.8,30.5,0.21],[6.8,31.0,0.21],[6.8,31.5,0.2],[6.8,31.9,0.21],[6.8,32.4,0.22],[6.8,32.9,0.18],[6.8,33.4,0.18],[6.8,33.9,0.18],[6.8,34.3,0.16],[6.8,34.8,0.17],[6.8,35.3,0.19],[6.8,35.8,0.19],[6.8,36.1,0.23],[6.8,34.3,0.27],[6.8,31.3,0.12],[6.8,29.2,0.16]]},"rows":{"position":[{"e":0.0,"r":"done","ins":false,"i":29.396938133950286,"p":39.14562374544061,"u":11.096050042355015,"s":7.619790904951721,"t":0.5509160948838946,"ex":0.4857938555779655,"ez":0.5308551651849921,"q":false},{"e":0.5,"r":"done","ins":false,"i":29.015164821130213,"p":37.928666547048884,"u":10.952468171401883,"s":9.900645405700134,"t":1.0430037707152486,"ex":0.3742329079631579,"ez":0.5663278885503826,"q":true}],"admittance":[{"e":0.0,"r":"done","ins":true,"i":28.981358183915717,"p":32.33247999071393,"u":11.082522816694233,"s":1.5760223372750062,"t":0.2564037837223061,"ex":0.24377940664520736,"ez":0.4790678863159052,"q":false},{"e":0.5,"r":"done","ins":true,"i":29.0487071660704,"p":36.878716564410716,"u":11.029439109699855,"s":3.0549102335512743,"t":0.323160593330813,"ex":0.2867844870421012,"ez":0.49736294670132003,"q":false},{"e":2.0,"r":"done","ins":true,"i":29.078669686450738,"p":36.97806493762081,"u":11.086362869166967,"s":6.151509095346845,"t":0.9171727397203834,"ex":0.27610227439413704,"ez":0.418578795550475,"q":true}],"impedance":[{"e":0.0,"r":"done","ins":true,"i":28.918475186208045,"p":36.349477175464735,"u":10.978164070836455,"s":0.956891665527747,"t":0.25118094162694843,"ex":0.4920188867142693,"ez":0.9747291959591848,"q":false},{"e":0.5,"r":"done","ins":true,"i":28.96710349085422,"p":36.131366509334896,"u":10.979441101289755,"s":1.2885947790206564,"t":0.2789348912846462,"ex":0.4981880983580746,"ez":0.9634290597087495,"q":false},{"e":2.0,"r":"not_found","ins":false,"i":14.220445574487805,"p":14.220445574487805,"u":0.10604585881726714,"s":3.9470528005063374,"t":0.3471907392045658,"ex":null,"ez":null,"q":true}]},"imp":[[0.0,0.0],[0.68,1.8],[1.37,6.0],[2.05,4.9],[2.74,6.5],[3.42,12.0],[3.76,17.1],[4.1,22.4],[4.79,20.0],[5.47,22.6],[5.81,24.3],[6.16,23.2],[6.8,22.9]],"arm":[[0.2,0.5],[0.3,0.8],[0.4,1.0],[0.5,1.3],[0.6,1.6],[0.7,1.9],[0.8,2.5],[0.9,3.1],[1.0,3.7],[1.1,4.4],[1.2,5.0],[1.3,5.6],[1.4,6.0],[1.5,5.8],[1.6,5.7],[1.7,5.5],[1.8,5.3],[1.9,5.2],[2.0,5.0],[2.1,5.0],[2.2,5.3],[2.3,5.5],[2.4,5.7],[2.5,6.0],[2.6,6.2],[2.7,6.5],[2.8,7.0],[2.9,7.9],[3.0,8.7],[3.1,9.5],[3.2,10.3],[3.3,11.1],[3.4,12.0],[3.5,13.3],[3.6,14.8],[3.7,16.3],[3.8,17.9],[3.9,19.5],[4.0,21.1],[4.1,22.5],[4.2,22.4],[4.3,22.1],[4.4,21.7],[4.5,21.3],[4.6,21.0],[4.7,20.6],[4.8,20.4],[4.9,20.7],[5.0,21.1],[5.1,21.5],[5.2,21.9],[5.3,22.3],[5.4,22.7],[5.5,23.2],[5.6,23.6],[5.7,24.2],[5.8,24.6],[5.9,24.5],[6.0,24.2],[6.1,23.8],[6.2,23.6],[6.3,23.6],[6.4,23.6]],"st":[{"n":"normal","d":-10.34,"p":-0.0,"t":0.0,"l":1.9},{"n":"finger_on_socket","d":4.92,"p":20.2,"t":0.4,"l":0.1},{"n":"on_face","d":0.0,"p":11.0,"t":0.1,"l":2.1},{"n":"tilted_grasp","d":-9.96,"p":0.0,"t":4.5,"l":0.7},{"n":"upside_down","d":0.0,"p":12.1,"t":0.0,"l":0.3},{"n":"grip_slip","d":6.27,"p":-4.5,"t":0.1,"l":0.0},{"n":"caught_inside","d":1.5,"p":24.3,"t":0.0,"l":0.3}]};
 
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const K=['HDMI','USB','RJ45','DP／VGA','電源','端子／光模組'];
@@ -684,7 +847,7 @@ function proj(){const G=['全部','有 HDMI','有拔出',...new Set(P.map(p=>p.g
  $('pg').innerHTML=G.map(g=>`<button type="button" class="btn" data-v="${g}" aria-pressed="${S.pg==g}">${g}</button>`).join('');
  $('plist').innerHTML=P.filter(p=>S.pg=='全部'||(S.pg=='有 HDMI'?p.h:S.pg=='有拔出'?p.o:p.g==S.pg)).map(p=>`<details class="pj" style="border-bottom:1px solid var(--line)"><summary><span class="top"><strong>${E(p.n)}</strong><span class="sm soft">${E(p.d)}　${E(p.g)}　${E(p.l)}</span></span><span>${E(p.k)}${p.o?'　<span class="hotx">含拔出</span>':''}</span><span class="soft">${E(p.w)}</span></summary><dl><dt>模擬與接觸</dt><dd>${E(p.s)}</dd><dt>控制</dt><dd>${E(p.t)}</dd><dt>模型</dt><dd>${E(p.m)}</dd>${p.x?`<dt>限制</dt><dd>${E(p.x)}</dd>`:''}<dt>連結</dt><dd><a href="${E(p.u)}">開啟來源</a></dd></dl></details>`).join('')}
 const save=()=>window.claude?.hot?.snapshot(()=>S);
-const draw=()=>{for(const k in F0)$(k).value=S[k];bars();list();cmp();proj();calc();cards()};
+const draw=()=>{for(const k in F0)$(k).value=S[k];bars();list();cmp();proj();calc();cards();frame()};
 for(const k in F0)$(k).addEventListener('input',e=>{S[k]=e.target.value;list();save()});
 $('clr').onclick=()=>{Object.assign(S,F0);draw();save()};
 $('multi').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=M[b.dataset.m];Object.assign(S,F0,{fk:b.dataset.k,fe:m[2],fa:m[3]});draw();save();$('papers').scrollIntoView()};
@@ -695,26 +858,90 @@ $('list').addEventListener('toggle',e=>{const n=e.target.dataset?.n;if(!n)return
 $('cmp').onclick=e=>{if(e.target.id=='cc'){S.pick=[];list();cmp();save()}};
 
 /* in-depth view */
-const pickv=d=>{for(const v of['over','deep']){$('v-'+v).hidden=$('s-'+v).hidden=(v=='deep')!=d}for(const a of document.querySelectorAll('.tabs a')){const on=(a.dataset.v=='deep')==d;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}};
-const route=()=>{const h=location.hash.slice(1),d=h.startsWith('deep');pickv(d);if(d)curve();const e=h&&$(h);if(e&&h!='overview'&&h!='deep')e.scrollIntoView();else if(h)scrollTo(0,0)};
+/* G3 view: drawings and charts */
+const BL='#338ced',AM='#d28e05',AQ='#00a888',RD='#eb6263',MC={position:BL,admittance:AM,impedance:AQ},MN={position:'位置',admittance:'導納',impedance:'阻抗'};
+const TX=(x,y,s,c='sm',a='start')=>`<text class="${c}" x="${x}" y="${y}" text-anchor="${a}">${s}</text>`;
+const AR=(x1,y1,x2,y2,c='ah',col='#b5b5b5',w=2)=>`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="${col}" stroke-width="${w}" marker-end="url(#${c})"/>`;
+// side view of plug and socket. cx = centre, y0 = mouth, k = px per mm, d = depth mm; o: rim, springs, slip (hand below its first place, mm), side mm, tilt deg, hand
+function conn(cx,y0,k,d,o={}){const f=6.8*k,w=7.2*k/2+3,sw=Math.max(4,.7*k),tip=y0+d*k,px=cx+(o.side||0)*k,ps=w-3,pt=Math.max(3.5,.5*k),sl=7.6*k,bh=9*k,bw=4.7*k,by=tip-sl-bh,hy=by+bh/2+(o.slip||0)*k,ph=4*k,out=d>2.4;
+ let s=`<rect x="${cx-15*k}" y="${y0}" width="${15*k-w-sw}" height="${1.1*k}" fill="#3a3a3a"/><rect x="${cx+w+sw}" y="${y0}" width="${15*k-w-sw}" height="${1.1*k}" fill="#3a3a3a"/>
+<path d="M${cx-w-sw} ${y0}V${y0+f+sw+4}H${cx+w+sw}V${y0}H${cx+w}V${y0+f+4}H${cx-w}V${y0}Z" fill="url(#gm)"/><rect x="${cx-.75*k}" y="${y0+1.6*k}" width="${1.5*k}" height="${f-1.6*k+4}" fill="#232323" stroke="#6b6b6b"/><path d="M${cx-.75*k} ${y0+2.2*k}V${y0+f-4}M${cx+.75*k} ${y0+2.2*k}V${y0+f-4}" stroke="#d9b45a" stroke-width="2"/>`;
+ if(o.rim)s+=[-1,1].map(g=>`<path d="M${cx+g*w} ${y0+1.5*k}l${-g*1.0*k} 0v${.6*k}l${g*1.0*k} ${.5*k}z" fill="${RD}"/>`).join('');
+ if(o.springs)s+=[-1,1].map(g=>`<path d="M${cx+g*w} ${y0+1.7*k}Q${cx+g*(w-(out?.15:1.1)*k)} ${y0+2.9*k} ${cx+g*w} ${y0+4.1*k}" fill="none" stroke="${AM}" stroke-width="3"/>`).join('');
+ const ink=`<path d="M${px-ps} ${tip}V${tip-sl}H${px+ps}V${tip}H${px+ps-pt}V${tip-sl+pt}H${px-ps+pt}V${tip}Z" fill="url(#gp1)"/><rect x="${px-bw}" y="${by}" width="${2*bw}" height="${bh}" rx="${.6*k}" fill="#1d1d1d" stroke="#7a7a7a" stroke-width="1.2"/><path d="M${px} ${by}v${-1.2*k}" stroke="#555" stroke-width="${1.6*k}"/>`;
+ s+=o.tilt?`<g transform="rotate(${o.tilt} ${px} ${by+bh/2})">${ink}</g>`:ink;
+ if(o.hand!==0)s+=[-1,1].map(g=>`<rect x="${px+g*bw+(g>0?0:-.9*k)}" y="${hy-ph}" width="${.9*k}" height="${2*ph}" fill="${AM}" opacity=".75"/><rect x="${px+g*(bw+.9*k)+(g>0?0:-1.7*k)}" y="${hy-ph-1.5*k}" width="${1.7*k}" height="${2*ph+2*k}" rx="2" fill="url(#gm)"/>`).join('');
+ return s}
+function pictures(){
+ const wall=x=>`<rect x="${x+236}" y="82" width="26" height="180" fill="url(#hat)" stroke="#6b6b6b"/>`,post=x=>`<rect x="${x+8}" y="196" width="30" height="66" fill="url(#gm)"/><circle cx="${x+23}" cy="170" r="15" fill="#1c1c1c" stroke="#8c8c8c" stroke-width="2"/>`,hand=x=>`<rect x="${x+176}" y="132" width="60" height="76" rx="6" fill="url(#gp1)"/>`,ring=(x,c,d)=>`<circle cx="${x}" cy="170" r="11" fill="none" stroke="${c}" stroke-width="2.5"${d?' stroke-dasharray="4 4"':''}/><circle cx="${x}" cy="170" r="3" fill="${c}"/>`;
+ const force=(x,l)=>`<path d="M${x+176} 232h${-l}" stroke="${RD}" stroke-width="${l>50?7:4}" marker-end="url(#ahr)"/>`;
+ $('arms').innerHTML=[[20,BL],[390,AQ],[760,AM]].map(([x,c],i)=>wall(x)+post(x)+(i==1?`<path d="M${x+38} 170h12l8 -16 14 32 14 -32 14 32 14 -32 14 32 14 -32 8 16h26" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/>`:`<path d="M${x+38} 170H${x+176}" stroke="${c}" stroke-width="13"/>`)+hand(x)+(i<2?ring(x+250,INK):ring(x+250,INK,1)+ring(x+206,AM)+`<path d="M${x+246} 118Q${x+228} 96 ${x+209} 116" fill="none" stroke="${AM}" stroke-width="2.5" marker-end="url(#ahh)"/>`+TX(x+222,92,'x','hotl','end'))+force(x,i?14:86)+(i?'':TX(x+84,254,'反作用力'))+(i<2?TX(x+250,76,'目標','sm','middle'):TX(x+270,122,'原目標'))).join('');
+ // six bad starts
+ const Q=[['手指先碰到插座',{slip:7.4},4.9],['停在外殼面上',{side:2.1},0],['插到一半卡住',{rim:1},1.5],['手中歪掉',{tilt:5},-1.8],['轉了 180°',{},-.6],['拔出時打滑',{slip:-3.4},6.3]];
+ $('starts').innerHTML=Q.map(([t,o,d],i)=>{const cx=90+i*180;return conn(cx,226,7,d,o)+TX(cx,24,t,'t2','middle')+(i==4?`<path d="M${cx-46} 76a46 13 0 1 1 26 11" fill="none" stroke="${AM}" stroke-width="2.5" marker-end="url(#ahh)"/>`:'')+(i==5?AR(cx+66,170,cx+66,112,'ahr',RD,4):'')}).join('')+TX(16,322,'灰：插頭外殼與插座　琥珀色：GF220 凝膠　紅：第二道金屬邊、手指滑動方向');
+ // three ways to look seated
+ const V=[['真的到底',{},6.8,'28.9 N','6.8 mm','插好了',1],['卡在第二道金屬邊',{rim:1},1.51,'27.5 N','1.51 mm','力一樣，深度不夠',0],['插頭在手裡滑掉',{slip:6.4},.42,'看似到底','0.42 mm','手的高度和左圖一樣',0]];
+ $('seat').innerHTML=`<path d="M20 196.5H1060" stroke="${AM}" stroke-dasharray="6 6"/>`+TX(1060,188,'手的高度','hotl','end')+V.map(([t,o,d,f,m,n,ok],i)=>{const cx=128+i*360;return TX(cx-112,30,t,'t3')+(i==1?`<rect x="${cx-116}" y="50" width="340" height="318" fill="#000"/>`:'')+conn(cx,250,11,d,o)+TX(cx+80,288,'推力')+TX(cx+80,312,f,'t2')+TX(cx+80,340,'真實深度')+TX(cx+80,364,m,'t2')+`<text class="t2" x="${cx-112}" y="402" style="fill:${ok?AQ:RD}">${ok?'✓':'✕'} ${n}</text>`}).join('');
+ // reasons behind the three parts of the PIPE curve
+ $('stages').innerHTML=[['1　外殼進入口','約 0–1.5 mm，小峰約 6 N',.5],['2　彈片被撐開','約 2.2–3.1 mm，每公釐多 16 N',2.3],['3　貼著彈片滑行','3.1 mm 之後，20–25 N',5]].map(([t,n,d],i)=>{const cx=100+i*360;return conn(cx,186,9,d,{springs:1,hand:0})+TX(cx+92,120,t,'t2')+TX(cx+92,146,n)+AR(cx+76,96,cx+76,152,'ahh',AM,3)}).join('')+TX(0,292,'琥珀色弧線是插座兩側的彈片。這是我依形狀做的推測，論文沒有解釋。');
+ // gel
+ const G2=[['球面按壓',0,'模擬 0.193','實機 0.15'],['平面按壓',1,'模擬 0.117','實機 0.15'],['平面，加 10% 側向力',2,'模擬 0.144','實機 0.15']];
+ $('gel').innerHTML=G2.map(([t,m,a,b],i)=>{const x=20+i*360,c=x+150,y=170;let top=m?`M${x} ${y}H${c-66}q4 14 8 14H${c+58}q4 0 8 -14H${x+300}`:`M${x} ${y}H${c-52}Q${c} ${y+44} ${c+52} ${y}H${x+300}`;
+  let s=TX(x,30,t,'t3')+`<path d="${top}V${y+72}H${x}Z" fill="${AM}" opacity=".38"/><rect x="${x}" y="${y+72}" width="300" height="22" fill="#2b3a3a" stroke="#5f7a78"/>`;
+  s+=m?`<rect x="${c-58+(m>1?3:0)}" y="96" width="116" height="${y+14-96}" rx="3" fill="url(#gp1)"/>`:`<circle cx="${c}" cy="${y-36}" r="58" fill="url(#gp1)"/>`;
+  s+=AR(c,48,c,m?90:70,'ah',INK,3);if(m>1)s+=AR(c+64,126,c+112,126,'ahr',RD,4)+TX(c+66,112,'側向力');
+  for(let j=-4;j<=4;j++){const u=j/4,px=c+j*32,r=Math.abs(u),e=m?(r>.4?.62*Math.exp(-(r-.5)*(r-.5)*8):r*.5):1.05*Math.exp(-(r-.42)*(r-.42)*7)*(r>0),dx=Math.sign(j)*e*22+(m>1?15:0);s+=`<circle cx="${px}" cy="${y+42}" r="4.5" fill="none" stroke="#8c8c8c"/>`+(Math.abs(dx)>2?AR(px,y+42,px+dx,y+42,'ahs',INK,2):`<circle cx="${px}" cy="${y+42}" r="3" fill="${INK}"/>`)}
+  return s+TX(x,304,a+' px/N','t2')+TX(x+170,304,b+' px/N','sm')}).join('')+TX(20,342,'箭頭是標記點的移動，為了看清楚而放大。球面把凝膠往四周擠；平面壓下去，中間幾乎不動。');
+ const R=v=>30+(v-.4)/.7*460;$('ratio').innerHTML=`<path d="M30 80H490" stroke="#6b6b6b" stroke-width="2"/><rect x="${R(.52)}" y="66" width="${R(.8)-R(.52)}" height="28" rx="4" fill="${AM}" opacity=".6"/><circle cx="${R(.61)}" cy="80" r="7" fill="${INK}" stroke="#000" stroke-width="2"/><path d="M${R(1)} 58V102" stroke="${RD}" stroke-width="4"/>`+TX(R(.66),50,'模型做得到的範圍','t2','middle')+TX(R(.61),120,'目前 0.61','sm','middle')+TX(R(1),50,'實機 1.0','t2','middle')+TX(30,144,'平面移動量 ÷ 球面移動量')}
+const INK='#f2f2f2';
+// line chart with hover. L = [{c, p:[[x,y]], n, dash, w}], o: x [lo,hi,step], y [lo,hi,step], xl, yl, marks, h, bands
+const CH={};
+function chart(id,L,o,say,at){const s=$(id),w=s.clientWidth,h=o.h||300;if(!w)return;CH[id]=[L,o,say];const l=36,r=12,t=o.bands?40:28,b=36,X=v=>l+(v-o.x[0])/(o.x[1]-o.x[0])*(w-l-r),Y=v=>h-b-(v-o.y[0])/(o.y[1]-o.y[0])*(h-b-t),ti=a=>{const q=[];for(let v=a[0];v<=a[1]+1e-9;v+=a[2])q.push(+v.toFixed(3));return q};
+ s.style.height=h+'px';
+ s.innerHTML=(o.bands||[]).map(([a,z,n,sh])=>`<rect x="${X(a)}" y="${t}" width="${X(z)-X(a)}" height="${h-b-t}" fill="#fff" opacity=".07"/><text x="${X((a+z)/2)}" y="${t-10}" text-anchor="middle">${w<560?sh:n}</text>`).join('')+ti(o.y).map(v=>`<line x1="${l}" x2="${w-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v==0?'#6b6b6b':'#2b2b2b'}"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')+ti(o.x).map(v=>`<text x="${X(v)}" y="${h-17}" text-anchor="middle">${v}</text>`).join('')+`<text x="${w-r}" y="${h-1}" text-anchor="end">${o.xl}</text>${o.bands?'':`<text x="2" y="11">${o.yl}</text>`}`+(o.marks||[]).map(([v,n])=>`<line x1="${l}" x2="${w-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#a8a8a8" stroke-dasharray="5 5"/><text x="${l+6}" y="${Y(v)-6}">${n}</text>`).join('')
+ +L.map(q=>`<path d="${q.p.map(([x,y],i)=>(i?'L':'M')+X(x).toFixed(1)+' '+Y(Math.max(o.y[0],Math.min(o.y[1],y))).toFixed(1)).join('')}" fill="none" stroke="${q.c}" stroke-width="${q.w||2}" stroke-linejoin="round"${q.dash?' stroke-dasharray="7 5"':''}/>`+(q.at?`<text class="v" x="${X(q.at[0])}" y="${Y(q.at[1])}">${q.n}</text>`:'')).join('')
+ +(at==null?'':`<line x1="${X(at)}" x2="${X(at)}" y1="${t}" y2="${h-b}" stroke="${INK}" opacity=".6"/>`);
+ if(!s.dataset.on&&say){s.dataset.on=1;const f=e=>{const[L,o,say]=CH[id],q=s.getBoundingClientRect(),v=Math.max(o.x[0],Math.min(o.x[1],o.x[0]+(e.clientX-q.left-l)/(q.width-l-r)*(o.x[1]-o.x[0])));chart(id,L,o,say,v);say(v)};s.addEventListener('pointermove',f);s.addEventListener('pointerdown',f)}}
+const near=(p,x)=>p.reduce((a,b)=>Math.abs(b[0]-x)<Math.abs(a[0]-x)?b:a);
+// one sideways axis: hand is told to go d mm into a wall. Arm 40 N/mm, 15 ms lag
+function simu(mode,d,K,B,late){const dt=5e-4,M=2,k=4e4,q=Array(Math.round(late/1e3/dt)+1).fill(0),out=[];let x=0,v=0,p=0,top=0;for(let i=0;i<=2400;i++){const t=i*dt,g=Math.min(t/.1,1)*d/1e3;let f;if(mode=='impedance')f=K*g;else{p+=(g+x-p)*dt/.015;f=k*Math.max(p,0);q.push(f);const F=q.shift();if(mode=='admittance'){v=(M*v-dt*(F+K*x))/(M+dt*B+dt*dt*K);x+=dt*v}}top=Math.max(top,f);if(i%8==0)out.push([t,f])}const e=out.slice(-170).map(a=>a[1]);return{p:out,top,end:e.reduce((a,b)=>a+b)/e.length,shake:Math.max(...e)-Math.min(...e)>1}}
+const D0={sd:.5,sk:500,sb:600,sl:5};
+function sims(){const a=[+S.sd,+S.sk,+S.sb,+S.sl],R=Object.fromEntries(Object.keys(MC).map(m=>[m,simu(m,...a)]));for(const k in D0)$(k).value=S[k];$('sdv').textContent=a[0].toFixed(1)+' mm';$('skv').textContent=(a[1]/1e3).toFixed(1)+' N/mm';$('sbv').textContent=a[2]+' N·s/m';$('slv').textContent=a[3]+' ms';
+ const m=Math.max(R.position.top,R.admittance.top),y=m>60?100:m>30?60:m>15?30:15;
+ chart('simc',Object.keys(MC).map(k=>({c:MC[k],p:R[k].p,n:MN[k],w:2.5})),{x:[0,1.2,.2],y:[0,y,y/5],xl:'秒',yl:'側向力 N',h:300});
+ $('simr').innerHTML=Object.keys(MC).map(k=>`<i class="dot" style="background:${MC[k]}"></i>${MN[k]}：最高 ${R[k].top.toFixed(1)} N，${R[k].shake?'<b class="bad">反覆彈開又撞上</b>':'最後 '+R[k].end.toFixed(2)+' N'}`).join('　')}
+function frame(){const a=+S.an,r=a*Math.PI/180,c=300,y=186,k=3.3,L=36,al=L/Math.max(Math.cos(r),Math.sin(r)),e=(n)=>[c+Math.sin(r)*n*k,y+Math.cos(r)*n*k],[x1,y1]=e(L),[x2,y2]=e(al);$('an').value=a;$('anv').textContent=a+'°';
+ $('frame').innerHTML=`<g transform="rotate(${-a} ${c} ${y})"><rect x="${c-L*k}" y="${y-L*k}" width="${2*L*k}" height="${2*L*k}" fill="${AM}" fill-opacity=".10" stroke="${AM}" stroke-width="2"/></g><rect x="${c-L*k}" y="${y-L*k}" width="${2*L*k}" height="${2*L*k}" fill="none" stroke="#a8a8a8" stroke-width="2" stroke-dasharray="7 6"/>
+ <path d="M${c} ${y}L${x2} ${y2}" stroke="${RD}" stroke-width="3"/><circle cx="${x2}" cy="${y2}" r="7" fill="${RD}" stroke="#000" stroke-width="2"/><path d="M${c} ${y}L${x1} ${y1}" stroke="${AM}" stroke-width="6"/><circle cx="${x1}" cy="${y1}" r="7" fill="${AM}" stroke="#000" stroke-width="2"/><circle cx="${c}" cy="${y}" r="5" fill="${INK}"/>`
+ +AR(36,336,36,280,'ah')+AR(36,336,92,336,'ah')+TX(44,276,'z')+TX(98,341,'x')+TX(24,364,'基座座標')+TX(c,y-10,'手','t2','middle')+TX(x2+12,y2+26,al.toFixed(1)+' N','t2')+TX(16,30,'虛線框：基座座標每軸 36 N')+`<text class="hotl" x="16" y="54">實線框：插座座標每軸 36 N</text>`;
+ $('anr').innerHTML=`每軸上限都設 36 N 時，沿插入方向：插座座標在 <b>36.0 N</b> 停，基座座標要到 <b class="${al>36.5?'bad':''}">${al.toFixed(1)} N</b> 才停。`}
+function g3charts(){
+ const C1=k=>Object.keys(MC).map(m=>({c:MC[m],p:G.c[m].filter(a=>a[0]>=0).map(a=>[a[0],a[k]]),n:MN[m]})),say=v=>{$('g3r').textContent=`深度 ${v.toFixed(1)} mm：`+Object.keys(MC).map(m=>{const a=near(G.c[m],v);return`${MN[m]} 推力 ${a[1].toFixed(1)} N、側向 ${a[2].toFixed(1)} N`}).join('；')};
+ chart('gp',C1(1),{x:[0,7,1],y:[0,50,10],xl:'深度 mm',yl:'N',marks:[[44.8,'G0 的硬手，偏 0.5 mm：44.8 N']]},say);chart('gs',C1(2),{x:[0,7,1],y:[0,12,3],xl:'深度 mm',yl:'N'},say);
+ chart('gi',[{c:'#a8a8a8',p:G.imp,w:6},{c:AM,p:G.arm,w:2.5}],{x:[0,7,1],y:[0,30,10],xl:'深度 mm（粗灰線：匯入的曲線　細琥珀線：手臂推出來的力）',yl:'N',h:260});sims()}
+const own=(d,s)=>{const q=[[0,0],[2.72,1],[4.08,.7],[6.8,.7]];for(let i=1;i<4;i++)if(d<=q[i][0])return 34*s*(q[i-1][1]+(d-q[i-1][0])/(q[i][0]-q[i-1][0])*(q[i][1]-q[i-1][1]));return null};
+const pipe=d=>{for(let i=1;i<CV.length;i++)if(d<=CV[i][0])return CV[i-1][1]+(d-CV[i-1][0])/(CV[i][0]-CV[i-1][0])*(CV[i][1]-CV[i-1][1]);return null};
+function curve(){chart('cv',[{c:AM,p:[[0,0],[2.72,28.9],[4.08,20.2],[6.8,20.2]],n:'我們的假設',at:[5.3,17.2],w:2.5},{c:INK,p:CV,n:'PIPE 實測',at:[5.08,24],w:2.5}],{x:[0,7,1],y:[0,50,10],xl:'深度或手臂行程 mm',yl:'N',h:380,marks:[[44.1,'規格上限 44.1 N']],bands:[[0,1.7,'1 入口小峰','1'],[2.18,3.12,'2 快速上升','2'],[3.12,4.97,'3 高原，不下降','3']]},at=>{const p=pipe(at),q=own(at,.85);$('cvr').textContent=`${at.toFixed(1)} mm：PIPE ${p==null?'沒有資料':p.toFixed(1)+' N'}，我們的假設 ${q==null?'—':q.toFixed(1)+' N'}`})}
+$('g3lg').innerHTML=Object.keys(MC).map(m=>`<span><i style="background:${MC[m]}"></i>${MN[m]}</span>`).join('');
+Object.assign(T,{
+g3t:[['模式','插座偏','結果','插入峰值 N','最大推力 N','拔出峰值 N','最大側向力 N','最大傾斜','力的誤差 Fx／Fz N'],...Object.keys(MC).flatMap(m=>G.rows[m].map(x=>[MN[m],x.e+' mm',(x.r=='done'?'插入並拔出':'沒找到孔')+(x.r!='done'||x.ins?'':'；推力沒消，不算插好')+(x.q&&x.r=='done'?'；有搜尋':''),x.r=='done'?x.i.toFixed(1):'—',x.p.toFixed(1),x.r=='done'?x.u.toFixed(1):'—',x.s.toFixed(1),x.t.toFixed(2)+'°',x.ex==null?'—':x.ex.toFixed(2)+'／'+x.ez.toFixed(2)]))],
+g3s:[['起點','深度 mm','推力 N','怎麼救'],['手指先碰到插座','4.9','20.2','退回，重新夾持'],['停在外殼面上','0.0','11.0','退 1 mm、側移、再試'],['插到一半卡住','1.5','24.3','退回卸力、修正、再插'],['手中歪掉','還沒碰到','0','從 GF220 看歪了 4.5°，修正角度'],['轉了 180°','0.0','12.1','用另一支手腕相機確認方向'],['拔出時打滑','6.3','−4.5（往外拉）','加大夾持力，放慢']],
+seatt:[['看什麼','真的到底','卡在第二道邊','插頭在手中滑掉'],['推力','上升到約 29 N 以上','27.5 N，看起來一樣','也會上升，看起來一樣'],['手的位置推算的深度','6.8 mm','1.51 mm，看得出來','接近 6.8 mm，看不出來'],['GF220：放鬆後的滑動','小於 0.3 mm','小於 0.3 mm','約 6 mm，看得出來'],['判定','插好了','沒有','沒有']],
+pipet:[['項目','PIPE（實機量測）','我們的假設','差別的意思'],['入口（0–1.7 mm）','先有約 6 N 的小峰，再退到 5 N','直線上升，1 mm 時已有 10.6 N','真實的入口有一道「小門檻」，我們沒有'],['上升段','2.2–3.1 mm 之間，每公釐約 16 N','0–2.7 mm，每公釐 10.6 N','實測集中在很短的一段'],['峰值','24.8 N（十次平均）','28.9 N（實測 34 N × 0.85）','我們高 4.1 N；新插頭較緊，合理'],['峰值之後','維持 20–25 N，沒有下降','降到 70%，約 20 N','我們多假設了一次「卡入後變輕」'],['橫軸','手臂行程 4.97 mm，含變形','插頭相對插座的深度 6.8 mm','兩者不能直接對齊'],['速度','約 1.1 mm/s','最高 10 mm/s','速度會影響摩擦'],['次數','十次平均，約 ±2 N','二十次平均','要留下每一次的曲線，不只平均'],['拔出','沒有','峰值 11.0 N，實測','PIPE 幫不上忙']],
+gelt:[['要錄什麼','做法','用來分辨'],['沒碰東西的影像','每次按壓前先錄一張','標記點原本的位置'],['球面按壓','已知半徑，至少三種力（例如 5、10、20 N）','凝膠的軟硬與厚度'],['平面按壓','同樣三種力，盡量放正','壓縮性'],['靠近四個角落各按一次','球面即可','邊緣效應、鏡頭變形'],['故意加側向力一次','按住後往旁邊推，記下側向力','確認側向力的影響'],['只按一側一次','左右不對稱的位置','影像有沒有左右鏡像'],['每張影像都要有','完整 10×7 個標記點、當下的力（最好有力計）','校正程式的輸入：presses.csv']]});
+
+S={...S,...D0,an:30};pictures();
+const pickv=d=>{for(const v of['over','deep','g3'])$('v-'+v).hidden=$('s-'+v).hidden=v!=d;for(const a of document.querySelectorAll('.tabs a'))a.dataset.v==d?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')};
+const route=()=>{const h=location.hash.slice(1),d=h.startsWith('g3')?'g3':h.startsWith('deep')?'deep':'over';pickv(d);if(d=='g3'){curve();g3charts()}const e=h&&$(h);if(e&&!['overview','deep','g3'].includes(h))e.scrollIntoView();else if(h)scrollTo(0,0)};
 for(const k in T){const[h,...r]=T[k];$(k).innerHTML=`<thead><tr>${h.map(x=>`<th>${E(x)}</th>`).join('')}</tr></thead><tbody>${r.map(o=>`<tr>${o.map((x,i)=>`<td data-l="${E(h[i])}"${i?'':' class="name"'}>${E(x)}</td>`).join('')}</tr>`).join('')}</tbody>`}
 const barset=(id,a,max,unit)=>$(id).innerHTML=a.map(([n,v,s,o])=>`<div class="b${o?' a':''}"><span>${E(n)}</span><span class="t"><i style="width:${v/max*78}%"></i><b>${v} ${unit}</b></span>${s?`<small>${E(s)}</small>`:''}</div>`).join('');
 barset('abl',AB,100,'%');barset('fscale',FS,50,'N');barset('noise',NS,100,'%');barset('evo',EV,100,'%');
 function calc(){const k=10**S.kk,o=+S.of,f=k*o/1000;$('kk').value=S.kk;$('of').value=S.of;$('kv').textContent=(+k.toPrecision(2)).toLocaleString()+' N/m';$('ov').textContent=o.toFixed(2)+' mm';
  const m=50*Math.max(o,.05),R=[['你選的剛性',f,'推到 28.9 N 要超前 '+(28900/k).toFixed(k>9999?1:0)+' mm',1],['SketchMate 500',.5*o],['Franka 實機 2000',2*o],['我們的 G0，50,000',50*o]];
  $('cout').innerHTML=R.map(([n,v,s,a])=>`<div class="b${a?' a':''}"><span>${n}</span><span class="t"><i style="width:${Math.min(v/m,1)*70}%"></i><b>${v<10?v.toFixed(2):v.toFixed(1)} N</b></span>${s?`<small>${s}</small>`:''}</div>`).join('')}
-const own=(d,s)=>{const q=[[0,0],[2.72,1],[4.08,.7],[6.8,.7]];for(let i=1;i<4;i++)if(d<=q[i][0])return 34*s*(q[i-1][1]+(d-q[i-1][0])/(q[i][0]-q[i-1][0])*(q[i][1]-q[i-1][1]));return null};
-const pipe=d=>{for(let i=1;i<CV.length;i++)if(d<=CV[i][0])return CV[i-1][1]+(d-CV[i-1][0])/(CV[i][0]-CV[i-1][0])*(CV[i][1]-CV[i-1][1]);return null};
-function curve(at){const s=$('cv'),w=s.clientWidth,h=320,l=34,b=36,t=14,r=10;if(!w)return;const X=d=>l+d/7*(w-l-r),Y=f=>h-b-f/48*(h-b-t),P=a=>a.map(([d,f],i)=>(i?'L':'M')+X(d).toFixed(1)+' '+Y(f).toFixed(1)).join('');
- const o=k=>[[0,0],[2.72,34*k],[4.08,23.8*k],[6.8,23.8*k]];
- s.innerHTML=[0,10,20,30,40].map(f=>`<line x1="${l}" x2="${w-r}" y1="${Y(f)}" y2="${Y(f)}" stroke="#2a3862"/><text x="${l-6}" y="${Y(f)+4}" text-anchor="end">${f}</text>`).join('')+[0,1,2,3,4,5,6,7].map(d=>`<text x="${X(d)}" y="${h-16}" text-anchor="middle">${d}</text>`).join('')+`<text x="${w-r}" y="${h-1}" text-anchor="end">深度或行程 mm</text><text x="4" y="${Y(48)+2}">N</text>
-<line x1="${l}" x2="${w-r}" y1="${Y(44.1)}" y2="${Y(44.1)}" stroke="#a9b4d3" stroke-dasharray="5 5"/><text x="${w-r}" y="${Y(44.1)-5}" text-anchor="end">規格上限 44.1 N</text>
-<path d="${P(o(.85))}" fill="none" stroke="#f0508c" stroke-width="2.5"/><path d="${P(CV)}" fill="none" stroke="#6f8ff0" stroke-width="2.5"/>
-<text class="v" x="${X(3.0)}" y="${Y(30.8)}">我們的假設（峰值 28.9 N）</text><text class="v" x="${X(5.08)}" y="${Y(23.6)}" style="fill:#a9bdf5">PIPE 實測</text>`+(at==null?'':`<line x1="${X(at)}" x2="${X(at)}" y1="${t}" y2="${h-b}" stroke="#e8ecf8" opacity=".6"/>`);
- if(at!=null){const p=pipe(at),q=own(at,.85);$('cvr').textContent=`${at.toFixed(1)} mm：PIPE ${p==null?'沒有資料':p.toFixed(1)+' N'}，我們的假設 ${q==null?'—':q.toFixed(1)+' N'}`}}
 $('cvt').innerHTML='<thead><tr><th>mm</th><th>PIPE N</th><th>我們的假設 N</th></tr></thead><tbody>'+[0,.5,1,1.5,2,2.5,3,3.5,4,4.5,4.9,6,6.8].map(d=>`<tr><td>${d}</td><td>${pipe(d)==null?'—':pipe(d).toFixed(1)}</td><td>${own(d,.85).toFixed(1)}</td></tr>`).join('')+'</tbody>';
-const hov=e=>{const q=$('cv').getBoundingClientRect(),d=(e.clientX-q.left-34)/(q.width-44)*7;curve(Math.max(0,Math.min(6.8,d)))};$('cv').addEventListener('pointermove',hov);$('cv').addEventListener('pointerdown',hov);
-const roc=new ResizeObserver(()=>curve());roc.observe($('cv'));
+const roc=new ResizeObserver(()=>{curve();g3charts()});roc.observe($('cv'));
+for(const i of Object.keys(D0))$(i).addEventListener('input',e=>{S[i]=e.target.value;sims();save()});$('srs').onclick=()=>{Object.assign(S,D0);sims();save()};$('an').addEventListener('input',e=>{S.an=e.target.value;frame();save()});
 const cards=()=>$('cards').innerHTML=C.map(c=>`<details data-n="${E(c.n)}" style="border-bottom:1px solid var(--line)"${S.dop.includes(c.n)?' open':''}><summary><span class="top"><strong>${E(c.n)}</strong></span><span>${E(c.t)}</span></summary><dl>${c.r.map(([a,b])=>`<dt>${a}</dt><dd>${E(b)}</dd>`).join('')}<dt>來源</dt><dd><a href="${E(c.u)}">${E(c.u.replace('https://',''))}</a></dd></dl></details>`).join('');
 $('cards').addEventListener('toggle',e=>{const n=e.target.dataset?.n;if(!n)return;S.dop=S.dop.filter(x=>x!=n);if(e.target.open)S.dop.push(n);save()},true);
 for(const i of['kk','of'])$(i).addEventListener('input',e=>{S[i]=e.target.value;calc();save()});

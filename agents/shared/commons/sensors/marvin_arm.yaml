@@ -1,0 +1,24 @@
+# Sensor rows of the Marvin Pro M6 arm: joint readings and the hand force estimated from the joint torques (no force sensor at the wrist).
+schema: skillkit/sensor_rows@1
+device: Tianji Marvin Pro M6 joint encoders and joint torque sensors
+rows:
+  - id: marvin.joints
+    status: proposed
+    real: true
+    sim: true
+    native: "7 joint angles, 1 finger opening"
+    sim_model: "articulation joint state"
+    noise: {sigma: "encoder quantisation, not measured", latency_ms: null, rate_hz: null, source: none}
+    fidelity: F1
+    deploy_allowed: false
+    note: "commanded and reached angles are both recorded"
+  - id: marvin.wrench
+    status: proposed
+    real: true
+    sim: true
+    native: "Fx Fy Fz Mx My Mz at the TCP in base axes, from the joint torques"
+    sim_model: "torque minus gravity, inertia and tare, through the Jacobian; then gain, hysteresis, drift, noise and delay as measured (hdmi_env/sensors/wrench.py)"
+    noise: {sigma: "position following: Fx rms 0.9-1.8 N, Fz 0.5-0.7 N; own impedance mode of the arm: 3.2 and 1.6 N", latency_ms: 5, rate_hz: null, source: "measured, report 1223"}
+    fidelity: F2
+    deploy_allowed: true
+    note: "only Fx and Fz were checked with a gauge up to 45 N; Fy and the moments are for reference. Contact is sure from 2-3 N. Tare close to the socket"

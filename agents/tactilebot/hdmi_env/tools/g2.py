@@ -214,9 +214,24 @@ def run_cell(a) -> dict:
     from hdmi_env.env.cell import open_cell
 
     with open_cell(a) as cell:
-        side, half = cell.r["side"], cell.r["plug_half_thickness"]
-        cell.place(cell.angles_at(0.0), half)
-        cell.step(5)
+        side, q = cell.r["side"], cell.angles_at(0.0)
+        cell.hold(q)
+        for i, t in enumerate(cell.touch()):
+            save(a.out, f"cell_finger{i + 1}", t.straight)
+            save(a.out, f"cell_finger{i + 1}_raw", t.raw)
+        took = []
+        for _ in range(30):
+            torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            cell.touch()
+            torch.cuda.synchronize()
+            took.append((time.perf_counter() - t0) * 1e3)
+        ms = float(np.median(took))
+        rgb, _ = cell.image(f"{side}_wrist", warm=8)
+        Image.fromarray(rgb).save(a.out / "cell_wrist.png")
+        cell.place(q, opening=0.02)
+        cell.step(1)
+        open_hand = cell.touch()
         base = np.linalg.inv(cell.body_pose(f"{side}_gripper_base"))
         gaps, c = [], cell.fingers.sensors[0].c
         for i, y in enumerate(cell.gels()):
@@ -224,20 +239,6 @@ def run_cell(a) -> dict:
             middle = (t @ np.array([c["size"][0] / 2, c["size"][1] / 2, 0, 1]))[:3]
             real = base @ cell.body_pose(f"{side}_gripper_gel{i + 1}")
             gaps.append(dict(place_mm=float(np.linalg.norm(middle - real[:3, 3] * 1e3)), facing=float(t[:3, 2] @ real[:3, 0])))  # x of the gel body points out of the finger
-        open_hand = cell.touch(grip=0.0)
-        for i, t in enumerate(cell.touch(load=(0, 0, 20.0))):
-            save(a.out, f"cell_finger{i + 1}", t.straight)
-            save(a.out, f"cell_finger{i + 1}_raw", t.raw)
-        took = []
-        for _ in range(30):
-            torch.cuda.synchronize()
-            t0 = time.perf_counter()
-            cell.touch(load=(0, 0, 20.0))
-            torch.cuda.synchronize()
-            took.append((time.perf_counter() - t0) * 1e3)
-        ms = float(np.median(took))
-        rgb, _ = cell.image(f"{side}_wrist", warm=8)
-        Image.fromarray(rgb).save(a.out / "cell_wrist.png")
     return dict(checks={"gels sit where the robot model has them, within 0.1 mm": max(g["place_mm"] for g in gaps) <= 0.1 and min(g["facing"] for g in gaps) > 0.9999,
                         "no pressure with an open hand": all(float(t.skin.pressure.max()) == 0 for t in open_hand),
                         "both fingers faster than 30 pictures per second": ms <= 33.3}, gels=gaps, both_fingers_ms=ms)

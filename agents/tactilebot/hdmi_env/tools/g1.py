@@ -79,8 +79,7 @@ def socket_views(cell, out: Path) -> dict:
     rows, q = {}, cell.angles_at(-0.10)
     for stage, depth_in in STAGES.items():
         q = cell.angles_at(depth_in, q)
-        cell.place(q, cell.r["plug_half_thickness"])
-        cell.step(1)
+        cell.hold(q, settle=0.02)
         rows[stage] = {}
         for name in ("head", f"{cell.r['side']}_wrist"):
             rgb, depth = cell.image(name, warm=8)
@@ -95,8 +94,7 @@ def film(cell, out: Path):
     path = np.r_[np.linspace(-0.10, 0.0, 26), np.linspace(0, 0.0068, 8), np.full(4, 0.0068), np.linspace(0.0068, -0.04, 12)]
     for d in path:
         q = cell.angles_at(d, q)
-        cell.place(q, cell.r["plug_half_thickness"])
-        cell.step(1)
+        cell.hold(q, settle=0.02)
         frames.append(Image.fromarray(np.hstack([cell.image(n, warm=1)[0] for n in ("head", f"{cell.r['side']}_wrist")])).resize((960, 360)))
     frames[0].save(out / "approach.gif", save_all=True, append_images=frames[1:], duration=120, loop=0)
 
@@ -104,8 +102,7 @@ def film(cell, out: Path):
 def model(a, out: Path) -> tuple[dict, dict]:
     """Pictures of two red cubes of known size and place against the camera model."""
     with open_cell(a, check_blocks=True) as cell:
-        cell.place(cell.angles_at(-0.10), cell.r["plug_half_thickness"])
-        cell.step(1)
+        cell.hold(cell.angles_at(-0.10), settle=0.02)
         boxes = {n: compare_block(cell, n, b) for n, b in (("head", "head"), (f"{cell.r['side']}_wrist", "wrist"))}
         _, ideal = cell.image("head")
         noisy = view.camera_depth(ideal, cell.k["head"], cell.cam["head_model"], np.random.default_rng(0))
@@ -122,7 +119,7 @@ def model(a, out: Path) -> tuple[dict, dict]:
 
 def cameras(a, out: Path) -> tuple[dict, dict]:
     with open_cell(a, overview=True) as cell:
-        cell.place(cell.angles_at(-0.04), cell.r["plug_half_thickness"])
+        cell.hold(cell.angles_at(-0.04))
         Image.fromarray(cell.image("overview", warm=20)[0]).save(out / "overview.png")
         t0 = time.time()
         for _ in range(20):
@@ -151,10 +148,9 @@ def wrench(a, out: Path) -> tuple[dict, dict]:
     spec, up = load("measured"), 250
     late = round(spec["delay"] / DT)
     ramp = np.r_[np.linspace(0, 1, up, endpoint=False), np.linspace(1, 0, up)]
-    with open_cell(a) as cell:
+    with open_cell(a, cameras=False) as cell:
         q0 = cell.angles_at(-0.04)
-        cell.place(q0, cell.r["plug_half_thickness"])
-        cell.step(150)
+        cell.hold(q0, settle=0.3)
         opening = cell.r["plug_half_thickness"]
         read = lambda e: e(cell.arm_state(), opening)
         raw = WrenchEstimator(cell.arm, spec, DT, cell.r["arm_armature"])

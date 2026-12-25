@@ -1,0 +1,16 @@
+# HDMI insertion force against robot travel. PIPE, Schempp and Friedrich, arXiv 2405.06991v3, Fig. 4: UR5e, mean of 10 runs, read from the vector figure.
+# The travel includes the give of arm and grip, and the paper does not say whether the end is fully seated: import it with stretch=True.
+depth_mm,in_n
+0,0
+0.5,1.8
+1.0,6.0
+1.5,4.9
+2.0,6.5
+2.5,12.0
+2.75,17.1
+3.0,22.4
+3.5,20.0
+4.0,22.6
+4.25,24.3
+4.5,23.2
+4.97,22.9

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
+from hdmi_env.assets.connector import OVERMOLD, housing
 from hdmi_env.sensors.gel import Skin
 from hdmi_env.sensors.gf220 import Gf220
 from hdmi_env.sensors.touch import Body, gel_frame
@@ -41,3 +42,14 @@ class Fingers:
             raw = sensor.raw(skin, noise)
             out.append(Touch(raw, sensor.straight(raw), skin))
         return out
+
+
+def grip_springs(plug_z: float, grip: float, device="cpu") -> tuple[dict, float]:
+    """Gel stiffness under the gripped plug [N/mm, N mm/rad] and height of the middle of the contact in the gripper base frame [mm]."""
+    f, body, pose = Fingers(device), Body(*housing(), device), np.eye(4)
+    pose[2, 3] = plug_z
+    sensor, t = f.sensors[0], f.frame(0, -OVERMOLD[1] / 2)
+    gap = body.gap(np.linalg.inv(t) @ pose, sensor)
+    p = sensor.gel.touch(gap, grip)
+    middle = float((p * sensor.gel.u).sum() / p.sum())
+    return sensor.gel.springs(p, gap), float((t @ (middle, sensor.c["size"][1] / 2, 0, 1))[2])
