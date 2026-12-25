@@ -179,22 +179,25 @@ def make_env(out: Path):
     env_cfg.terminations = None  # as the collector: episodes end on the flow, not on env terminations
     from openarm_agent.runtime import multiworld
 
-    if multiworld.one_world_per_env():  # Isaac Lab 3.1: one env is a replicated world too
-        setup, hook = multiworld.per_env_worlds_cfg(env_cfg, n)
+    hook = None
+    if multiworld.one_world_per_env():  # Isaac Lab 3.1: one env is a world of its own too, the task sets them up
+        setup = multiworld.per_env_worlds_cfg(env_cfg, n)
     elif MULTIWORLD:
         setup = multiworld.replicated_cfg(env_cfg, n, visual_color=multiworld.replicated_visual_color(),
                                           light=multiworld.shared_light)
         hook = multiworld.PadFilterHook(n, setup["pad_prim_names"]).register()
+        multiworld.keep_kinematic_pose_history()
+        setup["vbd_kinematic_history_patch"] = True
     else:
         return gym.make(SIM.env_id, cfg=env_cfg).unwrapped
-    multiworld.keep_kinematic_pose_history()
-    setup["vbd_kinematic_history_patch"] = True
     if MULTIWORLD:
         env_cfg.scene.env_spacing = setup["env_spacing"] = args_cli.env_spacing
     env = gym.make(SIM.env_id, cfg=env_cfg).unwrapped
-    hook.check_fired()
+    if hook is not None:
+        hook.check_fired()
     model = multiworld.newton_model(env)
-    setup.update(pad_pairs_added=hook.added, world_count=int(model.world_count),
+    setup.update(pad_pairs_added=hook.added if hook is not None else env.finger_pad_filter_pairs,
+                 world_count=int(model.world_count),
                  pad_check=multiworld.pad_check(model, n, setup["pad_prim_names"]))
     (out / "multiworld.json").write_text(json.dumps(setup, indent=1))
     if setup["world_count"] != n or not setup["pad_check"]["ok"]:
@@ -238,7 +241,8 @@ def choose_motion(obs, flow, pose_offsets, ik) -> tuple[MotionChoice, list | Non
     from openarm_agent.verify.packing_reach import select_motion
 
     return select_motion(ik, start_joints(obs, ik), obs, flow, pose_offsets, BASE_MOTION,
-                         object_key=SPEC.objects["pouch"], side=SPEC.hand, pouch=OBJECT_OF_SKILL.get(flow[0]))
+                         object_key=SPEC.objects["pouch"], side=SPEC.hand, pouch=OBJECT_OF_SKILL.get(flow[0]),
+                         plate_key=SPEC.objects["plate"])
 
 
 def capture_head(backend) -> dict:

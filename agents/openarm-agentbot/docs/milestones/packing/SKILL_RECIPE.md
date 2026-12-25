@@ -30,7 +30,7 @@ same seed again (the report clip) → fresh seeds.
 
 | Part | Transfers as is | Re-measure per pouch |
 |---|---|---|
-| Motion: per-episode motion select (grasp yaw ±30° × path, Pink preview), pinch dwell, paced segments, place clearance, place carry | yes (flow-driven, `runtime/motion_variants.py`; a pick without `pre_target` dwells at the target) | reach coverage of the pouch's own grasp orientation (offline, 300 layouts) |
+| Motion: per-episode motion select (grasp yaw ±30° × path × shift along the bag, Pink preview; fingertips ≥ 5 mm from the tray wall, the place takes the shift back), pinch dwell, paced segments, place clearance, place carry | yes (flow-driven, `runtime/motion_variants.py`; a pick without `pre_target` dwells at the target) | reach coverage of the pouch's own grasp orientation (offline, 300 layouts); how far the grasp may move along the bag (`verify/packing_reach.py` ALONG_*: SATA 28 mm from a 24-pick sweep, others 16 mm from the ±15 mm pose tolerance) |
 | Pinch closure t | no | t vs slip and drop under pose error. Q-Latch: 0.53 slipped under error, 0.56 held. Collector values: SATA tripod 0.565 (more squeezes the coil out), tie bag 0.532 (pads 4 mm into each other) |
 | Pick pose `rel_pose`, pre-target height | no | fingertip start height above the table at the close onset (Q-Latch: success ≤ 14 mm, nominal ~3 mm) |
 | Carry and place | partly | how the bag hangs (Q-Latch centre ~15 cm below the wrist): wall crossing, slip in the pinch, release drop |
@@ -65,6 +65,13 @@ same seed again (the report clip) → fresh seeds.
   5 mm onto its film. Fix (S3): hover + hold 3 cm above the pick before descending (`pick_hover`), open the tripod
   wider (t 0.38 → 0.30, +5 mm per side, pads no lower), and gate the motion select on pad clearance ≥ 3 mm for SATA.
   S3: 22/22 (both failures + 20 fresh), simulator pad clearance ≥ 7.6 mm.
+- **(SATA) Check the fingertips against the tray, over the pinch too.** A re-pick beside the tray put a fingertip on the 20 mm
+  wall, or swept it in while closing; the hand is pushed 2–4 mm and the bag slips (9 of 10 bad re-picks). A gap checked over
+  the descent alone missed the sweep. Fix: ≥ 5 mm for all five fingertips from the descent to the end of the pinch, else move the
+  grasp along the bag and take the shift back in the place. Move before you turn: a grasp turned ≥ 20° and moved ≥ 16 mm
+  pivots the bag 17–107° (24-pick sweep). Isaac Lab 3.1, 12 fault scenes 12/12, admission 50/50 per pouch.
+- **A pick that is wrong on one simulator version can pass on another.** The same grasps on the wall held 5 of 5 on Isaac Lab
+  3.0 and went bad 5 of 13 on 3.1. Look at what the plan touches, not only at whether the bag was held.
 - **(SATA, tie bag) A pad on the bag is a sweep problem, not a landing problem.** With the hover the descent is
   vertical: under S4 pose error SATA pads landed up to 1.7 mm onto the edge and still pinched (20/20), and the thin tie
   bag took pads 12.8 mm onto its film (20/20). The offline gate (believed pose) is therefore conservative; keep it for
@@ -184,7 +191,7 @@ same seed again (the report clip) → fresh seeds.
   in the estimate and grows with distance: 3701's relook plan was 21.8 mm off (tray seen 12.2 / 8.7 mm off in the
   same view) and the thin film was still picked. Check the tray error of the same view before blaming a rule.
 
-### Wrist camera: is the bag in the hand? (graph v3, candidate)
+### Wrist camera: is the bag in the hand? (graph v3)
 
 - **The head places the bag, the wrist answers "in the hand".** The head camera cannot see a bag under the hand: with a
   closed, empty hand it noticed 45 of 82 carry looks, head and wrist together 71 of 82; no held bag read as gone in

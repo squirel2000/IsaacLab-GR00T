@@ -2988,7 +2988,8 @@
     "runner_flags": "--pinch_dwell --motion_select --paced --place_clearance --place_carry",
     "pinch_t": 0.56,
     "pinch_t_source": "collector 0.53 + dclose 0.03 through --pick_sweep (an agentbot override in M3)",
-    "pinch_window": "index-tip start <= 14 mm above the table at the close onset (nominal ~3 mm)"
+    "pinch_window": "index-tip start <= 14 mm above the table at the close onset (nominal ~3 mm)",
+    "tray_gate": "motion_select keeps the five fingertips >= 5 mm from the perceived tray wall over descent and pinch; else it moves the grasp along the bag in 4 mm steps, up to 16 mm, then turns it by 10 deg and moves it (larger turns are moved only when nothing else keeps 2 mm); the place moves back by the same shift (verify/packing_reach.py, runtime/motion_variants.py)"
    },
    "artifact": {},
    "evidence": [
@@ -3069,6 +3070,34 @@
      "carry_max_mm": 3.3,
      "tray_max_mm": 27.2,
      "split": "dev"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
     }
    ],
    "note": "Pinch t 0.56. Success is set by the index-tip start height at the close onset: <= 14 mm above the table pinches, 16-27 mm closes over the pouch (R8 pinch window). Hand-axis yaw swings the tip like a pendulum (-1 deg: +1.87 mm up); a planar pouch-pose error keeps the tip height (R9)."
@@ -3946,6 +3975,34 @@
      "recovered": "tie bag 9914 dropped during the carry, noticed, picked again and placed",
      "lost": "tie bag 9933, three picks closed on nothing and were read so: bag far right (y -326 mm) at +28 deg, right joint1 at its limit, the hand stops 16 mm above the target; the offline preview of the two re-picks called them reachable",
      "split": "admission"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
     }
    ],
    "note": "Head RGB-D pouch / tray poses for planning; deployable (no simulator truth)."
@@ -4370,7 +4427,7 @@
     },
     "others": "as v1, and outside the carry check an instance with a side > 15 mm longer than a first-look bag's is never that bag (a covered or cut bag only shrinks)",
     "hold_cut": "hold check: a confident (>= 0.2) lying instance within 50 mm of where the bag lay that is the target cut short (one side matches, neither longer, long side >= 40 mm), not another bag, is the missed bag",
-    "rim": "home view and re-plan: a target-size instance within 35 mm outside the tray opening has the 40 mm height cap (a bag resting on the tray wall); not in the hold / carry checks",
+    "rim": "home view and re-plan: a target-size instance within half the bag's length + 20 mm (SATA 80, tie bag 75 mm) outside the tray opening has the 40 mm height cap (a bag resting on the tray wall or leaning on its outside); not in the hold / carry checks",
     "tray_memory": "no tray mask in a view, or one that does not measure 100-130 mm: the tray of the last plan look (a fixed fixture)"
    },
    "artifact": {},
@@ -5321,6 +5378,67 @@
      "recovered": "tie bag 9914 dropped during the carry, noticed, picked again and placed",
      "lost": "tie bag 9933, three picks closed on nothing and were read so: bag far right (y -326 mm) at +28 deg, right joint1 at its limit, the hand stops 16 mm above the target; the offline preview of the two re-picks called them reachable",
      "split": "admission"
+    },
+    {
+     "run": "packing_rim_band_offline",
+     "benchmark": "recorded SATA and tie-bag views from home, the tray gate and re-plans with the old (35 mm) and new (half the bag's length + 20 mm) band around the tray",
+     "seeds": "5100-5103,5110-5113,5120-5121,5200-5203,5210-5213,5220-5221,6130-6131,6140-6143,6150,6230-6231,6240-6243,6250,8110-8121,8210-8213,9550-9649,9850-9949",
+     "n": 820,
+     "pass": 820,
+     "passed": true,
+     "gate": "8114 found, no right decision lost",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "perception.pouch_sam3.v2"
+     ],
+     "changed": "3 episodes: 8114 and 6141 (bag leaning on the outside of the wall, 16-19 mm up) now found, 5100 only more candidates",
+     "split": "rerun"
+    },
+    {
+     "run": "packing_tray_gap_sim",
+     "benchmark": "SATA bag, final code, Isaac Lab 3.1, 4 worlds: 8110-8113 with a pick miss / drop faults, 8114-8121 with a drop on the way to the tray",
+     "seeds": "8110-8121",
+     "n": 12,
+     "pass": 12,
+     "passed": true,
+     "gate": "every fault recovered",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "pick.pouch.sata_cable.v2",
+      "graph.collect.packing.sata_cable.v3",
+      "perception.pouch_sam3.v2"
+     ],
+     "before": "the same faults without the tray gap, 3 re-picks: all on the tray wall, one slipped",
+     "turn_deg": "12 picks measured from the lift to the release: 5.7 at most",
+     "split": "dev"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
     }
    ],
    "note": "v1 with per-pouch rules for the SATA cable bag and the cable-tie bag (perception/pouch.py); Q-Latch keeps v1's admitted decisions (0 changes on its cached views)."
@@ -5401,6 +5519,7 @@
     "pinch": "pouch_tripod(t): index / middle t, ring / pinky 1.6, thumb pitch 0.4 t, thumb yaw 1.27; open pattern t 0.30 (open_t; collector 0.38)",
     "pick_hover": "hover + 30-step hold 3 cm above max(pre-target, target), then the slow descent",
     "pad_gate": "motion_select keeps a grasp only when every finger pad's inner edge stays >= 3 mm outside the pouch's short side while the pad is below the pouch top + 5 mm (verify/pad_clearance.py)",
+    "tray_gate": "motion_select keeps the five fingertips >= 5 mm from the perceived tray wall over descent and pinch; else it moves the grasp along the bag in 4 mm steps, up to 28 mm, then turns it by 10 deg and moves it (larger turns are moved only when nothing else keeps 2 mm); the place moves back by the same shift (verify/packing_reach.py, runtime/motion_variants.py)",
     "runner_flags": "--pinch_dwell --motion_select --paced --place_clearance --place_carry --pick_hover"
    },
    "artifact": {},
@@ -5482,6 +5601,84 @@
      "true_pad_clear_mm": "-1.7..+14.4 (|dx| 13.5-14.7 mm gave -1.7..-0.1: a vertical descent onto the edge still pinches; offline had predicted < 3 mm for |dx| >= 10.7)",
      "steps_max": 754,
      "split": "dev"
+    },
+    {
+     "run": "packing_tray_gap_offline",
+     "benchmark": "every recorded SATA pick of 15 runs with re-picks beside the tray (Isaac Lab 3.0 and 3.1) planned again with the tray gap; true gap = fingertips to the simulator's tray wall over descent and pinch",
+     "seeds": "8110-8121",
+     "n": 88,
+     "pass": 88,
+     "passed": true,
+     "gate": "reproduces the fingertips on the tray wall, then no plan with a true gap under 2 mm",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "pick.pouch.sata_cable.v2"
+     ],
+     "result": "true gap 0 mm: 21 picks before, 0 after; under 2 mm: 23 before, 0 after; 34 of 88 plans changed; select_motion 0.13 s median, 7.3 s at most",
+     "admission_data": "306 picks of rounds 1 and 3 (9500-9649, 9800-9949): 6 plans changed, true gap 0 mm 4 before, 3 after (the perceived tray was off or no other grasp in reach)",
+     "split": "dev"
+    },
+    {
+     "run": "packing_sata_shift_sweep",
+     "benchmark": "SATA bag lying flat, first pick forced to a grasp moved along the bag and / or turned, 8 grasps x 3 seeds, Isaac Lab 3.1, 4 worlds",
+     "seeds": "8110,8112,8114,8115,8117-8119,8121",
+     "n": 24,
+     "pass": 11,
+     "passed": false,
+     "gate": "comparison: the bag turns <= 15 deg in the hand from the lift to the release (no admission gate)",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "pick.pouch.sata_cable.v2"
+     ],
+     "turn_deg": "moved 24 mm: 4-10; moved 28 mm: 6-23; turned 10 deg and moved 24 / 28 mm: 4-22 / 7-26; turned 20 deg only: 4-11; turned 20-30 deg and moved 16-24 mm: 17-107 (all 9 over 15)",
+     "used": "order of select_motion: move first, then turn by 10 deg and move; larger turns are moved only when nothing else keeps 2 mm",
+     "split": "dev"
+    },
+    {
+     "run": "packing_tray_gap_sim",
+     "benchmark": "SATA bag, final code, Isaac Lab 3.1, 4 worlds: 8110-8113 with a pick miss / drop faults, 8114-8121 with a drop on the way to the tray",
+     "seeds": "8110-8121",
+     "n": 12,
+     "pass": 12,
+     "passed": true,
+     "gate": "every fault recovered",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "pick.pouch.sata_cable.v2",
+      "graph.collect.packing.sata_cable.v3",
+      "perception.pouch_sam3.v2"
+     ],
+     "before": "the same faults without the tray gap, 3 re-picks: all on the tray wall, one slipped",
+     "turn_deg": "12 picks measured from the lift to the release: 5.7 at most",
+     "split": "dev"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
     }
    ],
    "note": "Only the finger-pad boxes touch a pouch, so a pad that comes down on the 13.5 mm pouch pushes it over. Hover first (the wrist catches up above the pouch), open wider, and select only grasps whose pads clear the pouch's side by >= 3 mm."
@@ -5626,7 +5823,8 @@
     "leave_dz_m": 0.08,
     "pinch_t": 0.532,
     "pinch": "pouch_pinch(t): index 1.6 t, middle / ring / pinky 1.6, thumb pitch 0.58 t, thumb yaw 1.0; open pattern t 0.17",
-    "runner_flags": "--pinch_dwell --motion_select --paced --place_clearance --place_carry"
+    "runner_flags": "--pinch_dwell --motion_select --paced --place_clearance --place_carry",
+    "tray_gate": "motion_select keeps the five fingertips >= 5 mm from the perceived tray wall over descent and pinch; else it moves the grasp along the bag in 4 mm steps, up to 16 mm, then turns it by 10 deg and moves it (larger turns are moved only when nothing else keeps 2 mm); the place moves back by the same shift (verify/packing_reach.py, runtime/motion_variants.py)"
    },
    "artifact": {},
    "evidence": [
@@ -5664,6 +5862,34 @@
      "true_pad_clear_mm": "-12.8..+2.6 (the pads ride over the film)",
      "tray_gate_max_mm": 22.0,
      "split": "dev"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
     }
    ],
    "note": "Collector pinch on the thin (3.5 mm) film bag; S1 20/20 with the Q-Latch M2.3c flags. The pads ride over the film's edge (down to -5 mm side clearance) without pushing it away."
@@ -5746,7 +5972,7 @@
    "slot": "verifier.pouch_in_hand",
    "version": 1,
    "kind": "verifier",
-   "status": "candidate",
+   "status": "admitted",
    "deployable": true,
    "config": {
     "rule": "in_hand when at least 150 measured and 2600 measured + blank pixels lie within 25 mm of the grip point and are not the hand; empty when nothing does; else unsure",
@@ -5995,6 +6221,34 @@
      "recovered": "tie bag 9914 dropped during the carry, noticed, picked again and placed",
      "lost": "tie bag 9933, three picks closed on nothing and were read so: bag far right (y -326 mm) at +28 deg, right joint1 at its limit, the hand stops 16 mm above the target; the offline preview of the two re-picks called them reachable",
      "split": "admission"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
     }
    ],
    "note": "Right wrist camera colour + depth. The hand templates and the D405 noise are simulated: a real hand and camera need their own (verify/wrist_template.py)."
@@ -6004,7 +6258,7 @@
    "slot": "graph.collect.packing",
    "version": 3,
    "kind": "graph",
-   "status": "candidate",
+   "status": "admitted",
    "deployable": true,
    "config": {},
    "artifact": {
@@ -6143,9 +6397,53 @@
      "recovered": "tie bag 9914 dropped during the carry, noticed, picked again and placed",
      "lost": "tie bag 9933, three picks closed on nothing and were read so: bag far right (y -326 mm) at +28 deg, right joint1 at its limit, the hand stops 16 mm above the target; the offline preview of the two re-picks called them reachable",
      "split": "admission"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
+    },
+    {
+     "run": "packing_v3_faults_lab31",
+     "benchmark": "admission code, Isaac Lab 3.1, 4 worlds, Q-Latch and tie bag: 2 nominal, first pick 6 cm beside the bag, hand opened in the carry (SATA: packing_tray_gap_sim)",
+     "seeds": "8010-8013,8210-8213",
+     "n": 8,
+     "pass": 8,
+     "passed": true,
+     "gate": "every fault recovered",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "graph.collect.packing.v3",
+      "graph.collect.packing.tie_bag.v3"
+     ],
+     "seen_by": "6 cm beside: Q-Latch missed at the hold check, tie bag held by its edge; hand opened: the carry check says carried (arm in the way, wrist unsure), the tray gate says outside",
+     "split": "dev"
     }
    ],
-   "note": "Graph v2 with the right wrist camera in the hold and carry checks (verifier.pouch_in_hand.v1). Admission round 1: 50/50 per pouch, one wrong tray-gate decision each (not passed).",
+   "note": "Graph v2 with the right wrist camera in the hold and carry checks (verifier.pouch_in_hand.v1). Admitted 2026-12-24 on round 3 (50 / 50 / 49 of 50, every decision right) on Isaac Lab 3.0; round 1 had one wrong tray-gate decision per pouch, round 2 was stopped. On Isaac Lab 3.1 with the tray gap in the pick: 50 / 50 / 50 of 50, every decision right (2026-12-25).",
    "components": [
     "perception.pouch_sam3.v1",
     "pick.pouch.m2_qlatch.v2",
@@ -6963,7 +7261,7 @@
    "slot": "graph.collect.packing.sata_cable",
    "version": 3,
    "kind": "graph",
-   "status": "candidate",
+   "status": "admitted",
    "deployable": true,
    "config": {},
    "artifact": {
@@ -7102,9 +7400,55 @@
      "recovered": "tie bag 9914 dropped during the carry, noticed, picked again and placed",
      "lost": "tie bag 9933, three picks closed on nothing and were read so: bag far right (y -326 mm) at +28 deg, right joint1 at its limit, the hand stops 16 mm above the target; the offline preview of the two re-picks called them reachable",
      "split": "admission"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
+    },
+    {
+     "run": "packing_tray_gap_sim",
+     "benchmark": "SATA bag, final code, Isaac Lab 3.1, 4 worlds: 8110-8113 with a pick miss / drop faults, 8114-8121 with a drop on the way to the tray",
+     "seeds": "8110-8121",
+     "n": 12,
+     "pass": 12,
+     "passed": true,
+     "gate": "every fault recovered",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "pick.pouch.sata_cable.v2",
+      "graph.collect.packing.sata_cable.v3",
+      "perception.pouch_sam3.v2"
+     ],
+     "before": "the same faults without the tray gap, 3 re-picks: all on the tray wall, one slipped",
+     "turn_deg": "12 picks measured from the lift to the release: 5.7 at most",
+     "split": "dev"
     }
    ],
-   "note": "Graph v2 with the right wrist camera in the hold and carry checks (verifier.pouch_in_hand.v1). Admission round 1: 50/50 per pouch, one wrong tray-gate decision each (not passed).",
+   "note": "Graph v2 with the right wrist camera in the hold and carry checks (verifier.pouch_in_hand.v1). Admitted 2026-12-24 on round 3 (50 / 50 / 49 of 50, every decision right) on Isaac Lab 3.0; round 1 had one wrong tray-gate decision per pouch, round 2 was stopped. On Isaac Lab 3.1 with the tray gap in the pick: 50 / 50 / 50 of 50, every decision right (2026-12-25).",
    "components": [
     "perception.pouch_sam3.v2",
     "pick.pouch.sata_cable.v2",
@@ -7998,7 +8342,7 @@
    "slot": "graph.collect.packing.tie_bag",
    "version": 3,
    "kind": "graph",
-   "status": "candidate",
+   "status": "admitted",
    "deployable": true,
    "config": {},
    "artifact": {
@@ -8137,9 +8481,53 @@
      "recovered": "tie bag 9914 dropped during the carry, noticed, picked again and placed",
      "lost": "tie bag 9933, three picks closed on nothing and were read so: bag far right (y -326 mm) at +28 deg, right joint1 at its limit, the hand stops 16 mm above the target; the offline preview of the two re-picks called them reachable",
      "split": "admission"
+    },
+    {
+     "run": "packing_v3_admission_lab31",
+     "benchmark": "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+     "seeds": "6300-6449",
+     "n": 150,
+     "pass": 150,
+     "passed": true,
+     "gate": ">= 48/50 per pouch, every decision right",
+     "report": "agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md",
+     "pins": [
+      "verifier.pouch_in_hand.v1",
+      "graph.collect.packing.v3",
+      "graph.collect.packing.sata_cable.v3",
+      "graph.collect.packing.tie_bag.v3",
+      "perception.pouch_sam3.v1",
+      "perception.pouch_sam3.v2",
+      "pick.pouch.m2_qlatch.v2",
+      "pick.pouch.sata_cable.v2",
+      "pick.pouch.tie_bag.v1"
+     ],
+     "per_pouch": "50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+     "wrist": "hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+     "plan_xy_err_mm": "median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+     "grasps": "145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+     "slip": "7 bags slid > 25 mm in the closed hand while it was lowered over the tray (SATA 6366, 6382, 6387; tie bag 6409, 6429, 6432, 6447), all landed in the tray; 2 of 149 in packing_v3_admission_r3 (Fisher p 0.17)",
+     "centre_mm": "bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)",
+     "split": "admission"
+    },
+    {
+     "run": "packing_v3_faults_lab31",
+     "benchmark": "admission code, Isaac Lab 3.1, 4 worlds, Q-Latch and tie bag: 2 nominal, first pick 6 cm beside the bag, hand opened in the carry (SATA: packing_tray_gap_sim)",
+     "seeds": "8010-8013,8210-8213",
+     "n": 8,
+     "pass": 8,
+     "passed": true,
+     "gate": "every fault recovered",
+     "report": "agents/openarm-agentbot/var/runs/packing/lab31_official/README.md",
+     "pins": [
+      "graph.collect.packing.v3",
+      "graph.collect.packing.tie_bag.v3"
+     ],
+     "seen_by": "6 cm beside: Q-Latch missed at the hold check, tie bag held by its edge; hand opened: the carry check says carried (arm in the way, wrist unsure), the tray gate says outside",
+     "split": "dev"
     }
    ],
-   "note": "Graph v2 with the right wrist camera in the hold and carry checks (verifier.pouch_in_hand.v1). Admission round 1: 50/50 per pouch, one wrong tray-gate decision each (not passed).",
+   "note": "Graph v2 with the right wrist camera in the hold and carry checks (verifier.pouch_in_hand.v1). Admitted 2026-12-24 on round 3 (50 / 50 / 49 of 50, every decision right) on Isaac Lab 3.0; round 1 had one wrong tray-gate decision per pouch, round 2 was stopped. On Isaac Lab 3.1 with the tray gap in the pick: 50 / 50 / 50 of 50, every decision right (2026-12-25).",
    "components": [
     "perception.pouch_sam3.v2",
     "pick.pouch.tie_bag.v1",

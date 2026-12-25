@@ -6,7 +6,7 @@ Kind: graph
 | --- | --- | --- | --- | --- |
 | graph.collect.packing.tie_bag.v1 | candidate | False | 2300-2319 | — |
 | graph.collect.packing.tie_bag.v2 | admitted | True | 3600-3607, 3620-3621, 3630-3631, 3640-3641, 3650-3651, 3700-3707, 3720-3721, 3730-3731, 3740-3741, 3750-3751 | 9100-9299, 9400-9449 |
-| graph.collect.packing.tie_bag.v3 | candidate | True | 6030-6031, 6040-6043, 6050, 6130-6131, 6140-6143, 6150, 6230-6231, 6240-6243, 6250 | 9500-9649, 9800-9949 |
+| graph.collect.packing.tie_bag.v3 | admitted | True | 6030-6031, 6040-6043, 6050, 6130-6131, 6140-6143, 6150, 6230-6231, 6240-6243, 6250, 8010-8013, 8210-8213 | 6300-6449, 9500-9649, 9800-9949 |
 
 **Pipelines**
 
@@ -21,22 +21,24 @@ Kind: graph
 CAN_RECOVER: —
 <!-- /card:gen:header -->
 
-Review: reviewed (Ting-Ying, 2026-12-10)
+Review: reviewed (Ting-Ying, 2026-12-25)
 
 ## Judging
 Success = the bag ends in the tray (Chebyshev distance to the tray centre < 60.5 mm, 0-50 mm above the floor). Every node outcome is also scored against the simulator (analyze_perceived.py): a hold 'held' is wrong if the bag did not rise, 'lost' is wrong while the bag is still on the table. Admission gate: >= 48/50 per pouch on fresh seeds with frozen code AND every decision right; round 1 met the rate (tie bag 49/50) but not the decision clause [ev:packing_pouch_admission]; round 2 50/50 with two wrong decisions [ev:packing_pouch_admission_r2]; round 3 after the tray memory met both: 50/50, every decision right [ev:packing_pouch_admission_r3].
+
+v3 (head + right wrist camera in the hold and carry checks, verifier.pouch_in_hand.v1): admitted on Isaac Lab 3.0 with 49/50, every decision right (9933: far right at +28 deg, right joint1 at its limit) [ev:packing_v3_admission_r3]; on Isaac Lab 3.1, with the tray gap in the pick, 50/50, every decision right [ev:packing_v3_admission_lab31].
 
 ## Flow
 plan (one head-camera look, perception.pouch_sam3.v2 -> pouch + tray poses) -> if no bag: relook (open hand, home pose (0.10, -0.32, 0.85), look again; still none -> end_lost) -> pick (pick.pouch.tie_bag.v1) -> hold_check (is the bag still lying where it was, also as a piece cut short by the hand: missed -> re-pick) -> carry (dropped = seen lying on the table in two looks in a row) -> place (place.tray.tie_bag.v1) -> home -> tray_gate (in_tray -> done; outside -> re-pick). Recovery: up to 3 picks and 2 places; a drop into the tray ends done; a bag not found ends lost. Only the head camera's RGB-D and its nominal pose are inputs; the simulator poses are logged for scoring only [ev:packing_pouch_s7].
 
 ## Verified parameters
 <!-- card:gen:params -->
-Version: graph.collect.packing.tie_bag.v2
+Version: graph.collect.packing.tie_bag.v3
 
 | Section | Key | Value |
 | --- | --- | --- |
-| artifact | graph | "registry/graph_collect_packing_tie_bag_v2.json" |
-| artifact | md5 | "8ee5f71cbf480c3b2751d08ec88d3589" |
+| artifact | graph | "registry/graph_collect_packing_tie_bag_v3.json" |
+| artifact | md5 | "dbb1aee23df6641c62bb5a0cb57ec6b6" |
 <!-- /card:gen:params -->
 14 nodes, 23 edges (graph v2 + relook). Budget MAX_PICK_ATTEMPTS 3, MAX_PLACE_ATTEMPTS 2, max 2400 env steps. Runner flags: --pinch_dwell --motion_select --paced --place_clearance --place_carry --perception sam3 (SAM3 server :8114).
 
@@ -50,7 +52,8 @@ CAN_RECOVER: —
 - Reset DR put the resting right hand over a near-right bag: first look lost (S7 3701); fixed by the relook from home, success in round 2 [ev:packing_pouch_s7] [ev:packing_pouch_s7_r2].
 - Place 15 cm off onto the Q-Latch: SAM3 merged both bags into one 95.4 x 107.8 mm instance -> lost (S7 r2 3751); known limit of the injected place miss [ev:packing_pouch_s7_r2].
 - The film bag turns in the pinch on long carries (S8 9211: ~70 deg over 316 mm) and can come down on the tray wall (61.1 mm from the centre); the tray-wall band now finds it for the re-pick [ev:packing_pouch_admission] [ev:packing_pouch_s8_offline]. S8 r3 9442: on the wall at 61.9 mm -> tray gate outside -> re-pick -> in the tray [ev:packing_pouch_admission_r3].
-- The film bag slides in the pinch on the fast lateral move toward the tray: 6 of 152 S8 carries > 20 mm, one drop under the forearm (S8 r2 9277), unseen by the carry check; the tray gate catches it from home. A fix is a motion change (slower lateral move or deeper pinch) [ev:packing_pouch_admission_r2] [ev:packing_pouch_s8r2_offline] [ev:packing_pouch_admission_r3].
+- The film bag slides in the pinch on the fast lateral move toward the tray: 6 of 152 S8 carries > 20 mm, one drop under the forearm (S8 r2 9277), unseen by the carry check; the tray gate catches it from home. A fix is a motion change (slower lateral move or deeper pinch) [ev:packing_pouch_admission_r2] [ev:packing_pouch_s8r2_offline] [ev:packing_pouch_admission_r3]. On Isaac Lab 3.1 4 of 50 let go in the closed hand while it was lowered over the tray (6409, 6429, 6432, 6447), all landed in it; 6442 lay 50.2 mm from the centre, the limit is 60.5 [ev:packing_v3_admission_lab31].
+- v3 on Isaac Lab 3.1: a hand opened in the carry is not seen by the carry check (the arm hides the bag, the wrist is unsure), the tray gate finds the bag outside and it is picked again [ev:packing_v3_faults_lab31].
 
 ## Typical cost
 S8 round 1 tie bag: wall median 166 s per nominal episode, 589-748 env steps; round 3 wall median 164 s, 586-731 env steps for first-time successes, 1264 with one re-pick; SAM3 ~0.4 s per look; no LLM tokens [ev:packing_pouch_admission] [ev:packing_pouch_admission_r3].
@@ -85,6 +88,8 @@ S8 round 1 tie bag: wall median 166 s per nominal episode, 589-748 env steps; ro
 | packing_in_hand_confirm | rerun | [6041, 6042, 6043, 6050, 6140, 6141, 6143, 6150, 6240, 6242, 6243, 6250] | 12/12 | True | every fault recovered | agents/openarm-agentbot/var/runs/packing/m3_skills/in_hand/README.md |
 | packing_in_hand_loop2 | dev | [6030, 6031, 6040, 6041, 6042, 6043, 6050, 6130, 6131, 6140, 6141, 6142, 6143, 6150, 6230, 6231, 6240, 6241, 6242, 6243, 6250] | 19/21 | False | every fault recovered, no wrong wrist answer | agents/openarm-agentbot/var/runs/packing/m3_skills/in_hand/README.md |
 | packing_v3_admission | admission | "9500-9649" | 150/150 | False | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_v3/SUMMARY.md |
+| packing_v3_admission_lab31 | admission | "6300-6449" | 150/150 | True | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md |
 | packing_v3_admission_r3 | admission | "9800-9949" | 149/150 | True | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_v3r3/SUMMARY.md |
 | packing_v3_confirm | rerun | "9536,9583,9649" | 3/3 | True | every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_v3r2/STATUS |
+| packing_v3_faults_lab31 | dev | "8010-8013,8210-8213" | 8/8 | True | every fault recovered | agents/openarm-agentbot/var/runs/packing/lab31_official/README.md |
 <!-- /card:gen:evidence -->

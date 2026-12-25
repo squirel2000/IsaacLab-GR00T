@@ -17,13 +17,10 @@ Physics on 3.0 (replicated_cfg, PadFilterHook, pad_check)
 
 Physics on 3.1 (one_world_per_env, per_env_worlds_cfg)
     Every env is a Newton world of its own, one env too (InteractiveSceneCfg.replicate_physics is ignored), and the
-    Newton builder is built while the scene is created, each asset from its own prim. The task's prestartup filter
-    therefore never reaches the model, not even with one env. Prestartup terms are allowed, so per_env_worlds_cfg()
-    keeps the term and lets it add the pairs to the builder; the colour randomizer needs no replacement.
-    Isaac Lab 3.1 imports a deformable only when its prim carries a deformable-body API schema. The pouch USDs are bare
-    TetMeshes (3.0 took them), so per_env_worlds_cfg() has the spawner add the schema (deformable_spawner).
-    3.1 lights each world by its own light, so shared_light() is for 3.0 only. The kinematic-history problem is still
-    there on Newton 1.9: without keep_kinematic_pose_history() 0 of 8 nominal Q-Latch episodes lifted the bag (12-24).
+    builder is built while the scene is created, each asset from its own prim. From abcca013 on the task itself copes
+    with that: PackingScene0Env filters the pads in a builder hook, FingerPadTrackingAction writes them without a solver
+    reset (keep_solver_history), the pouches are declared deformable, gravity compensation is off and each world has its
+    own light. Nothing is patched there; per_env_worlds_cfg() only refuses a task without these.
 
 Execution (Lockstep, EnvSlot)
     Every env runs the ordinary single-env episode code (RoboAPI, PackingGraph, traces) in its own greenlet against
@@ -200,45 +197,26 @@ def replicated_cfg(env_cfg, num_envs: int, pad_term: str = PAD_TERM, visual_colo
             "removed_terms": [pad_term], "dropped_visual_dr": dropped, "replicated_visual_color": swapped}
 
 
-def deformable_spawner(spawn):
-    """The asset's spawn function, plus Newton's deformable-body schema on what it spawned (the token Isaac Lab 3.1
-    itself applies, NewtonManager.setup_deformable_body); its meshes and materials stay as authored."""
-    def spawn_deformable(prim_path, cfg, *args, **kwargs):
-        from pxr import Usd
-
-        prim = spawn(prim_path, cfg, *args, **kwargs)
-        for p in Usd.PrimRange(prim):
-            if p.GetTypeName() == "TetMesh":
-                p.AddAppliedSchema("PhysicsVolumeDeformableSimAPI")
-        prim.AddAppliedSchema("PhysicsDeformableBodyAPI")
-        return prim
-
-    return spawn_deformable
-
-
-def per_env_worlds_cfg(env_cfg, num_envs: int, pad_term: str = PAD_TERM) -> tuple[dict, "PadFilterHook"]:
-    """Isaac Lab 3.1: make the task's pad filter act on the Newton builder. Returns the changes and the hook that tells
-    whether the filter ran. The task's own light and colour randomizers stay: 3.1 lights each world by its own light
-    (shared_light there leaves every world but the first dark)."""
-    term = getattr(env_cfg.events, pad_term, None)
-    if term is None or term.mode != "prestartup":
-        raise ValueError(f"env cfg has no prestartup event term {pad_term!r}")
-    hook = PadFilterHook(num_envs, list(term.params["prim_names"]))
-    set_event_func(term, hook.prestartup_term())
+def per_env_worlds_cfg(env_cfg, num_envs: int, pad_term: str = PAD_TERM) -> dict:
+    """Isaac Lab 3.1: N worlds of the task as it is; returns the settings the skills rely on. Raises ValueError when the
+    task lacks one of them (each was measured to break the pinch or to change the arm's sag)."""
+    tracking = env_cfg.actions.finger_pad_tracking
+    missing = []
+    if getattr(event_func(getattr(env_cfg.events, pad_term, None)), "__name__", "") != "require_finger_pad_filter":
+        missing.append(f"events.{pad_term} (pads filtered in the Newton builder)")
+    if not getattr(tracking, "keep_solver_history", False):
+        missing.append("actions.finger_pad_tracking.keep_solver_history")
+    if env_cfg.actions.arm_action_cfg.enable_gravity_compensation:
+        missing.append("actions.arm_action_cfg.enable_gravity_compensation=False")
+    if missing:
+        raise ValueError(f"packing scene 0 of this Isaac Lab 3.1 checkout is older than abcca013, it has no {', '.join(missing)}")
     env_cfg.scene.num_envs = int(num_envs)
-    # 3.0 zeroes this term on a fixed base, 3.1 applies it: off keeps the arm lag the skills were measured with
-    env_cfg.actions.arm_action_cfg.enable_gravity_compensation = False
-    deformables = [name for name, asset in vars(env_cfg.scene).items() if type(asset).__name__ == "DeformableObjectCfg"]
-    for name in deformables:
-        spawn = getattr(env_cfg.scene, name).spawn
-        spawn.func = deformable_spawner(spawn.func)
-    return {"num_envs": int(num_envs), "one_world_per_env": True, "pad_prim_names": hook.prim_names,
-            "builder_pad_filter": pad_term, "arm_gravity_compensation": False, "deformable_schema": deformables}, hook
+    pads = [getattr(env_cfg.scene, name).prim_path.rsplit("/", 1)[-1] for name in tracking.pads]
+    return {"num_envs": int(num_envs), "one_world_per_env": True, "pad_prim_names": pads}
 
 
 class PadFilterHook:
-    """Adds the pad pairs to the Newton builder: a MODEL_INIT callback on 3.0 (register before the env is made), the
-    function of the task's prestartup term on 3.1."""
+    """Isaac Lab 3.0: adds the pad pairs to the Newton builder in a MODEL_INIT callback (register before the env is made)."""
 
     ORDER = -1000  # before the assets' own MODEL_INIT callbacks: the builder as the prestartup event would see it
 
@@ -263,12 +241,6 @@ class PadFilterHook:
         if builder is None:
             raise RuntimeError("MODEL_INIT without a Newton builder: the pad filter cannot be added")
         self._add(builder)
-
-    def prestartup_term(self):
-        def filter_pads_in_builder(env, env_ids, prim_names):
-            self._add(env.sim.backend_manager.builder)
-
-        return filter_pads_in_builder
 
     def _add(self, builder):
         self.added = add_pad_pairs(builder, self.roots, self.prim_names)

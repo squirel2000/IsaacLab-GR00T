@@ -5,7 +5,7 @@ Kind: grasp
 | Version | Status | Deployable | dev seeds | admission seeds |
 | --- | --- | --- | --- | --- |
 | pick.pouch.m2_qlatch.v1 | retired | True | 2000-2099 | — |
-| pick.pouch.m2_qlatch.v2 | admitted | True | 2060-2139, 3020-3039 | — |
+| pick.pouch.m2_qlatch.v2 | admitted | True | 2060-2139, 3020-3039 | 6300-6449 |
 
 **Pipelines**
 
@@ -22,7 +22,7 @@ Kind: grasp
 CAN_RECOVER: —
 <!-- /card:gen:header -->
 
-Review: reviewed (Ting-Ying, 2026-12-10)
+Review: reviewed (Ting-Ying, 2026-12-25)
 
 ## Judging
 Success is the pouch ending in the tray (pouch-centre Chebyshev distance to the tray centre <= 60.5 mm). For the pick: the pouch rises with the hand (lift >= 20 mm) and stays in the pinch through the carry; failure classes are no lift (missed or partial pinch), drop (slip > 30 mm after the lift) and off tray. The deciding quantity is the index-tip start height at the close onset (last step at the open level): <= 14 mm above the table pinches, 16-27 mm closes over the pouch. [ev:packing_r7]
@@ -30,6 +30,7 @@ Nominal start is about 3 mm, with the tips pressing on the 7.5 mm pouch. [ev:pac
 
 ## Flow
 From the pouch pose (node centroid and planar-PCA yaw; x along the short axis signed toward env +x, z up): approach 12 cm above the target, pre-target 1 cm above it with the open pattern (t 0.31), then descend. The 30-step closing ramp (t 0.31 to 0.56) starts mid-descent, about 6 mm below the pre-target; the pinch dwells before the lift, then leaves 8 cm up and hands over to place.tray. Each episode's grasp yaw and approach path come from motion_select (offline Pink preview of grasp yaw +-30 deg x path). Closing drags the pouch skin together, the pouch arches between the tips and is caught. [ev:packing_m2_3d]
+Beside the tray the five fingertips must also stay >= 5 mm from the perceived tray wall over the descent and the pinch. When the plain grasp does not, motion_select moves it along the bag in 4 mm steps up to 16 mm, then turns it 10 deg and moves it; larger turns come unmoved, and moved only when nothing else keeps 2 mm. The place moves back by the same shift, so the bag lands on the same spot [ev:packing_tray_gap_offline] [ev:packing_sata_shift_sweep]. The Q-Latch limit comes from the +-15 mm pose tolerance [ev:packing_r9]; the shift itself has not run on this bag.
 
 ## Verified parameters
 <!-- card:gen:params -->
@@ -47,6 +48,7 @@ Version: pick.pouch.m2_qlatch.v2
 | config | pre_target_dz_m | 0.01 |
 | config | runner_flags | "--pinch_dwell --motion_select --paced --place_clearance --place_carry" |
 | config | target_rel_pose | {"euler_xyz_deg": [-104.329, 35.918, -8.3], "pos_m": [-0.08964, 0.00607, 0.14633]} |
+| config | tray_gate | "motion_select keeps the five fingertips >= 5 mm from the perceived tray wall over descent and pinch; else it moves the grasp along the bag in 4 mm steps, up to 16 mm, then turns it by 10 deg and moves it (larger turns are moved only when nothing else keeps 2 mm); the place moves back by the same shift (verify/packing_reach.py, runtime/motion_variants.py)" |
 <!-- /card:gen:params -->
 Tolerance at pinch t 0.56: planar pouch-pose error dx, dy +-15 mm and yaw +-10 deg 40/40 [ev:packing_r9]; hand-frame half range (dx, dy <= 7.5 mm, dz -3..+6 mm, hand-axis rotations <= 5 deg) 40/40 [ev:packing_r8]; full range (+-15 mm, dz -6..+12 mm, +-10 deg) 34/40. [ev:packing_r7]
 Index-tip height sensitivity: hand-axis yaw -1 deg gives +1.87 mm (the hand z axis is nearly horizontal, along the pouch's long axis, and the tip is 186 mm off it), dz 1:1, roll 0.17 and pitch 0.37 mm/deg, planar pouch-frame error 0.
@@ -181,4 +183,5 @@ safety:
 | packing_r7 | dev | "2060-2099" | 34/40 | False | stress sweep, no gate (maps the success region) | agents/openarm-agentbot/docs/milestones/packing/PLAN.md |
 | packing_r8 | dev | "2060-2099" | 40/40 | True | M3b perception budget candidate: all episodes pass | agents/openarm-agentbot/docs/milestones/packing/PLAN.md |
 | packing_r9 | dev | "2060-2099" | 40/40 | True | M3b perception budget candidate: all episodes pass | agents/openarm-agentbot/docs/milestones/packing/PLAN.md |
+| packing_v3_admission_lab31 | admission | "6300-6449" | 150/150 | True | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md |
 <!-- /card:gen:evidence -->

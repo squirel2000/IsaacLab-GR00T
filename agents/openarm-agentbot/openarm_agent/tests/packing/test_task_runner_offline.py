@@ -262,6 +262,52 @@ def test_yaw_offset_rotates_the_virtual_pouch():
     assert np.isclose(quat.yaw_deg(both[3:7]), 15.0, atol=1e-9)
 
 
+def test_along_shift_moves_the_grasp_and_lands_the_pouch_in_the_same_place():
+    from openarm_agent.runtime.motion_variants import MotionChoice, plan_motion
+
+    obs = packing_obs(pouch_yaw_deg=20.0)
+    flow = PACKING_SCENE_0.tasks()[0]["flow"]
+    pouch = quat.to_rotation(obs["scene_obs"]["target_pouch_pose"].array[0][3:7])
+    for yaw in (0.0, 30.0):
+        plans = [plan_motion(obs, flow, collector_initial_poses(obs), ENV_ID, None,
+                             MotionChoice(pinch_dwell=True, yaw_offset_deg=yaw, along_m=s), "target_pouch_pose")
+                 for s in (0.0, 0.012)]
+        hand = [{lab["step"]: np.asarray(wp["right_eef"], float) for wp, lab in zip(w, l) if lab["index"] == 2}
+                for w, l, _ in plans]
+        pick, place = ([h[step] for h in hand] for step in flow[:2])
+        np.testing.assert_allclose(pick[1][:3] - pick[0][:3], pouch.apply([0.0, 0.012, 0.0]), atol=1e-9)
+        # the pouch held at the pick, carried to the place by either hand pose, ends at the same position
+        landed = [pl[:3] - (quat.to_rotation(pl[3:7]) * quat.to_rotation(pi[3:7]).inv()).apply(pi[:3])
+                  for pi, pl in zip(pick, place)]
+        np.testing.assert_allclose(landed[0], landed[1], atol=1e-9)
+
+
+def test_select_motion_moves_the_grasp_off_the_tray_wall():
+    from openarm_agent.runtime.motion_variants import MotionChoice
+    from openarm_agent.verify import packing_reach as PR
+    from openarm_agent.verify.ik_replay import ArmIK, POSTURE
+    from openarm_agent.verify.pad_clearance import TRAY_GAP_MIN_MM
+
+    ik = ArmIK()
+    q0 = np.asarray(POSTURE, float)
+    fk = ik.fk(q0)
+    eef = {k: fk[k] for k in ("left_eef_pos", "left_eef_quat", "right_eef_pos", "right_eef_quat")}
+    flow = PACKING_SCENE_0.tasks()[0]["flow"]
+    base = MotionChoice(pinch_dwell=True)
+    pouch = [0.23, -0.20, 0.598, *quat.identity()]
+    # slide the tray along the pouch until its wall is under the nominal fingertips
+    for dy in np.arange(0.06, 0.12, 0.004):
+        obs = PR.make_obs(pouch, [0.23, -0.20 + dy, 0.5974, *quat.identity()], eef)
+        nominal = PR.preview(ik, q0, obs, flow, None, base, plate_key="plate_pose")
+        if nominal["tray_gap_mm"] == 0.0:
+            break
+    assert nominal["tray_gap_mm"] == 0.0 and not nominal["feasible"]
+    assert "tray_gap_mm" not in PR.preview(ik, q0, obs, flow, None, base)  # only with the tray pose
+    choice, previews = PR.select_motion(ik, q0, obs, flow, None, base, plate_key="plate_pose")
+    assert choice != base and previews[-1]["choice"] == choice.as_dict()
+    assert previews[-1]["feasible"] and previews[-1]["tray_gap_mm"] >= TRAY_GAP_MIN_MM
+
+
 def test_pinch_dwell_arrives_open_then_closes_in_place():
     from openarm_agent.runtime.motion_variants import DWELL_INDEX, MotionChoice, apply_pinch_dwell, plan_motion
 
@@ -445,3 +491,25 @@ def test_open_t_override_patches_the_release_pattern_and_restores_it():
         assert C.FINGER_PATTERNS[release] == O6.pouch_tripod(0.30)
         assert C.FINGER_PATTERNS["sata_cable_tripod"] == O6.pouch_tripod(0.565)
     assert C.FINGER_PATTERNS[release] == before
+
+
+def test_a_turned_grasp_is_shifted_only_when_nothing_else_clears_the_wall(monkeypatch):
+    from openarm_agent.runtime.motion_variants import MotionChoice
+    from openarm_agent.verify import packing_reach as PR
+
+    def run(gap):
+        def preview(ik, q, obs, flow, off, c, *args, **kwargs):
+            p = {"pick_mm": 0.0, "pick_deg": 0.0, "place_mm": 0.0, "j1_margin_rad": 0.5, "choice": c.as_dict(),
+                 "tray_gap_mm": gap(c.yaw_offset_deg, round(c.along_m * 1000))}
+            return {**p, "feasible": PR.is_feasible(p)}
+
+        monkeypatch.setattr(PR, "preview", preview)
+        c, previews = PR.select_motion(None, None, None, None, None, MotionChoice(), pouch="sata_cable", plate_key="plate_pose")
+        assert previews[-1]["choice"] == c.as_dict()
+        return c.yaw_offset_deg, round(c.along_m * 1000)
+
+    assert run(lambda yaw, mm: 9.0) == (0.0, 0)
+    assert run(lambda yaw, mm: 6.0 if mm <= -20 else 0.0) == (0.0, -20)
+    assert run(lambda yaw, mm: 6.0 if yaw == -10 and mm == -28 or yaw == -20 and mm else 0.0) == (-10.0, -28)
+    assert run(lambda yaw, mm: 6.0 if yaw == -20 and mm else 3.0 if yaw == -10 and mm == -28 else 0.0) == (-10.0, -28)
+    assert run(lambda yaw, mm: 6.0 if yaw == -20 and mm == -16 else 1.0 if yaw == -10 else 0.0) == (-20.0, -16)

@@ -4,7 +4,7 @@ Kind: verifier
 
 | Version | Status | Deployable | dev seeds | admission seeds |
 | --- | --- | --- | --- | --- |
-| verifier.pouch_in_hand.v1 | candidate | True | 5000-5003, 5010-5013, 5020-5021, 5100-5103, 5110-5113, 5120-5121, 5200-5203, 5210-5213, 5220-5221, 6000-6002, 6010-6013, 6030-6031, 6040-6043, 6050, 6130-6131, 6140-6143, 6150, 6230-6231, 6240-6243, 6250 | 9500-9670, 9800-9949 |
+| verifier.pouch_in_hand.v1 | admitted | True | 5000-5003, 5010-5013, 5020-5021, 5100-5103, 5110-5113, 5120-5121, 5200-5203, 5210-5213, 5220-5221, 6000-6002, 6010-6013, 6030-6031, 6040-6043, 6050, 6130-6131, 6140-6143, 6150, 6230-6231, 6240-6243, 6250 | 6300-6449, 9500-9670, 9800-9949 |
 
 **Pipelines**
 
@@ -19,7 +19,7 @@ Kind: verifier
 CAN_RECOVER: —
 <!-- /card:gen:header -->
 
-Review: draft
+Review: reviewed (Ting-Ying, 2026-12-24)
 
 ## Judging
 In the hand: at least 150 measured pixels, and 2600 measured + blank pixels, lie within 25 mm of the grip point and are not the hand. Empty: nothing does, and SAM3 sees no plastic bag there. Everything else, and a hand whose fingers moved more than 0.07 rad since the hold check, is unsure and the head camera decides [ev:packing_in_hand_offline]. In the two complete admission runs (300 episodes) no wrong answer in 609 looks; four held Q-Latch bags the head camera read as missed were kept [ev:packing_v3_admission] [ev:packing_v3_admission_r3].
@@ -137,6 +137,7 @@ safety:
 | packing_in_hand_loop2 | dev | [6030, 6031, 6040, 6041, 6042, 6043, 6050, 6130, 6131, 6140, 6141, 6142, 6143, 6150, 6230, 6231, 6240, 6241, 6242, 6243, 6250] | 19/21 | False | every fault recovered, no wrong wrist answer | agents/openarm-agentbot/var/runs/packing/m3_skills/in_hand/README.md |
 | packing_in_hand_offline | dev | [5000, 5001, 5002, 5003, 5010, 5011, 5012, 5013, 5020, 5021, 5100, 5101, 5102, 5103, 5110, 5111, 5112, 5113, 5120, 5121, 5200, 5201, 5202, 5203, 5210, 5211, 5212, 5213, 5220, 5221, 6000, 6001, 6002, 6010, 6011, 6012, 6013, 6030, 6031, 6040, 6041, 6042, 6043, 6050, 6130, 6131, 6140, 6141, 6142, 6143, 6150, 6230, 6231, 6240, 6241, 6242, 6243, 6250] | 595/608 | True | no held bag read as gone | agents/openarm-agentbot/var/runs/packing/m3_skills/in_hand/README.md |
 | packing_v3_admission | admission | "9500-9649" | 150/150 | False | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_v3/SUMMARY.md |
+| packing_v3_admission_lab31 | admission | "6300-6449" | 150/150 | True | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md |
 | packing_v3_admission_r2 | admission | "9650-9670" | 20/21 | False | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_v3r2/STATUS |
 | packing_v3_admission_r3 | admission | "9800-9949" | 149/150 | True | >= 48/50 per pouch, every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_v3r3/SUMMARY.md |
 | packing_v3_confirm | rerun | "9536,9583,9649" | 3/3 | True | every decision right | agents/openarm-agentbot/var/runs/packing/m3_skills/pouch_admission_v3r2/STATUS |

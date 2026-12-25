@@ -17,6 +17,8 @@ Variants (``MotionChoice``):
   the start orientation (move over the pouch, then turn the wrist).
 - ``yaw_coupling`` k and ``yaw_offset_deg`` d: plan the grasp in a virtual pouch frame whose yaw is k * yaw + d
   (rotation about the pouch's vertical axis through its centroid; the pinch point stays on the pouch).
+- ``along_m`` s: the grasp moves s along the pouch's long side (its y axis), so that no fingertip comes down on the tray
+  wall; the place moves with it, the pouch lands where it would have.
 - ``pinch_dwell``: reach the pick target with the hand still open, then close it while the arm holds the target
   (a stationary grasp segment), as a person stops before pinching.
 
@@ -71,6 +73,7 @@ class MotionChoice:
     place_clearance: bool = False
     place_carry: bool = False
     pick_hover: bool = False
+    along_m: float = 0.0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -118,12 +121,14 @@ class _PoseRow:
         return self.row.copy()
 
 
-def planning_obs(obs, object_key: str, yaw_coupling: float, yaw_offset_deg: float = 0.0):
-    """Shallow obs copy whose scene_obs[object_key] yaw is k * yaw + offset (the env is untouched)."""
-    if yaw_coupling == 1.0 and yaw_offset_deg == 0.0:
+def planning_obs(obs, object_key: str, yaw_coupling: float, yaw_offset_deg: float = 0.0, along_m: float = 0.0):
+    """Shallow obs copy whose scene_obs[object_key] is moved ``along_m`` along the object's own y axis and has the yaw
+    k * yaw + offset (the env is untouched)."""
+    if yaw_coupling == 1.0 and yaw_offset_deg == 0.0 and along_m == 0.0:
         return obs
     row = getattr(obs["scene_obs"][object_key], "torch", obs["scene_obs"][object_key])
     pose = np.asarray(row[0].cpu().numpy(), float).copy()
+    pose[:3] += quat.to_rotation(pose[3:7]).apply([0.0, along_m, 0.0])
     pose[3:7] = virtual_yaw_quat(pose[3:7], yaw_coupling, yaw_offset_deg)
     return {**obs, "scene_obs": {**obs["scene_obs"], object_key: _PoseRow(pose)}}
 
@@ -198,12 +203,24 @@ def apply_pick_hover(waypoints: list, labels: list, pick_step: str, side: str = 
     return waypoints[:i + 1] + [hover, hold] + waypoints[i + 1:], labels[:i + 1] + new_labels + labels[i + 1:]
 
 
+def apply_along_place(waypoints: list, labels: list, pick_step: str, place_step: str, pouch_quat, along_m: float,
+                      side: str = "right"):
+    """Move the place step by the grasp's shift along the pouch, turned with the hand from the pick to the place."""
+    key = f"{side}_eef"
+    pick, place = (quat.to_rotation(waypoints[_index_of(labels, s, 2)][key][3:7]) for s in (pick_step, place_step))
+    move = (place * pick.inv() * quat.to_rotation(pouch_quat)).apply([0.0, along_m, 0.0])
+    out = [{**wp, key: np.r_[np.asarray(wp[key][:3], float) + move, np.asarray(wp[key][3:7], float)]}
+           if lab["step"] == place_step else wp for wp, lab in zip(waypoints, labels)]
+    return out, labels
+
+
 def plan_motion(obs, flow, initial_poses, env_id, pose_offsets, choice: MotionChoice,
                 object_key: str | None, side: str = "right"):
     """(waypoints, labels, plan_obs) of a flow under a motion choice; the runner and the offline preview share it."""
     from openarm_agent.runtime.trace import flow_waypoints
 
-    plan_obs = obs if object_key is None else planning_obs(obs, object_key, choice.yaw_coupling, choice.yaw_offset_deg)
+    plan_obs = obs if object_key is None else planning_obs(obs, object_key, choice.yaw_coupling, choice.yaw_offset_deg,
+                                                           choice.along_m)
     waypoints, labels = flow_waypoints(plan_obs, flow, initial_poses, env_id, effective_offsets(pose_offsets, choice))
     waypoints, labels = apply_approach_path(waypoints, labels, flow[0], choice.approach_path, side=side)
     if choice.pick_hover:
@@ -212,4 +229,8 @@ def plan_motion(obs, flow, initial_poses, env_id, pose_offsets, choice: MotionCh
         waypoints, labels = apply_pinch_dwell(waypoints, labels, flow[0], side=side)
     if choice.place_carry and len(flow) > 1:
         waypoints, labels = apply_place_carry(waypoints, labels, flow[1], side=side)
+    if choice.along_m and len(flow) > 1:
+        row = getattr(obs["scene_obs"][object_key], "torch", obs["scene_obs"][object_key])  # its real yaw, no offset
+        waypoints, labels = apply_along_place(waypoints, labels, flow[0], flow[1], row[0].cpu().numpy()[3:7],
+                                              choice.along_m, side=side)
     return waypoints, labels, plan_obs
