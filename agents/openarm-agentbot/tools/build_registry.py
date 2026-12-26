@@ -13,6 +13,7 @@ AGENT = Path(__file__).resolve().parents[1]
 ROOT = AGENT / "var"
 sys.path.insert(0, str(AGENT))
 from openarm_agent.registry.skill_registry import Registry  # noqa: E402
+from openarm_agent.runtime.packing_graph import graph_versions  # noqa: E402
 
 RUNS = "runs"
 OUT = AGENT / "registry/registry.json"
@@ -52,16 +53,21 @@ RUN_SPLITS = {
                   packing_r12_round2 packing_m3b_rules_offline packing_r12_confirm
                   packing_sata_s1 packing_sata_s2_offline packing_sata_s3 packing_tie_s1 packing_pouch_signals_s1 packing_tie_s4 packing_sata_s4
                   packing_pouch_perception_s4_offline packing_pouch_s7 packing_pouch_s7_offline packing_pouch_s7_r2
-                  packing_in_hand_offline packing_in_hand_loop2""",
+                  packing_in_hand_offline packing_in_hand_loop2
+                  packing_sata_shift_sweep packing_tray_gap_offline packing_tray_gap_sim packing_v3_faults_lab31
+                  packing_v4_faults_lab31 packing_sata_lean_offline packing_sata_lean_sim""",
         "admission": """r3f_fresh_base r3f_fresh_r2 m13_dep_base m13_dep_r2 m15_fresh m3_fresh_g5v1
                         m4_fresh_v2 m5_fresh_llm p4b_verify m14_fresh_base m14_fresh_r2 r1216_v4_fresh
                         packing_m3b_admission packing_m3b_admission_replay packing_pouch_rules_qlatch_admission_replay
                         packing_pouch_admission packing_pouch_admission_r2 packing_pouch_admission_r3
-                        packing_v3_admission packing_v3_admission_r2 packing_v3_admission_r3""",
+                        packing_v3_admission packing_v3_admission_r2 packing_v3_admission_r3
+                        packing_v3_admission_lab31 packing_v4_admission_lab31""",
         "rerun": """m4_imp_b_v2 m5_imp_b_llm m4_imp_c_v2 m5_imp_c_llm m3_inj_nearmat_g5v2
                     m3_inj_ontable_g5v2 m3_fresh_g5v2 packing_pouch_s8_offline packing_pouch_s8_confirm
                     packing_pouch_s8r2_offline packing_pouch_s8r2_confirm packing_in_hand_confirm
-                    packing_v3_tray_offline packing_v3_confirm packing_v3_other_bag
+                    packing_v3_tray_offline packing_v3_confirm packing_v3_other_bag packing_rim_band_offline
+                    packing_sata_early_slide_offline packing_sata_early_slide_sim packing_tie_early_slide_offline
+                    packing_tie_early_slide_sim
                     r1216_v3_fresh r1216_v3_imp_c r1216_v3_imp_b r1216_v4_imp_c r1216_v4_imp_b""",
         "calibration": "m13_a2_calib r1216_pour_check",
         "other": "give_ups",
@@ -464,6 +470,14 @@ PK_STRESS = "stress sweep, no gate (maps the success region)"
 PK_BUDGET = "M3b perception budget candidate: all episodes pass"
 PK_PICK1, PK_PICK2, PK_PLACE = "pick.pouch.m2_qlatch.v1", "pick.pouch.m2_qlatch.v2", "place.tray.v1"
 PK_FLAGS = "--pinch_dwell --motion_select --paced --place_clearance --place_carry"
+
+
+def tray_gate(shift_mm):
+    return ("motion_select keeps the five fingertips >= 5 mm from the perceived tray wall over descent and pinch; else it moves the "
+            f"grasp along the bag in 4 mm steps, up to {shift_mm} mm, then turns it by 10 deg and moves it (larger turns are moved only "
+            "when nothing else keeps 2 mm); the place moves back by the same shift (verify/packing_reach.py, runtime/motion_variants.py)")
+
+
 QLATCH_PICK = {"phase": "right_m2_qlatch_pinch (gr00t_script SKILLS, IsaacLab 1c38b4d, unmodified)",
                "target_rel_pose": {"pos_m": [-0.08964, 0.00607, 0.14633], "euler_xyz_deg": [-104.329, 35.918, -8.3]},
                "pre_target_dz_m": 0.01, "approach_dz_m": 0.12, "leave_dz_m": 0.08,
@@ -495,7 +509,8 @@ PACKING_NODES = [
     node(PK_PICK2, "grasp", "admitted",
          {**QLATCH_PICK, "pinch_t": 0.56,
           "pinch_t_source": "collector 0.53 + dclose 0.03 through --pick_sweep (an agentbot override in M3)",
-          "pinch_window": "index-tip start <= 14 mm above the table at the close onset (nominal ~3 mm)"}, [
+          "pinch_window": "index-tip start <= 14 mm above the table at the close onset (nominal ~3 mm)",
+          "tray_gate": tray_gate(16)}, [
         ev("packing_m2_3d", "Packing M2.3d nominal pick + place, fresh seeds, DR on", "2100-2139", 40, 40, True,
            PK_GATE, PK_PLAN, [PK_PLACE]),
         ev("packing_r7", "R7: R6's pose deltas at pinch t 0.56 (paired with R6)", "2060-2099", 40, 34, False,
@@ -602,6 +617,7 @@ PK_CONF = ev("packing_r12_confirm", "R12 fixes (other-bag-seen rule, table exten
 PK_M3S = "runs/packing/m3_skills"
 PK_POSE_P2 = "perception.pouch_sam3.v2"
 PK_V_IN_HAND = "verifier.pouch_in_hand.v1"
+PK_GRAPHS4 = ["graph.collect.packing.sata_cable.v4", "graph.collect.packing.tie_bag.v4"]
 PK_GRAPHS3 = ["graph.collect.packing.v3", "graph.collect.packing.sata_cable.v3", "graph.collect.packing.tie_bag.v3"]
 PK_V3_ADM = ev("packing_v3_admission", "graph v3 (head D435i + right wrist D405, both with sensor noise), 50 fresh seeds "
                "per pouch, nominal, DR on, code frozen", "9500-9649", 150, 150, False,
@@ -665,6 +681,107 @@ PK_V3_OTHER = ev("packing_v3_other_bag", "recorded hold and carry views of the 2
                         "hand) caught at the hold check in both runs",
                  simulation="fired once, Isaac Lab 3.1, 4 worlds, 8012: SATA bag in the hand, the hold check said missed, the "
                             "regrasp placed the right bag; a rerun on 3.0 closed on nothing")
+PK_L31 = "runs/packing/lab31_official"
+PK_GAP_OFF = ev("packing_tray_gap_offline", "every recorded SATA pick of 15 runs with re-picks beside the tray (Isaac Lab 3.0 and 3.1) "
+                "planned again with the tray gap; true gap = fingertips to the simulator's tray wall over "
+                "descent and pinch", "8110-8121", 88, 88, True,
+                "reproduces the fingertips on the tray wall, then no plan with a true gap under 2 mm",
+                f"{PK_L31}/README.md", ["pick.pouch.sata_cable.v2"],
+                result="true gap 0 mm: 21 picks before, 0 after; under 2 mm: 23 before, 0 after; 34 of 88 plans changed; select_motion "
+                       "0.13 s median, 7.3 s at most",
+                admission_data="306 picks of rounds 1 and 3 (9500-9649, 9800-9949): 6 plans changed, true gap 0 mm 4 before, 3 after "
+                               "(the perceived tray was off or no other grasp in reach)")
+PK_SHIFT = ev("packing_sata_shift_sweep", "SATA bag lying flat, first pick forced to a grasp moved along the bag and / or turned, 8 grasps x "
+              "3 seeds, Isaac Lab 3.1, 4 worlds", "8110,8112,8114,8115,8117-8119,8121", 24, 11, False,
+              "comparison: the bag turns <= 15 deg in the hand from the lift to the release (no admission gate)",
+              f"{PK_L31}/README.md", ["pick.pouch.sata_cable.v2"],
+              turn_deg="moved 24 mm: 4-10; moved 28 mm: 6-23; turned 10 deg and moved 24 / 28 mm: 4-22 / 7-26; turned 20 deg only: 4-11; "
+                       "turned 20-30 deg and moved 16-24 mm: 17-107 (all 9 over 15)",
+              used="order of select_motion: move first, then turn by 10 deg and move; larger turns are moved only when nothing else keeps 2 mm")
+PK_RIM_OFF = ev("packing_rim_band_offline", "recorded SATA and tie-bag views from home, the tray gate and re-plans with the old (35 mm) and new "
+                "(half the bag's length + 20 mm) band around the tray", "5100-5103,5110-5113,5120-5121,5200-5203,5210-5213,5220-5221,6130-6131,6140-6143,6150,"
+                "6230-6231,6240-6243,6250,8110-8121,8210-8213,9550-9649,9850-9949",
+                820, 820, True, "8114 found, no right decision lost", f"{PK_L31}/README.md", [PK_POSE_P2],
+                changed="3 episodes: 8114 and 6141 (bag leaning on the outside of the wall, 16-19 mm up) now found, 5100 only more candidates")
+PK_GAP_SIM = ev("packing_tray_gap_sim", "SATA bag, final code, Isaac Lab 3.1, 4 worlds: 8110-8113 with a pick miss / drop faults, 8114-8121 with "
+                "a drop on the way to the tray", "8110-8121", 12, 12, True, "every fault recovered", f"{PK_L31}/README.md",
+                ["pick.pouch.sata_cable.v2", PK_GRAPHS3[1], PK_POSE_P2],
+                before="the same faults without the tray gap, 3 re-picks: all on the tray wall, one slipped",
+                turn_deg="12 picks measured from the lift to the release: 5.7 at most")
+PK_EARLY = "runs/packing/lab31_early/README.md"
+PK_SLIP_SATA = ev("packing_sata_early_slide_offline", "the 50 SATA picks of packing_v3_admission_lab31 replayed without robot and cameras "
+                  "(same soft bag, pads on their recorded paths), closure t 0.565 against 0.53", "6350-6399", 50, 50, True,
+                  "reproduces the early slides, then no bag slides more than 15 mm before the release", PK_EARLY, ["pick.pouch.sata_cable.v3"],
+                  slide_mm="median 3.3, p90 11.1, max 39.6, 3 over 25 -> median 1.3, p90 2.3, max 5.9",
+                  window="t 0.515-0.545 holds the 12 worst picks (<= 6.8 mm); 0.555 still 37 mm, 0.495 up to 86 mm")
+PK_SLIP_SEEDS_SATA = ev("packing_sata_early_slide_sim", "the SATA picks that slid most in packing_v3_admission_lab31 again with closure 0.53, "
+                        "Isaac Lab 3.1, 4 worlds", "6363,6366,6378,6381,6382,6387,6392,6398", 8, 8, True,
+                        "no bag slides more than 15 mm before the release", PK_EARLY, ["pick.pouch.sata_cable.v3"],
+                        slide_mm="6382 64.7 -> 1.8, 6366 36.5 -> 5.9, 6387 32.2 -> 2.4, 6378 29.3 -> 2.0; the others 6.6-16.7 -> 1.3-2.5")
+PK_LEAN_OFF = ev("packing_sata_lean_offline", "a dropped SATA bag with one end on the tray wall: the 4 recorded second picks replayed without robot "
+                 "and cameras (same soft bag dropped onto the wall, pads on their recorded paths), planned at the flat height and at the height "
+                 "from the perceived bag and tray", "8112,8118,8121", 4, 4, True,
+                 "reproduces 8121, then no bag slides more than 15 mm, also with the height 3 mm off", PK_EARLY,
+                 ["pick.pouch.sata_cable.v3", PK_POSE_P2],
+                 flat="8121 slides 64 mm and turns 174 deg (simulator 44 mm, 86 deg); the other three hold, 3-7 mm",
+                 at_height="hand 7.9-13.9 mm higher: max slide 5.2 mm, max turn 5 deg; height 3 mm off: 4.6 mm, 15 deg",
+                 window="hand 6-16 mm higher holds all four; 18 mm loses 8121",
+                 flat_bag="a flat bag with the hand 5 mm too high: 2 of 20 over 25 mm; 9 mm: 15 of 20",
+                 height_error_mm="19 of 282 recorded picks have the wall under the coil, 9.6-15.9 mm up in the simulator: rule on the camera estimate -0.4 to +2.4",
+                 admission="0 mm on the 50 SATA picks of packing_v4_admission_lab31: their plans do not change")
+PK_LEAN_SIM = ev("packing_sata_lean_sim", "SATA bag with the height of a leaning bag, Isaac Lab 3.1, 4 worlds: 8110-8113 with a pick miss / drop faults, "
+                 "8114-8121 with a drop on the way to the tray, 8130-8149 with the hand opened 48-53 steps after the lift, so that the bag can land on "
+                 "the tray wall", "8110-8121,8130-8149", 32, 31, False, "every fault recovered", PK_EARLY,
+                 ["pick.pouch.sata_cable.v3", PK_POSE_P2, PK_GRAPHS4[0]],
+                 leaning="4 re-picks of a leaning bag (8112, 8132, 8138, 8144), hand 10.3-13.6 mm higher: none lost, slide 1.5-4.3 mm, turn 2-4 deg",
+                 before="same grasp at the flat height, 8110-8121 and 8142-8149: 19/20, 4 leaning bags, slide 4.5, 5.4, 18.6 (8144, now 3.4) and "
+                        "44.4 mm (8121, lost)",
+                 failure="8146: the bag fell onto the tie bag; SAM3 segments both as one 73 x 146 mm instance, no size test passes -> not found "
+                         "(known limit of perception.pouch_sam3, not the grasp)")
+PK_SLIP_TIE = ev("packing_tie_early_slide_offline", "the 50 tie-bag picks of packing_v3_admission_lab31 replayed without robot and cameras "
+                 "(same soft bag, pads on their recorded paths), old and new hand pose", "6400-6449", 50, 50, True,
+                 "reproduces the early slides, then the film moves less than 15 mm between the pads in every pick", PK_EARLY,
+                 ["pick.pouch.tie_bag.v2"],
+                 film_slip_mm="median 7.1, p90 60.8, 13 over 15 -> median 5.4, p90 8.2, max 13.2",
+                 film_to_edge_mm="held film to the nearest long edge: median 6.1 -> 24.3",
+                 bag_moved_over_25_mm="5 -> 2 (25.3 and 25.5: the free end of the sheet swings)",
+                 window="2 mm up with 4, 8 or 12 deg roll: 50 of 50 held after the lift; 0, 3 and 4 mm up with 8 deg: 1-2 not held")
+PK_SLIP_SEEDS_TIE = ev("packing_tie_early_slide_sim", "the tie-bag picks that slid most in packing_v3_admission_lab31 again with the new hand "
+                       "pose, Isaac Lab 3.1, 4 worlds", "6409,6417,6427,6429,6430,6432,6447,6449", 8, 8, True,
+                       "no bag moves more than 25 mm in the hand before the release", PK_EARLY, ["pick.pouch.tie_bag.v2"])
+PK_PICKS31 = [PK_PICK2, "pick.pouch.sata_cable.v2", "pick.pouch.tie_bag.v1"]
+PK_V3_ADM31 = ev("packing_v3_admission_lab31", "graph v3 with the tray gap (grasp moved along the bag) and the wider band around the tray; 50 "
+                 "fresh seeds per pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen",
+                 "6300-6449", 150, 150, True, ">= 48/50 per pouch, every decision right",
+                 f"{PK_M3S}/pouch_admission_lab31/SUMMARY.md", [PK_V_IN_HAND, *PK_GRAPHS3, PK_POSE_P, PK_POSE_P2, *PK_PICKS31],
+                 per_pouch="50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+                 wrist="hold 133 in_hand, 17 unsure (tie bag); carry 140 in_hand, 10 unsure; the head camera decided those",
+                 plan_xy_err_mm="median 3.0 / 5.1 / 2.9, max 9.0 / 12.6 / 8.7",
+                 grasps="145 of 150 not turned, not moved; SATA 6366 turned -20 deg and moved -28 mm, 6387 turned -10; tie bag 3 turned 20",
+                 slip="9 bags slid > 25 mm in the closed hand before it opened (SATA 6366, 6378, 6382, 6387; tie bag 6409, 6429, "
+                      "6430, 6432, 6447), all landed in the tray; 3 of 149 in packing_v3_admission_r3 (Fisher p 0.14)",
+                 centre_mm="bag to tray centre: median 10.2, max 50.2 (tie bag 6442; the limit is 60.5)")
+PK_V3_FLT31 = ev("packing_v3_faults_lab31", "admission code, Isaac Lab 3.1, 4 worlds, Q-Latch and tie bag: 2 nominal, first pick 6 cm beside the "
+                 "bag, hand opened in the carry (SATA: packing_tray_gap_sim)", "8010-8013,8210-8213", 8, 8, True, "every fault recovered",
+                 f"{PK_L31}/README.md", PK_GRAPHS3[::2],
+                 seen_by="6 cm beside: Q-Latch missed at the hold check, tie bag held by its edge; hand opened: the carry check says "
+                         "carried (arm in the way, wrist unsure), the tray gate says outside")
+PK_V4_FLT31 = ev("packing_v4_faults_lab31", "graph v4 admission code (no height for a leaning bag yet), Isaac Lab 3.1, 4 worlds: 8110-8113 and "
+                 "8210-8213 with 2 nominal, first pick 6 cm beside the bag, hand opened in the carry; 8114-8121 with a drop on the way to the tray",
+                 "8110-8121,8210-8213", 16, 15, False, "every fault recovered", PK_EARLY,
+                 ["pick.pouch.sata_cable.v3", "pick.pouch.tie_bag.v2", *PK_GRAPHS4],
+                 failure="8121: the dropped SATA bag leaned on the tray wall, was pinched by its lower edge, turned 86 deg over the tray and fell "
+                         "outside it; fixed by packing_sata_lean_offline / packing_sata_lean_sim")
+PK_V4_ADM31 = ev("packing_v4_admission_lab31", "graph v4: the SATA and tie-bag picks that keep the bag until the release; 50 fresh seeds per "
+                 "pouch, nominal, DR on, depth noise on both cameras, 4 worlds, Isaac Lab 3.1 (abcca013), code frozen", "6450-6549", 100, 100,
+                 True, ">= 48/50 per pouch, every decision right", f"{PK_M3S}/pouch_admission_v4/SUMMARY.md",
+                 [PK_V_IN_HAND, "pick.pouch.sata_cable.v3", "place.tray.sata_cable.v1", "pick.pouch.tie_bag.v2", "place.tray.tie_bag.v1",
+                  PK_POSE_P, PK_POSE_P2, *PK_GRAPHS4],
+                 per_pouch="50/50 each, all with the first pick; no hold, carry or tray-gate decision against the simulator",
+                 slide_mm="SATA median 1.9, p90 3.1, max 4.1 (graph v3: 64.7); tie bag 3.5, 11.1, max 20.7 (44.0)",
+                 over_25_mm="0 of 100 (graph v3 on 6350-6449: 9 of 100; Fisher p = 0.003)",
+                 wrist="SATA: hold and carry 50 / 50 in_hand; tie bag: hold 31, carry 32 in_hand, the others unsure; the head camera decided those",
+                 grasps="98 of 100 not turned, not moved; SATA 6483 moved -8 mm, 6484 turned 10 deg")
 PACKING_M3B_NODES = [
     node(PK_POSE_P, "perception", "admitted",
          {"prompt": "smallest plastic bag (SAM3 segment_all) + visible footprint 50 x 81 mm +-10 / 14",
@@ -675,7 +792,7 @@ PACKING_M3B_NODES = [
                     "seen elsewhere in the view (non-target size, footprint +-15 mm, score >= 0.2); the carry check "
                     "always excludes", "table_extent_m": {"x": [0.1314, 0.5886], "y": [-0.89, 0.89]},
           "loose_fallback": "25-70 x 45-110 mm"},
-         [PK_REPLAY, PK_R11, PK_ADM, PK_R12, PK_RULES, PK_ADM_REPLAY, PK_CONF, PK_V3_TRAY, PK_V3_CONF, PK_V3_ADM3],
+         [PK_REPLAY, PK_R11, PK_ADM, PK_R12, PK_RULES, PK_ADM_REPLAY, PK_CONF, PK_V3_TRAY, PK_V3_CONF, PK_V3_ADM3, PK_V3_ADM31],
          "Head RGB-D pouch / tray poses for planning; deployable (no simulator truth).", deployable=True),
     node(PK_V_LIFT_P, "verifier", "admitted", {"rule": "missed when the bag still lies within 5 cm of where it was planned"},
          [PK_R11, PK_ADM, PK_R12], "A missed bag hidden under the hand reads as held; the carry check then sees it on the table.",
@@ -724,6 +841,7 @@ def packing_graph_node():
 PK_M2 = "runs/packing/m2_sim_prior"
 SATA_PICK1, SATA_PICK2, SATA_PLACE = "pick.pouch.sata_cable.v1", "pick.pouch.sata_cable.v2", "place.tray.sata_cable.v1"
 TIE_PICK, TIE_PLACE = "pick.pouch.tie_bag.v1", "place.tray.tie_bag.v1"
+SATA_PICK3, TIE_PICK2 = "pick.pouch.sata_cable.v3", "pick.pouch.tie_bag.v2"  # grasps that keep the bag until the release
 SATA_FLAGS = PK_FLAGS + " --pick_hover"
 TRIPOD = "pouch_tripod(t): index / middle t, ring / pinky 1.6, thumb pitch 0.4 t, thumb yaw 1.27"
 PINCH = "pouch_pinch(t): index 1.6 t, middle / ring / pinky 1.6, thumb pitch 0.58 t, thumb yaw 1.0"
@@ -914,12 +1032,16 @@ PACKING_POUCH_NODES = [
           "hold_cut": "hold check: a confident (>= 0.2) lying instance within 50 mm of where the bag lay that is the "
                       "target cut short (one side matches, neither longer, long side >= 40 mm), not another bag, "
                       "is the missed bag",
-          "rim": "home view and re-plan: a target-size instance within 35 mm outside the tray opening has the 40 mm "
-                 "height cap (a bag resting on the tray wall); not in the hold / carry checks",
+          "rim": "home view and re-plan: a target-size instance within half the bag's length + 20 mm (SATA 80, tie bag 75 mm) "
+                 "outside the tray opening has the 40 mm height cap (a bag resting on the tray wall or leaning on its outside); "
+                 "not in the hold / carry checks",
           "tray_memory": "no tray mask in a view, or one that does not measure 100-130 mm: the tray of the last plan look "
-                         "(a fixed fixture)"},
+                         "(a fixed fixture)",
+          "lean": "SATA cable bag with the tray wall under its long middle line, within 59.5 mm of its centre (the coil's half length): "
+                  "the coil stays straight, wall top 20 mm, other end on the table -> height and slope of the bag; else the flat height"},
          [PK_PERC_S4, PK_POUCH_S7, PK_POUCH_S7_OFF, PK_POUCH_S7R2, PK_POUCH_ADM_EQ, PK_POUCH_S8, PK_POUCH_S8_OFF,
-          PK_POUCH_S8C, PK_POUCH_S8R2, PK_POUCH_S8R2_OFF, PK_POUCH_S8R2C, PK_POUCH_S8R3, PK_V3_TRAY, PK_V3_CONF, PK_V3_ADM3],
+          PK_POUCH_S8C, PK_POUCH_S8R2, PK_POUCH_S8R2_OFF, PK_POUCH_S8R2C, PK_POUCH_S8R3, PK_V3_TRAY, PK_V3_CONF, PK_V3_ADM3,
+          PK_RIM_OFF, PK_GAP_SIM, PK_V3_ADM31, PK_LEAN_OFF, PK_LEAN_SIM],
          "v1 with per-pouch rules for the SATA cable bag and the cable-tie bag (perception/pouch.py); Q-Latch keeps "
          "v1's admitted decisions (0 changes on its cached views).", deployable=True),
     node(SATA_PICK1, "grasp", "retired", {**SATA_SKILL, "pinch": f"{TRIPOD}; open pattern t 0.38",
@@ -931,20 +1053,38 @@ PACKING_POUCH_NODES = [
           "pick_hover": "hover + 30-step hold 3 cm above max(pre-target, target), then the slow descent",
           "pad_gate": "motion_select keeps a grasp only when every finger pad's inner edge stays >= 3 mm outside the "
                       "pouch's short side while the pad is below the pouch top + 5 mm (verify/pad_clearance.py)",
-          "runner_flags": SATA_FLAGS},
-         [PK_SATA_S2, PK_SATA_S3, PK_SATA_S4],
+          "tray_gate": tray_gate(28), "runner_flags": SATA_FLAGS},
+         [PK_SATA_S2, PK_SATA_S3, PK_SATA_S4, PK_GAP_OFF, PK_SHIFT, PK_GAP_SIM, PK_V3_ADM31],
          "Only the finger-pad boxes touch a pouch, so a pad that comes down on the 13.5 mm pouch pushes it over. "
          "Hover first (the wrist catches up above the pouch), open wider, and select only grasps whose pads clear the "
          "pouch's side by >= 3 mm."),
+    node(SATA_PICK3, "grasp", "admitted",
+         {**SATA_SKILL, "pinch_t": 0.53, "open_t": 0.30, "pinch": f"{TRIPOD}; open pattern t 0.30 (open_t; collector 0.38)",
+          "pick_hover": "hover + 30-step hold 3 cm above max(pre-target, target), then the slow descent",
+          "pad_gate": "motion_select keeps a grasp only when every finger pad's inner edge stays >= 3 mm outside the "
+                      "pouch's short side while the pad is below the pouch top + 5 mm (verify/pad_clearance.py)",
+          "tray_gate": tray_gate(28),
+          "lean": "bag leaning on the tray wall: the hand goes to the perceived height (perception.pouch_sam3.v2), a grasp moved along the "
+                  "bag follows its slope; the place is unchanged (runtime/motion_variants.py)",
+          "runner_flags": SATA_FLAGS},
+         [PK_SLIP_SATA, PK_SLIP_SEEDS_SATA, PK_V4_ADM31, PK_V4_FLT31, PK_LEAN_OFF, PK_LEAN_SIM],
+         "v2 closed less (t 0.53, was 0.565). At 0.565 the 59 mm of film between the pads is pushed into an arch; the thumb pad "
+         "faces 29 deg upward, so the arch creeps up its face and jumps off the top, mostly as the descent starts."),
     node(SATA_PLACE, "place", "admitted",
          {"phase": "right_tray_sata_cable_place (gr00t_script SKILLS)", "pouch": "sata_cable",
           "target_rel_pose_plate": {"pos_m": [-0.09415, 0.00458, 0.17549], "euler_xyz_deg": [-90.862, 35.855, -9.245]},
           **TRAY_PLACE, "runner_flags": SATA_FLAGS}, [PK_SATA_S1, PK_SATA_S3, PK_SATA_S4],
          "Q-Latch's place (carry >= 8 cm above the target with a 30-step hold, vertical descent, paced) unchanged; "
          "pinch midpoint 2.2 cm above the tray floor."),
-    node(TIE_PICK, "grasp", "admitted", TIE_SKILL, [PK_TIE_S1, PK_TIE_S4],
+    node(TIE_PICK, "grasp", "admitted", {**TIE_SKILL, "tray_gate": tray_gate(16)}, [PK_TIE_S1, PK_TIE_S4, PK_V3_ADM31],
          "Collector pinch on the thin (3.5 mm) film bag; S1 20/20 with the Q-Latch M2.3c flags. The pads ride over "
          "the film's edge (down to -5 mm side clearance) without pushing it away."),
+    node(TIE_PICK2, "grasp", "admitted",
+         {**TIE_SKILL, "target_rel_pose": {"pos_m": [-0.10732, 0.00654, 0.14105], "euler_xyz_deg": [-103.361, 29.838, -8.535]},
+          "tray_gate": tray_gate(16)}, [PK_SLIP_TIE, PK_SLIP_SEEDS_TIE, PK_V4_ADM31, PK_V4_FLT31],
+         "v1 with the hand 2 mm higher and rolled 8 deg about the bag's long axis (index side up, pivot at the pinch). v1 swept "
+         "both long edges together and held each by 4-8 mm of film; the arch between them pulled an edge out. v2 holds one "
+         "sheet about 24 mm inside the edge."),
     node(TIE_PLACE, "place", "admitted",
          {"phase": "right_tray_tie_bag_place (gr00t_script SKILLS)", "pouch": "tie_bag",
           "target_rel_pose_plate": {"pos_m": [-0.0804, 0.0061, 0.1826], "euler_xyz_deg": [-104.858, 37.741, -9.369]},
@@ -968,7 +1108,7 @@ PK_IH_CONF = ev("packing_in_hand_confirm", "loop2's 12 fault seeds again with th
                 [6000 + 100 * t + s for t, ss in enumerate(((41, 42, 43, 50), (40, 41, 43, 50), (40, 42, 43, 50))) for s in ss],
                 12, 12, True, "every fault recovered", f"{PK_M3S}/in_hand/README.md", PK_GRAPHS3)
 PACKING_IN_HAND_NODES = [
-    node(PK_V_IN_HAND, "verifier", "candidate",
+    node(PK_V_IN_HAND, "verifier", "admitted",
          {"rule": "in_hand when at least 150 measured and 2600 measured + blank pixels lie within 25 mm of the grip point "
                   "and are not the hand; empty when nothing does; else unsure",
           "colour": "SAM3 'plastic bag' over the grip point turns empty into unsure",
@@ -976,7 +1116,7 @@ PACKING_IN_HAND_NODES = [
                       "dropped needs 2 looks in a row",
           "other_bag": "the head sees the target on the table with score >= 0.2, within 25 mm of where it was planned, while the "
                        "wrist sees a bag in the hand: the hand holds another bag (hold: missed; carry: dropped)"},
-         [PK_IH_OFF, PK_IH_LOOP2, PK_IH_CONF, PK_V3_ADM, PK_V3_CONF, PK_V3_ADM2, PK_V3_OTHER, PK_V3_ADM3],
+         [PK_IH_OFF, PK_IH_LOOP2, PK_IH_CONF, PK_V3_ADM, PK_V3_CONF, PK_V3_ADM2, PK_V3_OTHER, PK_V3_ADM3, PK_V3_ADM31, PK_V4_ADM31],
          "Right wrist camera colour + depth. The hand templates and the D405 noise are simulated: a real hand and camera "
          "need their own (verify/wrist_template.py).", deployable=True,
          artifact={"templates": "openarm_agent/perception/assets"}),
@@ -992,14 +1132,18 @@ def packing_pouch_graph_nodes():
              2: "Graph v2 (head camera; deployable) with this pouch's pick and place, perception v2 (per-pouch "
                 "rules) and the relook: a first look that finds no bag is repeated once from the home pose.",
              3: "Graph v2 with the right wrist camera in the hold and carry checks (verifier.pouch_in_hand.v1). "
-                "Admission round 1: 50/50 per pouch, one wrong tray-gate decision each (not passed)."}
+                "Admitted 2026-12-24 on round 3 (50 / 50 / 49 of 50, every decision right) on Isaac Lab 3.0; round 1 had one "
+                "wrong tray-gate decision per pouch, round 2 was stopped. On Isaac Lab 3.1 with the tray gap in the pick: 50 / 50 / 50 "
+                "of 50, every decision right (2026-12-25).",
+             4: "Graph v3 with a pick that keeps the bag until the release (pick.pouch.sata_cable.v3, pick.pouch.tie_bag.v2). "
+                "Admitted 2026-12-26 on Isaac Lab 3.1: 50/50 per pouch, every decision right, 0 of 100 bags slid over 25 mm."}
     for pouch in ("", "sata_cable", "tie_bag"):
-        for v in (1, 2, 3):
+        for v in graph_versions(pouch or 'm2_qlatch'):
             path = GRAPH_DIR / f"graph_collect_packing{pouch and '_' + pouch}_v{v}.json"
             if not path.exists() or (not pouch and v < 3):  # Q-Latch v1 / v2: packing_graph_node, packing_graph2_node
                 continue
             g = json.loads(path.read_text())
-            status = "admitted" if v == 2 else "candidate"  # v2: card reviewed 2026-12-10; v1 uses simulator poses
+            status = "candidate" if v == 1 else "admitted"  # cards reviewed: v2 2026-12-10, v3 2026-12-24, v4 2026-12-26; v1: simulator poses
             out.append(node(g["id"], "graph", status, {}, GRAPH_EVIDENCE.get(g["id"], []), notes[v],
                             deployable=g["deployable"],
                             artifact={"graph": f"registry/{path.name}", "md5": hashlib.md5(path.read_bytes()).hexdigest()},
@@ -1014,7 +1158,11 @@ GRAPH_EVIDENCE = {"graph.collect.packing.tie_bag.v1": [PK_TIE_S4], "graph.collec
                   "graph.collect.packing.sata_cable.v2": [PK_POUCH_S7, PK_POUCH_S7_OFF, PK_POUCH_S7R2, PK_POUCH_S8,
                                                           PK_POUCH_S8_OFF, PK_POUCH_S8C, PK_POUCH_S8R2,
                                                           PK_POUCH_S8R2_OFF, PK_POUCH_S8R2C],
-                  **{g: [PK_IH_LOOP2, PK_IH_CONF, PK_V3_ADM, PK_V3_CONF, PK_V3_ADM3] for g in PK_GRAPHS3}}
+                  **{g: [PK_IH_LOOP2, PK_IH_CONF, PK_V3_ADM, PK_V3_CONF, PK_V3_ADM3, PK_V3_ADM31] for g in PK_GRAPHS3},
+                  **{g: [PK_V4_ADM31, PK_V4_FLT31] for g in PK_GRAPHS4}}
+GRAPH_EVIDENCE[PK_GRAPHS4[0]].append(PK_LEAN_SIM)
+for _g, _e in zip(PK_GRAPHS3, (PK_V3_FLT31, PK_GAP_SIM, PK_V3_FLT31)):
+    GRAPH_EVIDENCE[_g].append(_e)
 
 
 def E(type_, src, dst, via=None):
@@ -1080,6 +1228,8 @@ def main():
         n["evidence"] += M4_EXTRA.get(n["id"], []) + M5_EXTRA.get(n["id"], []) + V4_EXTRA.get(n["id"], [])
         if n["id"] in (PK_V_LIFT, PK_V_CARRY, PK_V_TRAY):
             n["evidence"].append(PK_SIG_NEW)
+        if n["id"] == PK_PICK2:
+            n["evidence"].append(PK_V3_ADM31)
     reg = Registry(data={"nodes": nodes, "edges": EDGES})
     errors = reg.validate()
     if errors:

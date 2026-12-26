@@ -241,6 +241,14 @@ LYING_MAX_M = 0.015       # a lying bag's estimated centroid is at most this far
 LYING_CENTROID_DZ = {"m2_qlatch": 0.0018, "sata_cable": 0.0069, "tie_bag": 0.0014}
 TRAY_FLOOR_DZ = 0.001     # tray floor slab centre above the table top (plate_pose z = 0.5974)
 TRAY_INNER_HALF_M = 0.0605
+# A dropped SATA bag can lie with one end on the tray wall. Its cable coil stays straight, so its middle is higher than
+# LYING_CENTROID_DZ: ``leaning`` finds 19 of 282 recorded picks on Isaac Lab 3.1, 9.6-15.9 mm up, and its height from the
+# camera estimate is 0.4 mm too low to 2.4 mm too high; 0 on the 50 admission picks of graph v4. Planned at the flat
+# height the pinch holds the bag by its lower edge (8121 turned in the hand over the tray and fell). The film of the
+# other two bags bends over the wall.
+LEAN_HALF_LONG_M = {"sata_cable": 0.0595}  # half the coil's long side (FOOTPRINT_M)
+TRAY_OUTER_HALF_M = 0.0625
+TRAY_TOP_DZ = 0.020       # wall top above the table top
 HOLD_NEAR_M = 0.05        # a missed pinch leaves the bag within this of where it lay at the plan
 OTHER_BAG_M = 0.06        # an instance this close to a non-target bag seen at the first look is that bag
 CARRY_PERSIST = 2         # consecutive carry looks that must see the bag lying before "dropped"
@@ -292,11 +300,15 @@ def larger_than_other(fp_m, other_fp_m) -> bool:
 # SATA / tie bag, home view and re-plan only: a bag that came down on the tray wall rests on it, partly inside, its
 # estimated centroid higher than a lying bag's and outside the tray opening (S8 tie bag 9211: placed 61 mm off centre
 # after turning ~70 deg in the hand; centroid 12.4 mm up on the wall, estimate 18.7 mm, 71.8 mm from the perceived tray
-# centre -> "not found" -> repick lost). Within RIM_BAND_M outside the opening a target-size instance has the height
+# centre -> "not found" -> repick lost). Within rim_band() outside the opening a target-size instance has the height
 # cap IN_TRAY_MAX_M (loose sizes keep LYING_MAX_M: S7 SATA 3600 home view, a 54.7 x 139 mm piece of the bag in the tray
 # at 63.5 mm, 26 mm up). Not in the hold / carry checks: there a bag held a few cm up next to the tray must not read as
 # lying.
-RIM_BAND_M = 0.035
+# One end of a long bag can rest on the wall while the rest lies outside: the band is half the bag, its flat film and the
+# tray error (Isaac Lab 3.1 SATA 8114, dropped in the carry: leaning on the outside of the wall, centre 136 mm from the
+# tray's, estimate 16-17 mm up, 1.7 mm over LYING_MAX_M -> "not found" -> repick lost).
+def rim_band(pouch: str) -> float:
+    return FOOTPRINT_M[pouch][1] / 2 + 0.020
 # SATA / tie bag hold check: the hand at the hold point can cover most of a missed bag (S8 SATA 9109: the fingers landed
 # on the tray's near wall and missed; the hand hid 54 mm of the 119 mm bag -> a 38.8 x 65.4 mm instance 31 mm from
 # where it lay, no size test passed -> "held"). Near where the bag lay, a confident lying instance that is the target
@@ -324,6 +336,28 @@ def cut_target(fp_m, pouch: str, noisy: bool = False) -> bool:
 
 def yaw_pose(xy, z, yaw: float) -> np.ndarray:
     return np.r_[float(xy[0]), float(xy[1]), float(z), yaw_quat(yaw)]
+
+
+def leaning(pouch: str, xy, yaw: float, tray_xy) -> tuple[float, float]:
+    """(rise [m] of the bag's middle above its flat height, slope along its long (y) axis) when the tray wall is under the
+    bag's long middle line and its other end is on the table; (0, 0) for a bag that lies flat or bends over the wall."""
+    half = LEAN_HALF_LONG_M.get(pouch)
+    if half is None:
+        return 0.0, 0.0
+    axis, rel = np.array([-np.sin(yaw), np.cos(yaw)]), np.asarray(xy, float)[:2] - np.asarray(tray_xy, float)[:2]
+    lo, hi = -np.inf, np.inf  # the part of the middle line over the tray (its walls are parallel to the env axes)
+    for a, r in zip(axis, rel):
+        if abs(a) < 1e-9:
+            if abs(r) > TRAY_OUTER_HALF_M:
+                return 0.0, 0.0
+            continue
+        ends = sorted(((-TRAY_OUTER_HALF_M - r) / a, (TRAY_OUTER_HALF_M - r) / a))
+        lo, hi = max(lo, ends[0]), min(hi, ends[1])
+    walls = [s for s in (lo, hi) if lo < hi and abs(s) < half]
+    if not walls:
+        return 0.0, 0.0
+    slope, sign = min((TRAY_TOP_DZ / (half + min(sign * s for s in walls)), sign) for sign in (1, -1))
+    return float(slope * half), float(sign * slope)
 
 
 class PouchPerception:
@@ -387,7 +421,7 @@ class PouchPerception:
                  rim_ok: bool = False) -> dict:
         """The lying target-bag instances of one observation. ``strict_others``: any instance near where another bag lay
         is that bag (the carry check: a false "dropped" opens the hand on a held bag). ``partial_ok``: the first look may
-        take a partly covered bag (PARTIAL_FIRST_M). ``rim_ok``: a bag resting on the tray wall counts (RIM_BAND_M)."""
+        take a partly covered bag (PARTIAL_FIRST_M). ``rim_ok``: a bag resting on the tray wall counts (rim_band)."""
         cands, tray = obs["cands"], obs["tray"]
         tray_mem = self.tray_plan is not None and not whole_tray(tray)
         if tray_mem:
@@ -401,7 +435,7 @@ class PouchPerception:
             for c in cands:
                 d_tray = np.inf if tray is None else float(np.abs(c["pos"][:2] - tray["pos"][:2]).max())
                 in_tray = d_tray < TRAY_INNER_HALF_M
-                on_rim = rim_ok and c["size_ok"] and d_tray < TRAY_INNER_HALF_M + RIM_BAND_M
+                on_rim = rim_ok and c["size_ok"] and d_tray < TRAY_INNER_HALF_M + rim_band(self.pouch)
                 cap = IN_TRAY_MAX_M if in_tray or (on_rim and self.pouch in PARTIAL_FIRST_M) else LYING_MAX_M
                 if not ok(c) or c["pos"][2] - TABLE_TOP_Z > cap or not on_table(c) or self._is_other(c, cands, strict_others):
                     continue
@@ -437,7 +471,8 @@ class PouchPerception:
                 "tray_xy_mm": None if o["tray"] is None else (o["tray"]["pos"][:2] * 1000).round(1).tolist()}
 
     def plan_poses(self, cap: dict, first: bool = False) -> tuple[dict | None, dict]:
-        """{"pouch": pose7, "plate": pose7} for planning (None when the bag is not found lying), and the look."""
+        """{"pouch": pose7, "plate": pose7} for planning (None when the bag is not found lying), and the look. A bag leaning
+        on the tray wall is higher, and "lean" is its slope along its y axis."""
         if first:
             self.others, self.tray_plan = [], None
         o = self.look(cap, partial_ok=first, rim_ok=not first)
@@ -454,8 +489,10 @@ class PouchPerception:
             return None, self._brief(o)
         self.last_xy = target["pos"][:2].copy()
         self.carry_streak = 0
-        poses = {"pouch": yaw_pose(target["pos"][:2], TABLE_TOP_Z + LYING_CENTROID_DZ[self.pouch], target["yaw"]),
-                 "plate": np.r_[o["tray"]["pos"][:2], TABLE_TOP_Z + TRAY_FLOOR_DZ, 0.0, 0.0, 0.0, 1.0]}
+        rise, lean = leaning(self.pouch, target["pos"][:2], target["yaw"], o["tray"]["pos"][:2])
+        poses = {"pouch": yaw_pose(target["pos"][:2], TABLE_TOP_Z + LYING_CENTROID_DZ[self.pouch] + rise, target["yaw"]),
+                 "plate": np.r_[o["tray"]["pos"][:2], TABLE_TOP_Z + TRAY_FLOOR_DZ, 0.0, 0.0, 0.0, 1.0],
+                 **({"lean": lean} if lean else {})}
         return poses, self._brief(o)
 
     def hold(self, cap: dict) -> tuple[str, dict]:

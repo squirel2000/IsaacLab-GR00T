@@ -30,7 +30,7 @@ same seed again (the report clip) → fresh seeds.
 
 | Part | Transfers as is | Re-measure per pouch |
 |---|---|---|
-| Motion: per-episode motion select (grasp yaw ±30° × path, Pink preview), pinch dwell, paced segments, place clearance, place carry | yes (flow-driven, `runtime/motion_variants.py`; a pick without `pre_target` dwells at the target) | reach coverage of the pouch's own grasp orientation (offline, 300 layouts) |
+| Motion: per-episode motion select (grasp yaw ±30° × path × shift along the bag, Pink preview; fingertips ≥ 5 mm from the tray wall, the place takes the shift back), pinch dwell, paced segments, place clearance, place carry | yes (flow-driven, `runtime/motion_variants.py`; a pick without `pre_target` dwells at the target) | reach coverage of the pouch's own grasp orientation (offline, 300 layouts); how far the grasp may move along the bag (`verify/packing_reach.py` ALONG_*: SATA 28 mm from a 24-pick sweep, others 16 mm from the ±15 mm pose tolerance) |
 | Pinch closure t | no | t vs slip and drop under pose error. Q-Latch: 0.53 slipped under error, 0.56 held. Collector values: SATA tripod 0.565 (more squeezes the coil out), tie bag 0.532 (pads 4 mm into each other) |
 | Pick pose `rel_pose`, pre-target height | no | fingertip start height above the table at the close onset (Q-Latch: success ≤ 14 mm, nominal ~3 mm) |
 | Carry and place | partly | how the bag hangs (Q-Latch centre ~15 cm below the wrist): wall crossing, slip in the pinch, release drop |
@@ -65,6 +65,13 @@ same seed again (the report clip) → fresh seeds.
   5 mm onto its film. Fix (S3): hover + hold 3 cm above the pick before descending (`pick_hover`), open the tripod
   wider (t 0.38 → 0.30, +5 mm per side, pads no lower), and gate the motion select on pad clearance ≥ 3 mm for SATA.
   S3: 22/22 (both failures + 20 fresh), simulator pad clearance ≥ 7.6 mm.
+- **(SATA) Check the fingertips against the tray, over the pinch too.** A re-pick beside the tray put a fingertip on the 20 mm
+  wall, or swept it in while closing; the hand is pushed 2–4 mm and the bag slips (9 of 10 bad re-picks). A gap checked over
+  the descent alone missed the sweep. Fix: ≥ 5 mm for all five fingertips from the descent to the end of the pinch, else move the
+  grasp along the bag and take the shift back in the place. Move before you turn: a grasp turned ≥ 20° and moved ≥ 16 mm
+  pivots the bag 17–107° (24-pick sweep). Isaac Lab 3.1, 12 fault scenes 12/12, admission 50/50 per pouch.
+- **A pick that is wrong on one simulator version can pass on another.** The same grasps on the wall held 5 of 5 on Isaac Lab
+  3.0 and went bad 5 of 13 on 3.1. Look at what the plan touches, not only at whether the bag was held.
 - **(SATA, tie bag) A pad on the bag is a sweep problem, not a landing problem.** With the hover the descent is
   vertical: under S4 pose error SATA pads landed up to 1.7 mm onto the edge and still pinched (20/20), and the thin tie
   bag took pads 12.8 mm onto its film (20/20). The offline gate (believed pose) is therefore conservative; keep it for
@@ -149,10 +156,18 @@ same seed again (the report clip) → fresh seeds.
   held bag shows near the wrist in only 67 % of the last carry looks; head depth under the fingertips is 0 points in
   many held views; a one-look cut-piece rule fires on 34 held views; zero-shot SAM3 on the wrist camera scores the
   dropped frames higher, because the bags on the table are in view and the held bag is often edge-on). A wrist
-  in-hand check would need a trained classifier. The source is the tie-bag pinch: on the fast lateral move of the carry the film
-  slides between the fingers (S8 rounds 1–2: 5 tie carries slid > 20 mm, 23–106 mm, one dropped; SATA 0; the
-  same-seed rerun of 9277 slid 33 mm and held). Fewer drops need a gentler lateral move or a deeper pinch (a motion /
-  pick change, its own round).
+  in-hand check would need a trained classifier. The source is the tie-bag pinch (S8 rounds 1–2: 5 tie carries slid > 20 mm,
+  23–106 mm, one dropped; SATA 0; the same-seed rerun of 9277 slid 33 mm and held).
+- **Film slides out of a closed hand because of where it is pinched, not because of the motion.** Tie bag: the pads swept both
+  long edges together and held each by 4–8 mm of film; the arch between them pulled an edge out. SATA: closed too far, the film
+  between the pads becomes an arch that creeps up the tilted thumb pad. A slower carry or descent, or a deeper pinch, does not help.
+  Look at the cross-section between the pads first (replay the recorded pad paths with the bag alone, 50 picks in 2–5 min), then
+  change the grasp: SATA closure 0.565 → 0.53, tie-bag hand 2 mm higher and rolled 8°. Compare on all picks: the 12 worst alone
+  improve under any change.
+- **Plan the re-pick at the height the bag really lies at.** A dropped bag can rest on the tray wall; the first pick never shows it,
+  because every bag starts flat on the table. SATA 8121: 15 mm higher, pinched by its lower edge, lost over the tray. Take the height from
+  the geometry (bag, wall, table) and only when it applies: a hand 5 mm too high already loses flat bags. Test drops that end on the
+  wall on purpose (hand opened 50 steps after the lift).
 - **A bag on top of another bag is one SAM3 instance.** S7 round 2 3751: the misplaced tie bag landed on the Q-Latch
   and came back as one 95.4 × 107.8 mm instance, just above the loose size → lost. Widening the loose size towards
   the tray floor's 98–136 mm is not worth the false "in the tray" risk; this is the place-miss injection's known
@@ -184,7 +199,7 @@ same seed again (the report clip) → fresh seeds.
   in the estimate and grows with distance: 3701's relook plan was 21.8 mm off (tray seen 12.2 / 8.7 mm off in the
   same view) and the thin film was still picked. Check the tray error of the same view before blaming a rule.
 
-### Wrist camera: is the bag in the hand? (graph v3, candidate)
+### Wrist camera: is the bag in the hand? (graph v3)
 
 - **The head places the bag, the wrist answers "in the hand".** The head camera cannot see a bag under the hand: with a
   closed, empty hand it noticed 45 of 82 carry looks, head and wrist together 71 of 82; no held bag read as gone in

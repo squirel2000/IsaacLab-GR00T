@@ -8,7 +8,8 @@ waypoint. Validated against the M2.1 simulator traces before use (validate.py ne
 Design knobs (runtime/motion_variants.MotionChoice), applied without touching gr00t_script: approach path, grasp yaw
 (k * pouch yaw + offset, rotated about the pouch's vertical axis through its centroid so the pinch point stays on the
 pouch) and pinch dwell. ``preview`` replays one choice; ``select_motion`` previews candidates in order of distance from
-the nominal grasp and returns the first that passes ``FEASIBLE`` (the task runner's --motion_select).
+the nominal grasp and returns the first that passes ``FEASIBLE`` (the task runner's --motion_select). A candidate that
+only comes down too close to the tray wall is tried again with the grasp moved along the pouch (``ALONG_M``).
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from openarm_agent.runtime.motion_variants import MotionChoice, plan_motion, pla
 from openarm_agent.runtime.robo_api import TRAJECTORY_PLAYER_CONFIG, PacedTrajectoryPlayer
 from openarm_agent.runtime.trace import collector_initial_poses, flow_waypoints
 from openarm_agent.verify.ik_replay import ArmIK
-from openarm_agent.verify.pad_clearance import PAD_CLEAR_MIN_MM, pad_clearance_mm
+from openarm_agent.verify.pad_clearance import PAD_CLEAR_MIN_MM, TRAY_GAP_MIN_MM, pad_clearance_mm, tray_gap_mm
 
 ENV_ID = "Isaac-Packing-Scene-0-OpenArm-DexHand-v0"
 O6_KEYS = ["index_mcp_pitch", "middle_mcp_pitch", "ring_mcp_pitch", "pinky_mcp_pitch", "thumb_cmc_pitch", "thumb_cmc_yaw"]
@@ -127,6 +128,15 @@ FEASIBLE = {"pick_mm": 3.0, "pick_deg": 3.0, "place_mm": 5.0, "j1_margin_rad": 0
 # Candidate grasp yaw offsets in preview order: the nominal grasp first, then the smallest rotation either way.
 YAW_OFFSETS_DEG = (0.0, -10.0, 10.0, -20.0, 20.0, -30.0, 30.0)
 APPROACHES = ("collector", "translate_first")
+# Grasp shifts along the pouch's long side tried when only the tray wall is in the way: up to ALONG_MAX_M [m]. Errors of
+# +-15 mm in the pouch plane cost no pick (packing_r9, packing_sata_s4, packing_tie_s4). SATA, 24 picks on Isaac Lab 3.1
+# (packing_sata_shift_sweep): the bag turned in the hand by 10 deg at most with a 24 mm shift, 25 deg with 28 mm or a grasp
+# turned by 10 deg as well, but 17-107 deg with one turned by 20-30 deg (all 9 picks; the thumb no longer faces the
+# two fingers, 8116 lost the bag over the tray). So a turned grasp is shifted only when nothing else keeps ALONG_LOW_MM.
+ALONG_STEP_M = 0.004
+ALONG_MAX_M = {"sata_cable": 0.028, "m2_qlatch": 0.016, "tie_bag": 0.016}
+ALONG_YAW_DEG = 10.0
+ALONG_LOW_MM = 2.0
 
 
 def _target_error(ik: ArmIK, q, actions, waypoints, labels, step: str, side: str) -> tuple[float | None, float | None]:
@@ -145,10 +155,11 @@ def _target_error(ik: ArmIK, q, actions, waypoints, labels, step: str, side: str
 
 
 def preview(ik: ArmIK, q_start, obs, flow, pose_offsets, choice: MotionChoice,
-            object_key: str = "target_pouch_pose", side: str = "right", pouch: str | None = None) -> dict:
+            object_key: str = "target_pouch_pose", side: str = "right", pouch: str | None = None,
+            plate_key: str | None = None) -> dict:
     """Replay one motion choice offline; pick/place target error (end of the grasp/release segment) and joint margins.
     With ``pouch`` in pad_clearance.PAD_CLEAR_MIN_MM also the finger-pad side clearance of the pick descent, which
-    then gates feasibility (SATA S3)."""
+    then gates feasibility (SATA S3); with ``plate_key`` also the gap between the fingertips and the tray wall."""
     actions, waypoints, labels = flow_actions(obs, flow, pose_offsets, choice, object_key, side)
     q = ik.replay(actions, q_start)
     arm = RIGHT if side == "right" else slice(0, 7)
@@ -169,6 +180,9 @@ def preview(ik: ArmIK, q_start, obs, flow, pose_offsets, choice: MotionChoice,
         out["pad_clear_mm"] = pad_clearance_mm(q, actions, waypoints, labels, flow[0], pose, FOOTPRINT_M[pouch],
                                                HALF_THICKNESS_M[pouch])
         out["pad_clear_min_mm"] = PAD_CLEAR_MIN_MM[pouch]
+    if plate_key is not None and side == "right":
+        plate = np.asarray(obs["scene_obs"][plate_key][0].cpu().numpy(), float)
+        out["tray_gap_mm"] = tray_gap_mm(q, actions, waypoints, labels, flow[0], plate)
     out["feasible"] = is_feasible(out)
     return out
 
@@ -180,6 +194,10 @@ def is_tracked(p: dict) -> bool:
 
 
 def is_feasible(p: dict) -> bool:
+    return is_feasible_but_tray(p) and p.get("tray_gap_mm", np.inf) >= TRAY_GAP_MIN_MM
+
+
+def is_feasible_but_tray(p: dict) -> bool:
     return (is_tracked(p) and p["j1_margin_rad"] >= FEASIBLE["j1_margin_rad"]
             and p.get("pad_clear_mm", np.inf) >= p.get("pad_clear_min_mm", -np.inf))
 
@@ -196,18 +214,47 @@ def candidates(base: MotionChoice, yaw_offsets=YAW_OFFSETS_DEG, approaches=APPRO
     return out
 
 
+def along_shifts(pouch: str | None) -> list[float]:
+    n = round(ALONG_MAX_M.get(pouch, 0.016) / ALONG_STEP_M)
+    return [sign * i * ALONG_STEP_M for i in range(1, n + 1) for sign in (-1, 1)]
+
+
 def select_motion(ik: ArmIK, q_start, obs, flow, pose_offsets, base: MotionChoice,
                   object_key: str = "target_pouch_pose", side: str = "right", yaw_offsets=YAW_OFFSETS_DEG,
-                  pouch: str | None = None):
-    """(choice, previews): the first feasible candidate; else the tracked candidate off the joint1 limit with the
-    most pad clearance (gated pouches); else the tracked candidate with the most joint1 margin; else the candidate
-    with the smallest pick + place error. The chosen preview is the last one returned."""
+                  pouch: str | None = None, plate_key: str | None = None):
+    """(choice, previews): the first feasible candidate; one turned by at most ALONG_YAW_DEG that only misses the tray gap
+    is tried again with the grasp moved along the pouch, smallest shift first. Else the earliest of those within 1 mm of
+    the largest tray gap (under ALONG_LOW_MM: the candidates turned further are shifted too); else the tracked candidate
+    off the joint1 limit with the most pad clearance (gated pouches); else the tracked candidate with the most joint1
+    margin; else the candidate with the smallest pick + place error. The chosen preview is the last one returned."""
     previews = []
+
+    def feasible(c):
+        previews.append(preview(ik, q_start, obs, flow, pose_offsets, c, object_key, side, pouch=pouch, plate_key=plate_key))
+        return previews[-1]["feasible"]
+
+    def shifted(c):
+        return next((s for a in along_shifts(pouch) if feasible(s := replace(c, along_m=round(c.along_m + a, 4)))), None)
+
+    turned = []
     for c in candidates(base, yaw_offsets):
-        p = preview(ik, q_start, obs, flow, pose_offsets, c, object_key, side, pouch=pouch)
-        previews.append(p)
-        if p["feasible"]:
+        if feasible(c):
             return c, previews
+        if is_feasible_but_tray(previews[-1]) and c.approach_path == base.approach_path:  # the path keeps the descent
+            if abs(c.yaw_offset_deg - base.yaw_offset_deg) > ALONG_YAW_DEG:
+                turned.append(c)
+            elif (s := shifted(c)) is not None:
+                return s, previews
+    gap = lambda: max((p["tray_gap_mm"] for p in previews if is_feasible_but_tray(p)), default=np.inf)  # noqa: E731
+    for c in turned:
+        if gap() < ALONG_LOW_MM and (s := shifted(c)) is not None:
+            return s, previews
+    near_tray = [p for p in previews if is_feasible_but_tray(p)]
+    if near_tray:
+        best = next(p for p in near_tray if p["tray_gap_mm"] >= gap() - 1.0)
+        previews.remove(best)
+        previews.append(best)
+        return MotionChoice(**best["choice"]), previews
     tracked = [p for p in previews if is_tracked(p)]
     off_limit = [p for p in tracked if p["j1_margin_rad"] >= FEASIBLE["j1_margin_rad"] and "pad_clear_mm" in p]
     if off_limit:

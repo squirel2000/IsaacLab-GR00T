@@ -382,6 +382,17 @@ def test_graph_for_keeps_the_qlatch_graphs_and_swaps_only_the_skills_per_pouch()
                 [n["component"] for n in g["nodes"]]
 
 
+def test_graph_v4_changes_only_the_pick_of_v3():
+    for pouch, pick in pg.FIRM_PICKS.items():
+        old, new = pg.graph_for(pouch, 3), pg.graph_for(pouch, 4)
+        assert new["id"].endswith(".v4") and exec_graph.check_graph(new) == [] and new["edges"] == old["edges"]
+        swap = {pg.POUCH_SKILLS[pouch][0]: pick}
+        assert [[swap.get(c, c) for c in n["component"]] for n in old["nodes"]] == [n["component"] for n in new["nodes"]]
+        assert old["nodes"] != new["nodes"] and pg.uses_wrist(new)
+    with pytest.raises(ValueError, match="no graph v4 for m2_qlatch"):
+        pg.graph_for("m2_qlatch", 4)
+
+
 def test_relook_adds_only_the_lost_first_look_branch():
     a, b = pg.graph_v2(), pg.graph_v2(relook=True)
     assert exec_graph.check_graph(b) == [] and b["deployable"]

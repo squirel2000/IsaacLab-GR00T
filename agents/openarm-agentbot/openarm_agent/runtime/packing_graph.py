@@ -191,21 +191,31 @@ def uses_wrist(graph: dict) -> bool:
 
 
 # Per pouch (registry skill nodes): the same graph structure, the pouch's own pick and place. Q-Latch keeps the
-# admitted ids (graph.collect.packing.v1 / v2); the others are graph.collect.packing.<pouch>.v1 / v2.
+# admitted ids (graph.collect.packing.v1 / v2 / v3); the others are graph.collect.packing.<pouch>.v1 ...
 POUCH_SKILLS = {"m2_qlatch": (PICK, PLACE),
                 "sata_cable": ("pick.pouch.sata_cable.v2", "place.tray.sata_cable.v1"),
                 "tie_bag": ("pick.pouch.tie_bag.v1", "place.tray.tie_bag.v1")}
+FIRM_PICKS = {"sata_cable": "pick.pouch.sata_cable.v3",  # graph v4: grasps that no longer let the bag slide out early
+              "tie_bag": "pick.pouch.tie_bag.v2"}
+
+
+def graph_versions(pouch: str) -> tuple:
+    return (1, 2, 3, 4) if pouch in FIRM_PICKS else (1, 2, 3)
 
 
 def graph_for(pouch: str, version: int) -> dict:
-    """graph v1 (simulator poses), v2 (head camera) or v3 (head + wrist camera) with the pouch's pick and place nodes;
-    v2 and v3 of the new pouches add the relook."""
+    """graph v1 (simulator poses), v2 (head camera), v3 (head + wrist camera) or v4 (v3 with the pick of FIRM_PICKS) with
+    the pouch's pick and place nodes; from v2 on the new pouches add the relook."""
+    if version not in graph_versions(pouch):
+        raise ValueError(f"no graph v{version} for {pouch} (has {graph_versions(pouch)})")
     pick, place = POUCH_SKILLS[pouch]
     new = pouch != "m2_qlatch"
+    if version == 4:
+        pick = FIRM_PICKS[pouch]
     if version == 1:
         g = graph_v1(pick, place)
     else:
-        g = {2: graph_v2, 3: graph_v3}[version](pick, place, relook=new, pose=POSE_PERC_V2 if new else POSE_PERC)
+        g = {2: graph_v2, 3: graph_v3, 4: graph_v3}[version](pick, place, relook=new, pose=POSE_PERC_V2 if new else POSE_PERC)
     if pouch != "m2_qlatch":
         g["id"] = f"graph.collect.packing.{pouch}.v{version}"
     return g

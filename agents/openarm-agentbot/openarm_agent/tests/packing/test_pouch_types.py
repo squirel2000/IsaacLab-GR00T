@@ -211,7 +211,7 @@ def test_a_bag_resting_on_the_tray_wall_is_found_outside_but_not_while_carried(p
     poses, _ = p.plan_poses({})
     assert poses is not None and poses["pouch"][:2] == pytest.approx(on_wall["pos"][:2])
     assert p.carry({})[1]["n_lying"] == 0 and p.hold({})[0] == "held"  # not in the hold / carry checks
-    far = _cand((0.282, -0.12), (s - 4.0, l - 6.0), pouch, dz=0.0187)  # beyond the rim band
+    far = _cand((0.282, -0.17), (s - 4.0, l - 6.0), pouch, dz=0.0187)  # beyond the rim band
     q = _perception(pouch, [far], tray_xy=tray_xy); q.others = p.others
     assert q.where({})[0] == "not_found"
     loose = _cand((0.282, -0.0838), (54.7, 139.0), pouch, dz=0.026, score=0.17)  # S7 3600: loose sizes keep the cap
@@ -274,3 +274,14 @@ def test_replan_keeps_the_whole_tray():
     p.plan_poses({}, first=True)
     poses, _look = p.plan_poses({})
     assert poses["plate"][:2] == pytest.approx([0.29, 0.004]) and p.tray_plan["pos"][0] == pytest.approx(0.29)
+
+
+def test_a_bag_leaning_on_the_outside_of_the_wall_is_found():
+    """Isaac Lab 3.1 SATA 8114: dropped beside the tray, one end up on its wall; centre 136 mm out, estimate 16.7 mm up."""
+    s, l = (1000 * x for x in PP.FOOTPRINT_M["sata_cable"])
+    leaning = _cand((0.267, -0.139), (s, l), "sata_cable", dz=0.0167)
+    p = _perception("sata_cable", [leaning], tray_xy=(0.283, -0.003))
+    where, look = p.where({})
+    assert where == "outside" and look["n_lying"] == 1
+    assert p.plan_poses({})[0] is not None
+    assert PP.rim_band("sata_cable") < PP.FOOTPRINT_M["sata_cable"][1]  # never a whole bag beyond the opening

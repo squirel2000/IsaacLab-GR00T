@@ -21,6 +21,8 @@ def _asus(monkeypatch):
 def test_layout_follows_the_checkout(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENARM_ISAACLAB_ROOT", str(tmp_path))
     (tmp_path / "source/isaaclab/isaaclab").mkdir(parents=True)
+    (tmp_path / "source/isaaclab/isaaclab/__init__.py").touch()
+    (tmp_path / "source/isaaclab_physx/isaaclab_physx").mkdir(parents=True)  # what a renamed package leaves behind
     assert sim_layout.layout() == "legacy"
     assert sim_layout.source_paths() == [str(tmp_path / "source/isaaclab")]
     (tmp_path / "asus_isaac/src/asus_lab").mkdir(parents=True)

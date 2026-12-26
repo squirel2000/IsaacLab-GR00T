@@ -172,75 +172,44 @@ def test_replicated_cfg_keeps_visual_color_when_given():
     assert info["dropped_visual_dr"] == ["tex"]
 
 
-# ------------------------------------------------------------------ Isaac Lab 3.1: one Newton world per env
-def _term(name, mode="reset", **params):
-    return types.SimpleNamespace(func=types.SimpleNamespace(__name__=name), mode=mode, params=params)
+# ------------------------------------------------------------------ Isaac Lab 3.1: the task sets its worlds up itself
+def _per_env_cfg(pad_filter="require_finger_pad_filter", keep=True, gravity=False):
+    ns = types.SimpleNamespace
+    pads = {f"finger_pad_{n.lower()}": ("link", (0, 0, 0), (0, 0, 0)) for n in ("Index", "Thumb")}
+    scene = {name: ns(prim_path="{ENV_REGEX_NS}/FingerPad" + name.rsplit("_", 1)[-1].capitalize()) for name in pads}
+    term = ns(func=object(), inner=ns(__name__=pad_filter), mode="prestartup", params={})  # wrapped, as asus_lab's terms
+    return ns(events=ns(filter_finger_pads=term, color=(color := object())), scene=ns(num_envs=1, **scene),
+              actions=ns(arm_action_cfg=ns(enable_gravity_compensation=gravity),
+                         finger_pad_tracking=ns(pads=pads, keep_solver_history=keep))), color
 
 
-def _per_env_cfg(**events):
-    events.setdefault("filter_finger_pads", _term("filter_rigid_body_collisions", "prestartup", prim_names=PADS))
-    return types.SimpleNamespace(
-        events=types.SimpleNamespace(**events), scene=types.SimpleNamespace(num_envs=1, replicate_physics=False),
-        actions=types.SimpleNamespace(arm_action_cfg=types.SimpleNamespace(enable_gravity_compensation=True)))
-
-
-@pytest.mark.parametrize("num_envs", [1, 2])
-def test_prestartup_term_adds_the_pairs_to_the_builder(num_envs):
-    """3.1 has the builder before prestartup, with one env too: the replaced term fills it, the task's own cannot."""
-    cfg = _per_env_cfg()
-    _info, hook = multiworld.per_env_worlds_cfg(cfg, num_envs)
-    builder = _import(_stage(num_envs))
-    env = types.SimpleNamespace(sim=types.SimpleNamespace(backend_manager=types.SimpleNamespace(builder=builder)))
-    with pytest.raises(RuntimeError, match="never ran"):
-        hook.check_fired()
+def test_per_env_worlds_cfg_leaves_the_task_as_it_is():
+    cfg, color = _per_env_cfg()
     term = cfg.events.filter_finger_pads
-    multiworld.event_func(term)(env, None, **term.params)
-    hook.check_fired()
-    assert hook.added == 7 * num_envs
-    assert _pad_pairs(builder, set(builder.shape_collision_filter_pairs)) == filtered_shape_pairs(
-        builder.body_label, builder.shape_body, env_roots(num_envs), PADS)
+    info = multiworld.per_env_worlds_cfg(cfg, 4)
+    assert cfg.scene.num_envs == 4 and info["pad_prim_names"] == PADS
+    assert cfg.events.filter_finger_pads is term and cfg.events.color is color
 
 
-def test_per_env_worlds_cfg_keeps_the_visual_terms():
-    cfg = _per_env_cfg(background_color_randomizer=_term("randomize_visual_color"),
-                       light_randomizer=_term("randomize_lights"))
-    colour, light = cfg.events.background_color_randomizer.func, cfg.events.light_randomizer.func
-    multiworld.per_env_worlds_cfg(cfg, 4)
-    assert cfg.events.background_color_randomizer.func is colour and cfg.events.light_randomizer.func is light
-    assert cfg.events.filter_finger_pads.mode == "prestartup" and cfg.scene.num_envs == 4
-    assert cfg.actions.arm_action_cfg.enable_gravity_compensation is False
+@pytest.mark.parametrize("change, names", [
+    ({"pad_filter": "filter_rigid_body_collisions"}, "filter_finger_pads"), ({"keep": False}, "keep_solver_history"),
+    ({"gravity": True}, "enable_gravity_compensation")])
+def test_per_env_worlds_cfg_refuses_an_older_task(change, names):
+    with pytest.raises(ValueError, match=names):
+        multiworld.per_env_worlds_cfg(_per_env_cfg(**change)[0], 1)
 
 
-def test_deformables_get_the_schema_isaac_lab_31_looks_for():
-    """3.1 found "No imported deformable" for the pouch USDs: a bare TetMesh is skipped without the body schema."""
-    from pxr import Sdf, UsdShade
-
-    stage = Usd.Stage.CreateInMemory()
-
-    def spawn(prim_path, cfg, translation=None):
-        root = UsdGeom.Xform.Define(stage, prim_path).GetPrim()
-        UsdGeom.TetMesh.Define(stage, prim_path + "/Slab")
-        UsdGeom.Mesh.Define(stage, prim_path + "/SlabVisual")
-        material = UsdShade.Material.Define(stage, prim_path + "/Materials/SlabPhysics").GetPrim()
-        material.CreateAttribute("newton:kMu", Sdf.ValueTypeNames.Float).Set(5.0e5)
-        return root
-
-    DeformableObjectCfg = type("DeformableObjectCfg", (), {})
-    pouch = DeformableObjectCfg()
-    pouch.spawn = types.SimpleNamespace(func=spawn)
-    cfg = _per_env_cfg()
-    cfg.scene.tie_bag = pouch
-    info, _hook = multiworld.per_env_worlds_cfg(cfg, 1)
-    assert info["deformable_schema"] == ["tie_bag"]
-    root = pouch.spawn.func("/World/envs/env_0/TieBag", pouch.spawn, translation=(0, 0, 0))
-    applied = lambda path: list(stage.GetPrimAtPath(path).GetPrimTypeInfo().GetAppliedAPISchemas())  # noqa: E731
-    assert root.GetPath() == "/World/envs/env_0/TieBag" and "PhysicsDeformableBodyAPI" in applied(root.GetPath())
-    assert "PhysicsVolumeDeformableSimAPI" in applied("/World/envs/env_0/TieBag/Slab")
-    assert applied("/World/envs/env_0/TieBag/SlabVisual") == []
-    assert stage.GetPrimAtPath("/World/envs/env_0/TieBag/Materials/SlabPhysics").GetAttribute("newton:kMu").Get() == 5.0e5
-
-
-def test_per_env_worlds_cfg_needs_the_pad_term():
-    cfg = _per_env_cfg(filter_finger_pads=_term("filter_rigid_body_collisions", "reset", prim_names=PADS))
-    with pytest.raises(ValueError, match="filter_finger_pads"):
-        multiworld.per_env_worlds_cfg(cfg, 1)
+def test_the_task_filter_equals_ours():
+    """asus_lab filters its pads while Newton builds the model; pad_check compares with the pairs of the 3.0 set-up."""
+    env_py = packing_scene_dir() / "env.py"
+    if not env_py.is_file():
+        pytest.skip("this checkout's task has no builder filter (Isaac Lab 3.0)")
+    tree = ast.parse(env_py.read_text())
+    func = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "filter_finger_pad_collisions")
+    ns = {"ShapeFlags": newton.ShapeFlags}
+    exec(compile("from __future__ import annotations\n" + ast.unparse(func), str(env_py), "exec"), ns)
+    builder = _import(_stage(1))
+    world = int(builder.shape_world[next(s for s, b in enumerate(builder.shape_body) if b >= 0)])
+    ours = filtered_shape_pairs(builder.body_label, builder.shape_body, env_roots(1), PADS)
+    assert ns["filter_finger_pad_collisions"](builder, world, PADS) == len(ours) == 7
+    assert _pad_pairs(builder, set(builder.shape_collision_filter_pairs)) == ours

@@ -22,7 +22,7 @@ Kind: place
 CAN_RECOVER: —
 <!-- /card:gen:header -->
 
-Review: reviewed (Ting-Ying, 2026-12-10)
+Review: reviewed (Ting-Ying, 2026-12-26)
 
 ## Judging
 Success is the pouch inside the tray: pouch-centre Chebyshev distance to the tray centre <= 60.5 mm at the end. Watch the crossing height (pouch centre minus the wall top while entering the tray zone) and the in-pinch slip during the carry. M2.3d: crossing minimum 46.2 mm, final distance median 10.6 mm, maximum 41.7 mm. [ev:packing_m2_3d]
@@ -47,7 +47,7 @@ Version: place.tray.v1
 | config | runner_flags | "--pinch_dwell --motion_select --paced --place_clearance --place_carry" |
 | config | target_rel_pose_plate | {"euler_xyz_deg": [-104.329, 35.918, -8.3], "pos_m": [-0.08493, 0.00423, 0.16915]} |
 <!-- /card:gen:params -->
-Q-Latch target in the plate frame (-0.08493, 0.00423, 0.16915) m, with the pick's hand orientation. SATA cable and tie bag have their own collector targets (2.2 and 3 cm above the floor) and have not been run through this place yet.
+Q-Latch target in the plate frame (-0.08493, 0.00423, 0.16915) m, with the pick's hand orientation. SATA cable and tie bag have their own place nodes (place.tray.sata_cable, place.tray.tie_bag; 2.2 and 3 cm above the floor).
 
 ## Common failures and fixes
 <!-- card:gen:history -->
@@ -67,25 +67,25 @@ Runtime interface of this node (schema agents/shared/skillkit/references/skill_c
 
 ```yaml
 schema: skillkit/contract@1
-review: "draft 2026-12-15, first full template (decision D2); not reviewed yet"
+review: "reviewed (Ting-Ying, 2026-12-26)"
 verb: place
-agent_stepped: false            # scripted inside graph.collect.packing.v2
+agent_stepped: false            # scripted inside graph.collect.packing.v3
 applies_when:
   - id: pouch_held
     cond: 'a pouch is held in a pinch at the end of carry'
-    check: 'verifier.pouch_carry reports carried'
+    check: 'carry check reports carried (verifier.pouch_in_hand, verifier.pouch_carry when the wrist is unsure)'
     src: script
-    ev: 'draft 2026-12-21 (D6); review with the card'
+    ev: 'D6 (2026-12-21); graph v3 2026-12-26'
   - id: tray_visible
-    cond: 'the tray is detected in the head camera before the place plan'
-    check: 'tray detection of the place plan (tray_gate phase)'
+    cond: 'the tray is detected in the head camera at the plan look'
+    check: 'tray mask and pose of the plan look; a later look without a whole tray uses this one'
     src: script
-    ev: 'draft 2026-12-21 (D6); review with the card'
+    ev: 'D6 (2026-12-21); graph v3 2026-12-26'
 embodiment: openarm_o6          # right arm, O6 hand
 objects: ["pouch.m2_qlatch held in the pinch", "tray of Packing scene 0: inner half-width 60.5 mm, wall 20 mm"]
 inputs:
   - {name: tray_pose, frame: world, unit: m, from: "perception.pouch_sam3 plan look", note: "tray centre x, y; z = table top + 1 mm"}
-  - {name: in_hand_pouch, from: pick.pouch.m2_qlatch, note: "pinch closed, wrist at the hold point"}
+  - {name: in_hand_pouch, from: pick.pouch.m2_qlatch, note: "pinch closed, wrist at the hold point; a grasp shifted along the bag shifts the place target back by the same amount"}
 outputs:
   - {name: pouch_released, note: "hand opened to t 0.31 above the target, wrist 15 cm up, then home"}
   - {name: event, fields: [attempt]}
@@ -104,13 +104,14 @@ budget:
   steps: 720
   phases: {carry: 250, place: 248, home: 177, tray_gate: 45}
   retries: 1                    # MAX_PLACE_ATTEMPTS 2 per episode
-  source: "per phase p99 x 1.5 over the 50 admission episodes (carry 166.5, place 165, home 117.5, tray gate 30 steps) [ev:packing_m3b_admission]"
+  source: "per phase p99 x 1.5 over the 50 admission episodes (carry 166.5, place 165, home 117.5, tray gate 30 steps) [ev:packing_m3b_admission]; graph v3 on Isaac Lab 3.1 stays inside: 146.5, 165, 117, 30 [ev:packing_v3_admission_lab31]"
 monitor:
-  - "carry: a head-camera look every 15 steps; dropped after 2 consecutive looks see the bag lying on the table outside the tray (strict footprint size)"
+  - "carry: a look with the head and right wrist cameras every 15 steps; dropped after 2 looks in a row, 15 steps apart: the wrist camera sees an empty hand, or is unsure while the head camera sees the bag lying on the table outside the tray (strict footprint size), or the wrist sees a bag while the target lies untouched where it was planned"
   - "carry hold: 30 steps at >= 8 cm above the target before the vertical descent"
   - "tray gate: one look after the settle wait, a second look 15 steps later if nothing is found"
 requires:
   - "perception.pouch_sam3.v1: SAM3 server (HTTP, port 8114) and head_cam rgb + depth"
+  - "verifier.pouch_in_hand.v1: right wrist camera rgb + depth and the hand template of the grasp"
   - "runner flags --paced --place_clearance --place_carry"
 binding:
   - {key: target_rel_pose_plate, value: "pos (-0.08493, 0.00423, 0.16915) m, euler xyz (-104.329, 35.918, -8.3) deg, tray frame", evidence: "[ev:packing_m2_3d]"}
@@ -126,9 +127,9 @@ coupled_with:
   - {node: "dataset packing0_agentic_m4 (900 episodes, 2026-12-12)", interface: "recorded with this place version",
      tolerance: "a new place version re-collects or tags the affected episodes"}
 symptoms:
-  - {code: PLACE_DROP, detect: "carry check: the target bag is seen lying on the table outside the tray in 2 looks 15 steps apart",
+  - {code: PLACE_DROP, detect: "carry check, 2 looks in a row, 15 steps apart: the wrist camera sees an empty hand, or is unsure while the head camera sees the bag lying on the table outside the tray",
      resume_when: "re-pick: plan look ready, pick attempts < 3", evidence: "[ev:packing_r12_round2]",
-     note: "misses 2 of 3 table drops (crumpled bag fails the strict size; a bag under the arm stays hidden); the tray gate then sees it outside"}
+     note: "a hand opened in the carry can go unseen (the wrist is unsure, the arm hides the bag); the tray gate then sees it outside [ev:packing_v3_faults_lab31]"}
   - {code: PLACE_DROP_INTO_TARGET, detect: "after a drop the bag is seen inside the tray opening",
      resume_when: "home, then the tray gate"}
   - {code: PLACE_OUTSIDE, detect: "tray gate from home: the lying target bag is outside the perceived tray opening",
@@ -137,7 +138,7 @@ symptoms:
   - {code: PLACE_OVER_WALL, detect: "not separate on deploy signals: shows up as PLACE_DROP (carry check) or PLACE_OUTSIDE (tray gate)",
      resume_when: "as PLACE_DROP or PLACE_OUTSIDE", evidence: "[ev:packing_m2_3c]",
      note: "fixed by carry height, hold, vertical descent, approach floor and pacing: crossing minimum 2.9 -> 41.5 mm"}
-  - {code: PLACE_TARGET_NOT_FOUND, detect: "no tray in the plan look or the tray-gate look",
+  - {code: PLACE_TARGET_NOT_FOUND, detect: "no tray in the plan look (a later look without a whole tray uses the tray of the last plan look)",
      resume_when: "look again (R0); scene image statistics inside the admitted range (white background and over-exposure caused it in the first multi-world runs)"}
 reports:
   - "attempt number"
@@ -147,9 +148,10 @@ tests:
   - openarm_agent/tests/packing/test_packing_graph.py
   - openarm_agent/tests/packing/test_pouch_rules.py
   - openarm_agent/tests/packing/test_pad_clearance.py
+  - openarm_agent/tests/packing/test_in_hand.py
 safety:
   - "paced motion: <= 5 mm and 3 deg per step; carry >= 8 cm above the target; approach floor 4 cm"
-  - "the deployable graph reads no simulator truth: carry and tray decisions come from the head camera"
+  - "the deployable graph reads no simulator truth: the carry decision comes from the head and right wrist cameras, the tray decision from the head camera"
 ```
 
 ## Evidence

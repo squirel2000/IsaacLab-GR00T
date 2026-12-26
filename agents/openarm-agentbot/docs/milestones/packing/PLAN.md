@@ -1,8 +1,9 @@
-# Packing: agentic skills → data → policy (Isaac Lab 3.0)
+# Packing: agentic skills → data → policy (Isaac Lab 3.0; since 2026-12-25 also 3.1)
 
 Status 2026-12-10: Packing M1 done; M2.1–M2.3c done (Q-Latch 60/60); M2.3 pick tolerance: R6 23/40 → R7 (closure 0.56) 34/40; R8 nominal 0.56 40/40 (M2.3d) + half-range 40/40; R9 planar pouch-frame perception error (±15 mm, ±10°) 40/40 → M2.3 done; Q-Latch skill card in the registry → M2 (Q-Latch) done; M3a (execution graph + hold / carry / tray checks + recovery, simulator poses) done: nominal 20/20, injected faults 15/15 recovered (R10); M3b (head-camera perception) admitted 2026-12-09: 50/50 on fresh seeds 9000–9049, every decision right (R12); fault round 2 9/10, its failure fixed and confirmed → Q-Latch M3 done. SATA cable bag / cable-tie bag (same recipe): M2 done (S1–S5); M3 S7 done (round 2 after two perception fixes); S8 round 1 49 + 49 / 50 with two wrong decisions → two
 perception fixes (offline 5 FIX / 0 BREAK, confirm every decision right) → S8 round 2: SATA 49/50, every decision right (gate met); tie bag 50/50 with two wrong decisions → tray-memory fix (offline 4 FIX / 0 BREAK) + an under-the-arm carry drop (known limit) → tie-bag round 3 (fresh 9400–9449): 50/50, every decision right → SATA cable bag / cable-tie bag M3 admitted 2026-12-10; cards reviewed 2026-12-10 → graph v2 ×3 with every component admitted (perception v1 / v2, the three checks, the three picks and places; graph BOM check clean); M4 bulk collection done 2026-12-12 (900 clean, R17). Simulation only; the real robot comes after the simulated
-skills are done (M6).
+skills are done (M6). 2026-12-24 / 25: graph v3 (head + wrist camera) admitted on Isaac Lab 3.0 (149/150) and, with the tray gap in the pick, on
+3.1 (150/150): open items 4 to 6.
 
 ## Naming
 
@@ -428,9 +429,9 @@ head-camera calibration, policy and skill fallback on the OpenArm + O6 (Gallop s
 1. Packing Scene 1 code (needed only when Scene 1 becomes a target).
 2. Real-session head-camera calibration and the `hr_align` tool (another machine) — M6.
 3. The colleague's 900-episode Scene 0 dataset — optional reference for M5.
-4. Graph v3 (head + wrist camera in the hold and carry checks): gate met in round 3 (seeds 9800-9949, 12-24): Q-Latch
-   50/50, SATA 50/50, tie bag 49/50, no decision against the simulator. Still candidate: it becomes admitted once the cards
-   `verifier.pouch_in_hand` (draft) and `perception.pouch_sam3` (changed) are reviewed. The lost tie bag (9933) lay far
+4. Graph v3 (head + wrist camera in the hold and carry checks): admitted 12-24 on Isaac Lab 3.0, cards
+   `verifier.pouch_in_hand` and `perception.pouch_sam3` reviewed the same day. Round 3 (seeds 9800-9949): Q-Latch 50/50, SATA
+   50/50, tie bag 49/50, no decision against the simulator. v2 stays admitted (head camera only). The lost tie bag (9933) lay far
    right at +28 deg: right joint1 at its limit, the hand stops 16 mm too high three times, while the offline preview calls
    the re-picks reachable. History: round 1 (seeds 9500-9649) had 50/50
    per pouch but one wrong tray-gate decision each, so it did not meet the gate. The tray fix passes the offline replay: 6,554 views,
@@ -443,35 +444,61 @@ head-camera calibration, policy and skill fallback on the OpenArm + O6 (Gallop s
    misread, both real cases still caught. Round 3 ran with that rule, code frozen
    (`var/runs/packing/m3_skills/pouch_admission_v3r3`). Before the robot: measured depth noise of
    the wrist camera and its own hand templates.
-5. Isaac Lab layouts. `runtime/sim_layout.py` runs Packing on both: `asus` (`f02a8534`, tasks in
-   `asus_isaac`; the later `abcca013` needs changes, see 6) and `legacy` (up to `7026190e`; `OPENARM_ISAACLAB_ROOT` points to a copy). The skill library
-   (`gr00t_script` of `7026190e`) is a frozen copy for both, `tests/packing/test_sim_layout.py` checks that `asus_isaac`
-   kept its numbers. The admissions ran on `legacy`; a seed gives another scene on `asus` (each event draws from its own
-   stream), so results are compared by rate, not per seed. Pour-Water still runs on its own older stack.
-6. Isaac Lab 3.1.0 (Isaac Sim 6.3.0, Newton 1.9.0, warp 1.20.1): runs, in its own checkout
-   (`~/Gits/openarm_agent_snapshot/IsaacLab_3.1.0`) and venv (`var/venv-isaaclab31`); it ran on driver 580.196.11, 3.1 asks
-   for 595.58.03 or newer. Same seeds and faults as 3.0 on the new layout, 4 worlds: 10/12 against 12/12, 3.31 against 2.09 env steps/s
-   (`var/runs/packing/lab31`, `port_asus`). The second pick of a SATA bag that lies tilted beside the tray (seeds 8112 and
-   8113) slipped in 4 of 6 episodes on 3.1 (3 failed) and in 0 of 7 on 3.0 (same faults and code, `lab31/repeat`).
-   Cause, from the recorded hand and tray poses (`lab31/slip/wall_gap.py`, `shift.py`): a fingertip comes down on the tray
-   wall, the hand is pushed 2-4 mm sideways and the finger bends, so the pinch closes off its place. 46 picks: with a
-   fingertip under 5.5 mm from the wall 11 of 11 were pushed and 5 slipped; from 5.5 mm on 0 of 35 were pushed and none
-   slipped. On the wall: 10 of 10 re-picks on 3.1, 1 of 7 on 3.0 (it held); the bag comes to rest a few mm differently.
-   Only two scenes, so these are no rates. The planner checks the pads against the bag, not the fingertips against the
-   tray, on either version. Fix to make: that check in `verify/pad_clearance.py`, with the grasp moved along the bag (3.5 to
-   6 mm clears all 11); not built, not simulated. `multiworld.per_env_worlds_cfg` makes these changes on 3.1:
+5. Isaac Lab layouts. `runtime/sim_layout.py` runs Packing on our checkout `engines/sim/IsaacLab` (3.1.0, `abcca013`, tasks in
+   `asus_isaac`; the default) and on `legacy` (3.0, up to `7026190e`: `OPENARM_ISAACLAB_ROOT` points to the copy
+   `IsaacLab_7026190e`, venv `var/venv-isaaclab30`). The skill library (`gr00t_script` of `7026190e`) is a frozen copy for both,
+   `tests/packing/test_sim_layout.py` checks that `asus_isaac` kept its numbers. A seed gives another scene on each layout, so results
+   are compared by rate, not per seed. Pour-Water still runs on its own older stack.
+6. Isaac Lab 3.1.0 (Isaac Sim 6.3.0, Newton 1.9.0, warp 1.20.1, driver 595.58.03, venv `var/venv-isaaclab31`): ported and
+   admitted 12-25. Graph v3, fresh seeds 6300-6449: 50/50 per pouch, all with the first pick, every decision right
+   (`var/runs/packing/m3_skills/pouch_admission_lab31/SUMMARY.md`); fault seeds 12/12; the same code on 3.0: SATA fault seeds 4/4. Report:
+   `docs/milestones/packing/report/isaaclab31.html` (numbers from `isaaclab31_data.py`), runs `var/runs/packing/lab31_official/README.md`.
 
-   | Topic | Isaac Lab 3.1 | Our change |
+   | Topic | Isaac Lab 3.1 | Who handles it |
    |---|---|---|
-   | Finger pads missing the bag (kinematic pose history of the VBD solver) | still there: 0 of 8 nominal episodes without the patch | `keep_kinematic_pose_history` stays |
+   | Finger pads missing the bag (kinematic pose history of the VBD solver) | still there: 0 of 8 nominal episodes without it | task `keep_solver_history`, agent `keep_kinematic_pose_history` |
+   | Finger-pad collision filter | the Newton model is built with the scene, a later filter has no effect | task (Newton builder hook); the agent counts the pairs at start-up |
+   | Pouch USDs | not imported without a deformable-body schema | task `volume_deformable_props` |
+   | Arm gravity compensation | applied to a fixed base (3.0 zeroes it) | task, switched off: the skills were measured without it |
    | Lights of one world reaching the others | fixed (each world has its own light) | `shared_light` only on 3.0 |
-   | Finger-pad collision filter of `asus_isaac` | has no effect: the Newton model is built before it runs | pairs added to the builder |
-   | Pouch USDs | not imported: they carry no deformable-body schema | schema added by the spawner |
-   | Arm gravity compensation | applied to a fixed base (3.0 zeroes it) | switched off, the skills were measured without it |
 
-   On 12-24 our fork moved to 3.1.0 itself (`abcca013`, no longer runs on 3.0; the engine checkout is there since 18:10).
-   Its task now does rows 1, 3, 4 and 5 (`keep_solver_history`, a Newton builder hook, `volume_deformable_props`, gravity
-   compensation off), and our changes must go for that checkout. The agent does not run on it yet: `asus_lab.compat` is
-   gone (`sim_layout.apply_launcher_args`) and the pad-filter term is another one (`per_env_worlds_cfg`). Isaac Lab 3.0
-   runs only on the copy `IsaacLab_7026190e` now. The admissions stay on 3.0 until graph v3 is admitted; moving needs its
-   own admission runs.
+   A missing setting stops the agent at start-up and names the field.
+
+   Second pick beside the tray. Cause: a fingertip comes down on the 20 mm tray wall or sweeps into it while closing, the hand is
+   pushed 2-4 mm and the pinch closes off its place; the same happened on 3.0, where the bag held. The planner checked the pads
+   against the bag, not the fingertips against the tray. Fix (`verify/pad_clearance.py`, `verify/packing_reach.py`,
+   `runtime/motion_variants.py`): the five fingertips keep >= 5 mm from the perceived wall over descent and pinch; else the grasp
+   moves along the bag and the place moves back by the same shift. Order: move, then turn 10 deg and move, larger turns last,
+   because a grasp turned >= 20 deg and moved pivots the bag loose (sweep, 24 picks). 88 re-planned picks: on the wall 21 before, 0
+   after. Same round: the band around the tray in which a raised bag still counts is now half its length + 20 mm
+   (`perception/pouch.py`; 8114 leaned on the outside of the wall and was not found).
+
+   Bags that slide out of the closed hand (graph v4). 9 of 150 slid more than 25 mm before the hand opened, 8 of them while it was
+   lowered over the tray; all landed in it and no check saw it. Cause: where the film is pinched, not the motion. SATA: closed too far, the
+   film between the pads becomes an arch that creeps up the tilted thumb pad; closure 0.565 -> 0.53 (`pick.pouch.sata_cable.v3`). Tie bag:
+   the pads held both long edges by 4-8 mm of film each; hand 2 mm higher and rolled 8 deg, it now pinches one sheet about 24 mm inside
+   the edge (`pick.pouch.tie_bag.v2`). Found and tuned on a replay of the 100 recorded picks without robot and cameras, then the 16
+   worst seeds in simulation: 16/16, max slide 64.7 -> 5.9 mm (SATA), 44.0 -> 19.8 mm (tie bag). Fresh seeds 6450-6549: 50/50 each, all with the
+   first pick, every decision right, 0 of 100 over 25 mm (9 of 100 with graph v3), max 4.1 / 20.7 mm
+   (`var/runs/packing/m3_skills/pouch_admission_v4/SUMMARY.md`).
+
+   Bag leaning on the tray wall. The 16 fault seeds with that code: 15 passed. 8121 failed: the dropped SATA bag lay with one end on the
+   tray wall, 15 mm higher than flat, was pinched by its lower edge, turned 86 deg over the tray and fell outside. The height was a
+   constant. Now `leaning` (`perception/pouch.py`) gives the height and slope from the perceived bag and tray when the wall is under
+   the cable coil (SATA only: the film of the other bags bends over the wall), and a grasp moved along the bag follows the slope. Offline
+   it reproduces 8121 and holds all 4 recorded cases; the plans of the 50 admission picks do not change. In simulation 32 fault
+   seeds, 20 of them dropped so that the bag can land on the wall: 31 passed, 4 leaning bags re-picked, max slide 4.3 mm (4 leaning bags at
+   the flat height: 4.5-44 mm, one lost). 8146 failed for another reason: the bag fell onto the tie bag, SAM3 sees one instance.
+
+   The wrist check's hand template now belongs to a closure (`perception/assets/wrist_grip.json`). Q-Latch keeps graph v3.
+   Graph v4, both picks and the 4 other changed cards reviewed and admitted 2026-12-26. Runs and numbers: `var/runs/packing/lab31_early/README.md`.
+
+   Open:
+   - The lift is not checked: with a moved grasp the index tip can brush the top of the tray wall (8113, held in 3 of 3).
+   - Some spots leave only a grasp turned >= 20 deg and moved (8116 once in two re-plans, 6366 in the admission, held).
+   - The perceived tray is off by 5 mm median, 11 mm at 95 %; 3 of 306 admission picks still plan onto the wall.
+   - Far right at +28 deg (9933): right joint1 at its limit, not changed.
+   - A SATA bag with only its film end or its long side against the tray wall (middle 3-10 mm up) is planned as flat; the v3 grasp held it every time
+     (8 picks, max slide 16 mm). Raising the hand for it is no option: 5 mm too high loses 2 of 20 flat bags.
+   - A bag that lies on another bag is one SAM3 instance and is not found (8146 SATA on the tie bag, 3751 tie bag on the Q-Latch).
+   - Nothing watches the bag while it is lowered; a bag lost over the tray is only seen by the tray gate.

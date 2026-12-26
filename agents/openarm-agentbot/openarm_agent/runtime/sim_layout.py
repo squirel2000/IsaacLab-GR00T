@@ -1,7 +1,7 @@
 """Where the Packing env comes from: the two code layouts of our Isaac Lab fork.
 
-- "asus" (from f02a8534 on, Isaac Lab 3.0 and 3.1): tasks in asus_isaac/src/asus_lab, ids Asus-<Task>-<Robot>. The
-  episode is declared with env.start_episode(seed, task_index); any /current_env/... carb setting stops the run.
+- "asus" (from f02a8534 on; Isaac Lab 3.1 from abcca013 on): tasks in asus_isaac/src/asus_lab, ids Asus-<Task>-<Robot>.
+  The episode is declared with env.start_episode(seed, task_index); any /current_env/... carb setting stops the run.
 - "legacy" (up to 7026190e): tasks in isaaclab_tasks, ids Isaac-...-DexHand-v0, the episode in carb settings.
 
 Only the env differs. The skill library (gr00t_script of 7026190e: SKILLS, TrajectoryPlayer, DR draws) is a frozen copy
@@ -33,7 +33,8 @@ def source_paths() -> list[str]:
     """Import roots of the Isaac Lab checkout ws_path("isaaclab"), first on PYTHONPATH: the venv's editable installs may
     point at another copy."""
     root = ws_path("isaaclab")
-    roots = [str(p) for p in sorted((root / "source").iterdir()) if (p / p.name).is_dir()]
+    # __init__.py: a package renamed upstream (isaaclab_physx) leaves a folder of ignored files behind
+    roots = [str(p) for p in sorted((root / "source").iterdir()) if (p / p.name / "__init__.py").is_file()]
     return ([str(root / "asus_isaac/src")] if layout() == "asus" else []) + roots
 
 
@@ -96,10 +97,13 @@ class AsusLayout:
         return build_env_cfg(self.env_id, device=device, num_envs=num_envs, use_fabric=use_fabric)
 
     def apply_launcher_args(self, env_cfg, args_cli):
-        """Isaac Lab 3.1 takes --viz ... from the env cfg; nothing on 3.0."""
-        from asus_lab.compat import apply_launcher_args
-
-        apply_launcher_args(env_cfg, args_cli)
+        """Gives the env cfg the launcher's choices (--viz ...): Isaac Lab 3.1's AppLauncher resolves them on a placeholder
+        cfg only. Nothing to do on 3.0."""
+        try:
+            from isaaclab.app.sim_launcher import validate_launch
+        except ImportError:
+            return
+        validate_launch(env_cfg, {**vars(args_cli), "require_kit": True})  # a copy: it writes into the mapping
 
     def start_episode(self, env, task_index, seed=None):
         """Declares the episode of the env(s) reset next: its events draw from (seed, term name), so a seed gives the
