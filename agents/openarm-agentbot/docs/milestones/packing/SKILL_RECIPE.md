@@ -156,10 +156,18 @@ same seed again (the report clip) → fresh seeds.
   held bag shows near the wrist in only 67 % of the last carry looks; head depth under the fingertips is 0 points in
   many held views; a one-look cut-piece rule fires on 34 held views; zero-shot SAM3 on the wrist camera scores the
   dropped frames higher, because the bags on the table are in view and the held bag is often edge-on). A wrist
-  in-hand check would need a trained classifier. The source is the tie-bag pinch: on the fast lateral move of the carry the film
-  slides between the fingers (S8 rounds 1–2: 5 tie carries slid > 20 mm, 23–106 mm, one dropped; SATA 0; the
-  same-seed rerun of 9277 slid 33 mm and held). Fewer drops need a gentler lateral move or a deeper pinch (a motion /
-  pick change, its own round).
+  in-hand check would need a trained classifier. The source is the tie-bag pinch (S8 rounds 1–2: 5 tie carries slid > 20 mm,
+  23–106 mm, one dropped; SATA 0; the same-seed rerun of 9277 slid 33 mm and held).
+- **Film slides out of a closed hand because of where it is pinched, not because of the motion.** Tie bag: the pads swept both
+  long edges together and held each by 4–8 mm of film; the arch between them pulled an edge out. SATA: closed too far, the film
+  between the pads becomes an arch that creeps up the tilted thumb pad. A slower carry or descent, or a deeper pinch, does not help.
+  Look at the cross-section between the pads first (replay the recorded pad paths with the bag alone, 50 picks in 2–5 min), then
+  change the grasp: SATA closure 0.565 → 0.53, tie-bag hand 2 mm higher and rolled 8°. Compare on all picks: the 12 worst alone
+  improve under any change.
+- **Plan the re-pick at the height the bag really lies at.** A dropped bag can rest on the tray wall; the first pick never shows it,
+  because every bag starts flat on the table. SATA 8121: 15 mm higher, pinched by its lower edge, lost over the tray. Take the height from
+  the geometry (bag, wall, table) and only when it applies: a hand 5 mm too high already loses flat bags. Test drops that end on the
+  wall on purpose (hand opened 50 steps after the lift).
 - **A bag on top of another bag is one SAM3 instance.** S7 round 2 3751: the misplaced tie bag landed on the Q-Latch
   and came back as one 95.4 × 107.8 mm instance, just above the loose size → lost. Widening the loose size towards
   the tray floor's 98–136 mm is not worth the false "in the tray" risk; this is the place-miss injection's known

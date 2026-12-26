@@ -93,6 +93,8 @@ th{font-weight:600;border-bottom:2px solid var(--ink)}
 .tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;padding:7px 10px;max-width:270px;white-space:pre-line}
 ul{margin:0;padding-left:20px}li{margin-bottom:9px;max-width:46em}
 details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:600}
+.ec{font-size:15px;margin:14px 0 10px}
+.pair .sec{position:relative;height:250px;background:var(--panel);margin-top:8px}.sec svg{position:absolute;inset:0;width:100%;height:100%}
 @media(max-width:820px){.ex,.two{grid-template-columns:minmax(0,1fr)}.adm{grid-template-columns:minmax(0,1fr)}.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.map{grid-template-columns:2.9em repeat(15,minmax(0,1fr))}.map button{font-size:0}.map .hid{visibility:hidden}.ctl{grid-template-columns:auto auto}.ctl input{grid-column:1/-1}table{font-size:14px}th,td{padding:7px 5px}.cells{max-width:360px}.read b{font-size:22px}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -102,6 +104,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
 <div class="stage" id="stage">目前階段：Packing M3，graph v3 在 Isaac Lab 3.1 的正式驗收</div>
 <h1>第二次抓取會滑脫，是因為指尖落在托盤壁上</h1>
 <p class="lead">SATA 線材袋掉在托盤旁邊時，手要在托盤壁邊再抓一次。規劃器只檢查指腹會不會壓到袋子，沒有檢查指尖會不會碰到托盤。現在從下降到夾緊，五個指尖都要離托盤壁 5 mm 以上；不夠時，就沿著袋子移動抓取點。</p>
+<p class="lead">驗收後又修正了另一個問題：有些袋子在手張開之前就滑開。<a href="#early" style="color:inherit">改抓法後，100 個新場景都沒有再發生</a>。掉落後<a href="#lean" style="color:inherit">靠在托盤壁上的袋子</a>，現在也會照實際高度重抓。</p>
 
 <div class="ex">
 <div>
@@ -126,7 +129,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
 </div>
 </div></header>
 
-<nav aria-label="章節"><div class="wrap"><a href="#video">失敗與修正影片</a><a href="#cause">原因</a><a href="#fix">修正</a><a href="#hold">哪些抓法穩</a><a href="#replan">離線重算</a><a href="#rim">找不到袋子</a><a href="#smoke">短測</a><a href="#adm">正式驗收</a><a href="#port">移植到 3.1</a><a href="#limits">已知限制</a></div></nav>
+<nav aria-label="章節"><div class="wrap"><a href="#video">失敗與修正影片</a><a href="#cause">原因</a><a href="#fix">修正</a><a href="#hold">哪些抓法穩</a><a href="#replan">離線重算</a><a href="#rim">找不到袋子</a><a href="#smoke">短測</a><a href="#adm">正式驗收</a><a href="#early">提早滑開</a><a href="#lean">靠在托盤壁上</a><a href="#port">移植到 3.1</a><a href="#limits">已知限制</a></div></nav>
 
 <section class="band" id="video"><div class="wrap">
 <h2>同一個場景，修正前後的第二次抓取</h2>
@@ -212,13 +215,61 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
 <div class="adm" id="admg"></div>
 <div class="key"><span><i style="background:var(--slate)"></i>一次成功</span><span><i style="background:var(--slate-soft);border-color:var(--slate)"></i>重抓後成功</span><span><i style="background:var(--mid);border-color:var(--red)"></i>成功但有檢查判斷錯誤</span><span><i style="background:var(--red)"></i>失敗</span></div>
 <p class="det" id="admt">選一格看該回合。</p>
-<h3 style="margin-top:30px" id="sliph"></h3>
-<p id="slipp"></p>
-<div class="plot" style="height:300px;margin-top:8px"><svg id="slip" role="img" aria-label="驗收中袋子在手中的最大滑動距離，依包裝袋與 Isaac Lab 版本"></svg></div>
-<div class="key"><span><i class="o" style="background:var(--slate)"></i>下降時滑動不到 25 mm</span><span><i class="o" style="background:var(--red)"></i>在托盤上方下降時滑動超過 25 mm</span></div>
+<p id="slipp" style="margin-top:22px"></p>
 <h3 style="margin-top:30px">12 個測試場景全部成功，其中 6 個刻意造成失敗</h3>
 <p>每種袋 4 個場景：2 個沒有干擾，1 個第一次抓取偏 6 cm，1 個在搬運途中讓手張開。手張開後，頭部相機的視線被手臂擋住，腕部相機也無法確定，所以搬運檢查看不出掉落；由放置後的托盤檢查發現，再抓一次。</p>
 <div class="scroll"><table id="flt" style="min-width:640px"></table></div>
+</div></section>
+
+<section class="band" id="early"><div class="wrap">
+<h2>袋子提早滑開，原因是夾的位置，不是放下太快</h2>
+<p>驗收中有 9 個袋子在手張開之前滑動超過 25 mm，其中 8 個發生在下降時。離線重算這些抓取：SATA 袋放慢搬運或下降、束線帶袋放慢搬運，都沒有改善。兩種袋子的原因不同，都改抓法。</p>
+<div class="row" id="ek" role="group" aria-label="包裝袋"></div>
+<div data-early="sata"></div><div data-early="tie" hidden></div>
+<p class="note">截面是離線重算的結果：手指走模擬器錄下的路徑，袋子用同一個模型。滑動曲線是模擬器量到的袋子中心位移。</p>
+<h3 style="margin-top:30px" id="sliph"></h3>
+<p id="fresht"></p>
+<div class="plot" style="height:390px;margin-top:8px"><svg id="slip" role="img" aria-label="袋子在手中的最大滑動距離，依包裝袋、Isaac Lab 版本與抓法"></svg></div>
+<div class="key"><span><i class="o" style="background:var(--slate)"></i>滑動不到 25 mm</span><span><i class="o" style="background:var(--red)"></i>手張開前滑動超過 25 mm</span></div>
+<div class="two" style="margin-top:30px"><div>
+<h3>SATA 袋：夾深或夾淺都會滑，中間有一段穩定</h3>
+<p>最容易滑的 12 次抓取，每種閉合程度各重算一次。縱軸是其中最大的滑動。</p>
+<div class="plot" style="height:280px"><svg id="clos" role="img" aria-label="閉合程度與最大滑動"></svg></div>
+</div><div>
+<h3>束線帶袋：抬高 2 mm、轉 8° 最穩</h3>
+<p>50 次抓取各重算一次，看夾起 5 cm 後夾住的位置離袋邊多遠。</p>
+<table><thead><tr><th>手的位置</th><th>沒夾住</th><th>離袋邊，中位數</th><th>不到 12 mm</th></tr></thead><tbody>
+<tr><td>抬高 2 mm，不轉</td><td>0</td><td>18 mm</td><td>4 次</td></tr>
+<tr><td>抬高 2 mm，轉 4°</td><td>0</td><td>29 mm</td><td>3 次</td></tr>
+<tr style="background:var(--slate-soft)"><td><b>抬高 2 mm，轉 8°</b></td><td>0</td><td>28 mm</td><td>1 次</td></tr>
+<tr><td>抬高 2 mm，轉 12°</td><td>0</td><td>28 mm</td><td>2 次</td></tr>
+<tr><td>不抬高，轉 8°</td><td>1 次</td><td>34 mm</td><td>5 次</td></tr>
+<tr><td>抬高 3 mm，轉 8°</td><td>2 次</td><td>28 mm</td><td>3 次</td></tr>
+<tr><td>抬高 4 mm，轉 8°</td><td>1 次</td><td>26 mm</td><td>5 次</td></tr></tbody></table>
+</div></div>
+</div></section>
+
+<section class="band p" id="lean"><div class="wrap">
+<h2>袋子靠在托盤壁上時，手要跟著抬高</h2>
+<p>測試種子裡，袋子會在搬運途中掉落，手要再抓一次。種子 8121 的 SATA 袋一端靠在托盤壁上，中心比平放時高 15 mm。規劃卻照平放的高度去夾，只夾到袋子下緣；下降時袋子在手中轉了 86°，掉到托盤外。</p>
+<p>現在由相機看到的袋子與托盤位置，算出托盤壁頂在袋子的哪裡，再推算抓取點的高度。只用在 SATA 袋：線圈撐得住，袋子會斜靠；另外兩種袋子的膜會順著托盤壁彎下去。</p>
+<div class="pair" style="margin-top:16px"><figure class="before"><h3 class="r">原本：照平放的高度（種子 8121）</h3><video src="clips/lab31_lean_before.mp4" controls muted playsinline preload="metadata" aria-label="照平放的高度重抓，袋子在下降時轉開並掉落"></video><p class="cap">夾在袋子下緣，下降時袋子轉開，掉到托盤外。</p></figure>
+<figure class="after"><h3 class="s">現在：照推算的高度（種子 8132）</h3><video src="clips/lab31_lean_after.mp4" controls muted playsinline preload="metadata" aria-label="照推算的高度重抓，袋子放進托盤"></video><p class="cap">手抬高 13.5 mm，袋子在手中只滑 1.5 mm，放進托盤。</p></figure></div>
+<p class="note" style="margin-top:8px">兩段是不同種子：8121 再跑一次時，袋子直接掉進托盤，不需要重抓。</p>
+<div class="two" style="margin-top:26px"><div>
+<h3>抓取點有多高，看托盤壁頂在哪裡</h3>
+<div class="row" id="lk" role="group" aria-label="手的高度"></div>
+<div class="plot" style="height:clamp(170px,21vw,250px);margin-top:8px"><svg id="lside" role="img" aria-label="側面：袋子一端靠在托盤壁上，手指夾的高度"></svg></div>
+<div class="ctl" style="grid-template-columns:auto minmax(0,1fr)"><label for="lc">托盤壁到袋子中心</label><input id="lc" type="range" min="0" max="58" value="20"></div>
+<p class="say" id="lsay"></p>
+</div><div>
+<h3>推算的高度與模擬器量到的一致</h3>
+<p id="lchk"></p>
+<div class="plot" style="height:330px"><svg id="lsc" role="img" aria-label="推算的抬高量與模擬器量到的抬高量"></svg></div>
+</div></div>
+<h3 style="margin-top:26px" id="lrh"></h3>
+<div class="scroll"><table id="lrt"></table></div>
+<p class="note" id="lrn" style="margin-top:10px"></p>
 </div></section>
 
 <section class="band" id="port"><div class="wrap">
@@ -239,7 +290,10 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
 <li><b>托盤位置估計有誤差。</b>中位數 5 mm，95 % 在 11 mm 以內。5 mm 的餘裕能吸收一般誤差；重算 306 次驗收抓取時，仍有 3 次因估計偏差或沒有其他抓法，指尖還是在壁上。</li>
 <li><b>有些位置只剩大角度加平移。</b>8116 的兩次紀錄中，有一次重算後仍是轉 20°、移 24 mm，這種抓法可能鬆脫。</li>
 <li><b>抬起的過程還沒檢查。</b>8113 的新抓法在抬起約 10 mm 時，食指會擦過托盤壁頂端。三次實測都沒有掉袋，但袋子在手中滑了約 20 mm。</li>
-<li><b>下降到托盤時，袋子可能提早滑出。</b>驗收中有 7 次，手還沒張開袋子就滑開超過 25 mm，全部仍落在托盤裡。這段動作沒有檢查，若托盤較小或位置估計偏差較大，就可能掉在外面。離成功邊界最近的一次是 6442：袋子離托盤中心 50 mm，界限是 60.5 mm。</li>
+<li><b>滑動量取決於模擬器的摩擦模型。</b>它讓夾住的膜慢慢滑動。把這一項收緊 10 倍再離線重算 50 次：SATA 袋新舊抓法都不滑（最多 2.9 和 5.9 mm）；束線帶袋的膜滑動超過 15 mm 的次數，原本的抓法 11 次，新的抓法 5 次。實機的滑動量要另外量。</li>
+<li><b>袋子只有一端的膜或側邊靠著托盤壁時，仍照平放的高度抓。</b>新抓法在測試中都沒有掉，最多滑動 <span id="lim8"></span> mm。不能一律抬高：平放的袋子若抬高 5 mm 去夾，20 次有 2 次滑開；抬高 9 mm，20 次有 15 次。</li>
+<li><b>袋子疊在另一個袋子上時會找不到。</b>影像分割把兩袋看成一個，尺寸不符，任務停止（8146）。</li>
+<li><b>下降途中仍沒有檢查。</b>袋子若在托盤上方滑開，要等放置後的托盤檢查才會發現。</li>
 <li><b>運動學極限（3.0 驗收的 9933）。</b>袋子在最右側又轉了 28°，右臂關節 1 到達極限，手停在目標上方 16–18 mm。這是手臂構型的限制，本次沒有修改。</li>
 </ul>
 <details><summary>資料來源與更新方式</summary>
@@ -384,16 +438,68 @@ $('admg').innerHTML=BAG.map(([n,s0],t)=>{const q=AD.filter(r=>r.task===t);return
 $('admg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=AD.find(r=>r.seed===+b.dataset.s);$('admt').textContent=!r?`種子 ${b.dataset.s}：尚未執行。`:`種子 ${r.seed}：${r.ok?'成功':`失敗（${r.end}）`}，${r.steps} 步，抓取 ${r.picks.length} 次（${r.picks.map(x=>way(x[0],x[1])).join('；')}）。袋子在手中最多滑動 ${r.slip} mm，最後離托盤中心 ${Math.round(r.centre)} mm。${r.wrong.length?'判斷錯誤：'+r.wrong.join('、')+'。':'每次檢查都和模擬器一致。'}`});
 $('admh').textContent='Isaac Lab 3.1 正式驗收：'+(done?(pass?'通過':'未通過'):`進行中，已完成 ${AD.length} / 150`);
 $('k4').textContent=`${AD.filter(r=>r.ok).length} / ${done?150:AD.length}`;$('k4t').textContent=done?`正式驗收成功回合，${pass?'通過':'未通過'}`:'正式驗收已完成回合中的成功數；全部共 150 回合，仍在執行';
-$('stage').textContent='目前階段：Packing M3，graph v3 在 Isaac Lab 3.1 的正式驗收（'+(done?(pass?'通過':'未通過'):'進行中')+'）';
-const SL=[...D.admission30.map(r=>({...r,lab:'3.0'})),...AD.map(r=>({...r,lab:'3.1'}))].filter(r=>r.slip!==null),e1=AD.filter(r=>r.early),e0=D.admission30.filter(r=>r.early),n0=D.admission30.filter(r=>r.slip!==null).length;
-$('sliph').textContent=`有 ${e1.length} 次，袋子在放下的途中就從手中滑開`;
-$('slipp').textContent=`每個點是一個回合，橫軸是從夾住到手張開之前，袋子在手中的最大滑動距離。3.1 上有 ${e1.length} / ${AD.length} 次在下降時滑動超過 25 mm，SATA 袋 ${e1.filter(r=>r.task===1).length} 次、束線帶袋 ${e1.filter(r=>r.task===2).length} 次，全部落在托盤裡。3.0 的同一種驗收是 ${e0.length} / ${n0} 次；次數太少，還不能說 3.1 比較容易滑（Fisher 檢定 p = 0.17）。`;
-const drawSlip=()=>{const el=$('slip'),W=el.clientWidth,H=el.clientHeight;if(!W)return;const l=W<520?92:150,m={l,r:16,t:8,b:40},rh=(H-m.t-m.b)/6,X=v=>l+v/65*(W-l-m.r);
- let h=[0,10,20,30,40,50,60].map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)"/><text class="m" x="${X(v)}" y="${H-m.b+18}" text-anchor="middle">${v}</text>`).join('')+`<text class="m" x="${W-m.r}" y="${H-3}" text-anchor="end">袋子在手中的最大滑動（mm）</text>`;
- for(let t=0;t<3;t++)for(let k=0;k<2;k++){const y=m.t+rh*(2*t+k+.5),lab=k?'3.1':'3.0',seen={};if(t&&!k)h+=`<line x1="0" x2="${W}" y1="${y-rh/2}" y2="${y-rh/2}" stroke="var(--ink2)" stroke-dasharray="5 4"/>`;
-  h+=`<text x="0" y="${y+5}">${W<520?['Q-Latch','SATA','束線帶'][t]:BAG[t][0]} ${lab}</text>`+SL.map((r,i)=>{if(r.task!==t||r.lab!==lab)return'';const c=Math.round(X(r.slip)/9),n=seen[c]=(seen[c]||0)+1,o=(n%2?1:-1)*Math.floor(n/2)*4;return `<circle data-i="${i}" cx="${X(r.slip).toFixed(1)}" cy="${y+Math.max(-rh/2+5,Math.min(rh/2-5,o))}" r="5" fill="${r.early?'var(--red)':'var(--slate)'}" fill-opacity=".75" stroke="var(--panel)"/>`}).join('')}
+const e1=AD.filter(r=>r.early);
+const EA=D.early,FR=EA.fresh,FN=['','SATA 線材袋','束線帶袋'],q4=t=>FR.filter(r=>r.task===t),done4=FR.length===100,ok4=[1,2].every(t=>q4(t).length===50&&q4(t).filter(r=>r.ok).length>=48&&q4(t).every(r=>!r.wrong.length)),e4=FR.filter(r=>r.slip>25),mx=q=>Math.max(...q.map(r=>r.slip||0));
+$('slipp').innerHTML=`有 ${e1.length} 次，袋子在放下的途中就從手中滑開超過 25 mm（SATA 袋 ${e1.filter(r=>r.task===1).length} 次、束線帶袋 ${e1.filter(r=>r.task===2).length} 次），全部仍落在托盤裡。原因與修正在<a href="#early" style="color:inherit">下一節</a>。`;
+$('sliph').textContent=done4?`100 個新場景：滑動超過 25 mm 的有 ${e4.length} 次`:`新場景測試進行中，已完成 ${FR.length} / 100`;
+$('fresht').textContent=[1,2].map(t=>{const q=q4(t),o=AD.filter(r=>r.task===t);return q.length?`${FN[t]}（種子 ${Math.min(...q.map(r=>r.seed))}–${Math.max(...q.map(r=>r.seed))}）成功 ${q.filter(r=>r.ok).length} / ${q.length}，判斷錯誤 ${q.reduce((a,r)=>a+r.wrong.length,0)} 次，最大滑動由 ${mx(o)} 降為 ${mx(q)} mm。`:''}).join('')+(done4?`滑動超過 25 mm 的次數，由 100 次中的 9 次降為 ${e4.length} 次（Fisher 檢定 p = 0.003）。`:'')+'每個點是一個回合，橫軸是從夾住到手張開之前的最大滑動。Q-Latch 袋沒有這個問題，抓法不變。';
+$('stage').textContent='目前階段：Packing M3，graph v4（修正提早滑開）在 Isaac Lab 3.1 的驗收（'+(done4?(ok4?'通過，2026-12-26 准入':'未通過'):'進行中')+'）';
+const SL=[...D.admission30.map(r=>({...r,lab:'3.0'})),...AD.map(r=>({...r,lab:'3.1'})),...FR.map(r=>({...r,lab:'新抓法'}))].filter(r=>r.slip!==null),RO=[[0,'3.0'],[0,'3.1'],[1,'3.0'],[1,'3.1'],[1,'新抓法'],[2,'3.0'],[2,'3.1'],[2,'新抓法']];
+const drawSlip=()=>{const el=$('slip'),W=el.clientWidth,H=el.clientHeight;if(!W)return;const l=W<520?104:170,m={l,r:16,t:8,b:40},rh=(H-m.t-m.b)/RO.length,X=v=>l+v/65*(W-l-m.r);
+ let h=[0,10,20,30,40,50,60].map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)"/><text class="m" x="${X(v)}" y="${H-m.b+19}" text-anchor="middle">${v}</text>`).join('')+`<text class="m" x="${W-m.r}" y="${H-4}" text-anchor="end">最大滑動（mm）</text>`;
+ RO.forEach(([t,lab],j)=>{const y=m.t+rh*(j+.5),seen={},nw=lab==='新抓法';if(j===2||j===5)h+=`<line x1="0" x2="${W}" y1="${y-rh/2}" y2="${y-rh/2}" stroke="var(--ink2)" stroke-dasharray="5 4"/>`;
+  h+=`<text x="0" y="${y+5}" ${nw?'style="font-weight:600"':''}>${W<520?['Q-Latch','SATA','束線帶'][t]:BAG[t][0]} ${lab}</text>`+SL.map((r,i)=>{if(r.task!==t||r.lab!==lab)return'';const c=Math.round(X(r.slip)/9),n=seen[c]=(seen[c]||0)+1,o=(n%2?1:-1)*Math.floor(n/2)*4;return `<circle data-i="${i}" cx="${X(r.slip).toFixed(1)}" cy="${y+Math.max(-rh/2+5,Math.min(rh/2-5,o))}" r="5" fill="${r.slip>25?'var(--red)':'var(--slate)'}" fill-opacity=".75" stroke="var(--bg)"/>`}).join('')});
  el.innerHTML=h};
-watch($('slip'),drawSlip);hover($('slip'),i=>{const r=SL[i];return `種子 ${r.seed}（Isaac Lab ${r.lab}）\n最大滑動 ${r.slip} mm\n${r.early?'放下途中滑出，':''}${r.ok?'落在托盤裡':'失敗'}`});
+watch($('slip'),drawSlip);hover($('slip'),i=>{const r=SL[i];return `種子 ${r.seed}（${r.lab==='新抓法'?'新抓法，Isaac Lab 3.1':'Isaac Lab '+r.lab}）\n最大滑動 ${r.slip} mm\n${r.ok?'落在托盤裡':'失敗'}`});
+const CL=[[.495,86.1],[.515,6.8],[.525,6.5],[.53,5.9],[.535,5.6],[.545,6.8],[.555,37.2],[.565,32.7],[.585,74.4]];
+const drawClos=()=>{const el=$('clos'),W=el.clientWidth,H=el.clientHeight;if(!W)return;const m={l:40,r:14,t:26,b:42},a=axis(W,H,m,.49,.59,[.5,.52,.54,.56,.58],0,90,[0,30,60,90],'閉合程度 t，越大夾越深','最大滑動（mm）');
+ el.innerHTML=`<rect x="${a.X(.515)}" y="${m.t}" width="${a.X(.545)-a.X(.515)}" height="${H-m.t-m.b}" fill="var(--slate-soft)"/>`+a.g+`<path d="M${CL.map(([x,y])=>a.X(x).toFixed(1)+','+a.Y(y).toFixed(1)).join('L')}" fill="none" stroke="var(--ink2)" stroke-width="1.5"/>`+CL.map(([x,y],i)=>`<circle data-i="${i}" cx="${a.X(x)}" cy="${a.Y(y)}" r="${x===.53||x===.565?7:5}" fill="${y>25?'var(--red)':'var(--slate)'}"/>`).join('')+`<text x="${a.X(.53)}" y="${a.Y(5.9)-16}" text-anchor="middle" style="font-weight:600">現在 0.53</text><text x="${a.X(.565)+4}" y="${a.Y(32.7)+24}" style="font-weight:600">原本 0.565</text>`};
+watch($('clos'),drawClos);hover($('clos'),i=>`閉合程度 ${CL[i][0]}\n最大滑動 ${CL[i][1]} mm`);
+/* ---- early slides: clip + cross-section between the pads ---- */
+const EC={sata:{why:'<b>原因：</b>閉合太深，兩指間的膜被擠成拱形。拇指指腹朝上斜 29°，拱起的膜沿著它慢慢往上爬，越過上緣就彈開。<br><b>修正：</b>閉合程度由 0.565 改為 0.53，膜幾乎保持平的。',at:228,before:[[0,'閉合、抬起：膜被擠成拱形'],[80,'搬運：膜沿著拇指指腹慢慢往上爬'],[204,'下降：膜越過拇指上緣，袋子滑開'],[252,'手張開之前，袋子已經離開手指']],after:[[0,'閉合較淺：膜幾乎是平的'],[80,'搬運、下降：滑動不到 2.5 mm'],[252,'放開，袋子落在托盤裡']]},
+ tie:{why:'<b>原因：</b>手指從袋子外側掃進來，把兩條長邊一起夾住，每邊只夾到 4–8 mm 的膜。中間拱起的膜像彈簧，把食指側的邊拉出來。<br><b>修正：</b>手抬高 2 mm、繞袋子長軸轉 8°，指腹越過袋邊，夾住單層的膜，離袋邊約 24 mm。',at:176,before:[[0,'兩條長邊一起被夾住，中間的膜拱起'],[118,'搬運：食指側的邊被拉出來'],[165,'只剩一條邊被夾住，袋子垂下來'],[268,'放開']],after:[[0,'指腹越過袋邊，夾住單層的膜'],[80,'搬運、下降：滑動不到 8 mm'],[268,'放開，袋子落在托盤裡']]}};
+for(const box of document.querySelectorAll('[data-early]')){const k=box.dataset.early,E=EA.clips[k],K=EC[k],s=E.seed,N=E.before.release+45,SD=[['before','原本的抓法','r'],['after','新的抓法','s']];
+ box.innerHTML=`<p class="ec">${K.why}</p><div class="pair">${SD.map(([d,t,c])=>`<figure class="${d}"><h3 class="${c}">${t}</h3><video id="e${s}${d}" src="clips/lab31_${s}_${d}.mp4" muted playsinline preload="auto" aria-label="${t}，種子 ${s}"></video><div class="sec"><svg id="x${s}${d}" role="img" aria-label="${t}：兩指之間的膜的截面"></svg></div><p class="cap" id="c${s}${d}"></p></figure>`).join('')}</div>
+ <div class="ctl"><button id="p${s}">播放</button><input id="s${s}" type="range" min="0" max="${N-1}" value="0" aria-label="步數"><span class="row"><button id="q${s}" aria-pressed="false">慢速</button></span></div>
+ <div class="plot" style="height:210px"><svg id="g${s}" role="img" aria-label="袋子在手中的滑動"></svg></div>
+ <div class="key" style="margin-bottom:8px"><span>種子 ${s}</span><span><i class="o" style="background:var(--red)"></i>原本的抓法</span><span><i class="o" style="background:var(--slate)"></i>新的抓法</span></div>`;
+ const V=SD.map(([d])=>$('e'+s+d)),bar=$('s'+s),btn=$('p'+s),plot=$('g'+s);let on=0,slow=0,cur=0;
+ const sec=()=>{for(const[d]of SD){const el=$('x'+s+d),W=el.clientWidth,H=el.clientHeight,e=E[d];if(!W)continue;const z=Math.min(W/130,H/112),X=v=>(W/2+v/2*z).toFixed(1),Y=v=>(H*.5-v/2*z).toFixed(1),i=Math.max(0,Math.min(e.film.length-1,Math.round((cur-e.at)/2))),P=(q,a)=>{let o='';for(let j=0;j<q.length;j+=2)o+=X(q[j])+','+Y(q[j+1])+' ';return `<polygon points="${o}" ${a}/>`},side=(q,s)=>{let x=-1e9,y=0;for(let j=0;j<q.length;j+=2){x=Math.max(x,s*q[j]);y+=q[j+1]*2/q.length}return[s*x,y]},t=+Y(e.table[i]);
+  el.innerHTML=(t<H?`<rect x="0" y="${t}" width="${W}" height="${H-t}" fill="var(--line)"/><text class="m" x="10" y="${Math.min(H-8,t+18)}">桌面</text>`:'')+[['thumb','拇指',-1],['index','食指',1]].map(([n,l,g])=>{const q=e[n][i],m=side(q,g);return P(q,'fill="var(--mid)" stroke="var(--ink2)" stroke-width="1.3"')+`<text x="${+X(m[0])+8*g}" y="${+Y(m[1])+5}" text-anchor="${g<0?'end':'start'}">${l}</text>`}).join('')+P(e.film[i],`fill="${d==='before'?'var(--red)':'var(--slate)'}" fill-opacity=".45" stroke="${d==='before'?'var(--red)':'var(--slate)'}" stroke-width="2" stroke-linejoin="round"`)}};
+ const head=()=>{const l=plot.querySelector('.ph');if(l){l.setAttribute('x1',plot._x(cur));l.setAttribute('x2',plot._x(cur))}};
+ const draw=()=>{const W=plot.clientWidth,H=plot.clientHeight;if(!W)return;const m={l:40,r:10,t:26,b:42},a=axis(W,H,m,0,N,[0,60,120,180,240,300].filter(v=>v<=N),0,45,[0,15,30,45],'步（30 步 = 1 秒）','袋子在手中的滑動（mm）'),b=E.before,mk=(x,t)=>`<line x1="${a.X(x)}" x2="${a.X(x)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink2)" stroke-dasharray="4 4"/><text class="m" x="${a.X(x)-6}" y="${m.t+13}" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${t}</text>`;
+  plot.innerHTML=a.g+mk(b.carry,'開始下降')+mk(b.release,'放開')+SD.map(([d])=>`<path d="M${E[d].slide.map((v,i)=>a.X(60+2*i).toFixed(1)+','+a.Y(Math.min(45,v)).toFixed(1)).join('L')}" fill="none" stroke="${d==='before'?'var(--red)':'var(--slate)'}" stroke-width="2.4"/>`).join('')+`<line class="ph" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-width="1.5"/>`;plot._x=a.X;head()};
+ const show=t=>{cur=t;bar.value=t;for(const[d]of SD){let x='';for(const[u,w]of K[d])if(t>=u)x=w;const el=$('c'+s+d);if(el.textContent!==x)el.textContent=x}sec();head()};
+ const seek=t=>{V.forEach(v=>{v.currentTime=(t+.5)/30});show(t)},stop=()=>{on=0;btn.textContent='播放';V.forEach(v=>v.pause())};
+ const tick=()=>{if(!on)return;const t=Math.min(N-1,Math.floor(V[0].currentTime*30));show(t);if(Math.abs(V[1].currentTime-V[0].currentTime)>.07)V[1].currentTime=V[0].currentTime;if(V[0].ended||t>=N-1)stop();else requestAnimationFrame(tick)};
+ btn.addEventListener('click',()=>{if(on)return stop();if(cur>=N-2)seek(0);on=1;btn.textContent='暫停';Promise.all(V.map(v=>v.play())).then(tick,stop)});
+ bar.addEventListener('input',()=>{stop();seek(+bar.value)});
+ $('q'+s).addEventListener('click',e=>{slow=!slow;e.currentTarget.setAttribute('aria-pressed',!!slow);V.forEach(v=>v.playbackRate=slow?.35:1)});
+ watch(plot,draw);watch($('x'+s+'before'),sec);seek(K.at)}
+group($('ek'),['SATA 線材袋','束線帶袋'],0,i=>{document.querySelectorAll('[data-early]').forEach((b,j)=>{b.hidden=i!==j})});
+/* ---- bag leaning on the tray wall ---- */
+{const LN=D.lean,HL=59.5,TOP=20,GR=-28;let mode=0,wall=20;
+const rise=()=>TOP*HL/(HL+wall),up=()=>rise()*(HL+GR)/HL;
+const side=()=>{const el=$('lside'),W=el.clientWidth,H=el.clientHeight;if(!W)return;const k=Math.min((W-20)/190,(H-60)/62),X=v=>W/2+(v-12)*k,Y=v=>H-34-v*k,th=Math.atan2(rise(),HL),c=Math.cos(th),n=Math.sin(th),
+ P=(u,v)=>`${X(u*c-v*n).toFixed(1)},${Y(rise()+u*n+v*c).toFixed(1)}`,z=6.9+(mode?up():0),ok=mode;
+ el.innerHTML=`<rect x="0" y="${Y(0)}" width="${W}" height="${H-Y(0)}" fill="var(--line)"/><text class="m" x="10" y="${Y(0)+20}">桌面</text>`
+ +`<path d="M${X(wall)},${Y(0)}V${Y(TOP)}H${X(wall+2)}V${Y(2)}H${W}V${Y(0)}Z" fill="#e8940a"/><text x="${W-10}" y="${Y(2)-8}" text-anchor="end">托盤</text>`
+ +`<path d="M${P(-70.5,6)}L${P(-59.5,0)}L${P(-59.5,13.5)}L${P(-70.5,7)}Z M${P(70.5,6)}L${P(59.5,0)}L${P(59.5,13.5)}L${P(70.5,7)}Z" fill="var(--mid)" stroke="var(--ink2)"/><polygon points="${P(-59.5,0)} ${P(59.5,0)} ${P(59.5,13.5)} ${P(-59.5,13.5)}" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6"/>`
+ +`<text x="${X(20)}" y="${Y(rise()+13.5+20*Math.tan(th))-12}" text-anchor="middle">SATA 袋</text>`
+ +`<rect x="${X(GR-10)}" y="${Y(z+7)}" width="${20*k}" height="${14*k}" fill="var(${ok?'--slate':'--red'})" fill-opacity=".55" stroke="var(${ok?'--slate':'--red'})" stroke-width="2"/><text x="${X(GR)}" y="${Y(z+7)-10}" text-anchor="middle" style="font-weight:600">指腹</text>`;
+ $('lsay').textContent=`托盤壁在袋子中心前方 ${wall} mm：袋子中心抬高 ${rise().toFixed(1)} mm，抓取點抬高 ${up().toFixed(1)} mm。`+(mode?'手跟著抬高，指腹對準袋子。':'手沒有跟著抬高，指腹偏低，只夾到下緣。')};
+group($('lk'),['現在的高度','平放的高度'],0,i=>{mode=1-i;side()});mode=1;$('lc').addEventListener('input',e=>{wall=+e.target.value;side()});watch($('lside'),side);
+const PT=[...LN.picks.map(([seed,sim,cam])=>({seed,sim,cam}))],HI=PT.filter(p=>p.cam>0),MISS=PT.filter(p=>!p.cam&&p.sim>3),er=HI.map(p=>p.cam-p.sim);
+$('lchk').textContent=`已錄的 ${LN.n} 次抓取中，${HI.length} 次判斷為靠在壁上，推算與模擬器相差 ${sg(+Math.min(...er).toFixed(1),'')} 到 ${sg(+Math.max(...er).toFixed(1),'')} mm。其餘判斷為平放，其中 ${MISS.length} 次實際高 3–10 mm：多半只有一端的膜或袋子側邊靠著壁，抓法不變。`;
+const scat=()=>{const el=$('lsc'),W=el.clientWidth,H=el.clientHeight;if(!W)return;const m={l:40,r:14,t:26,b:42},a=axis(W,H,m,-1,20,[0,5,10,15,20],-1,20,[0,5,10,15,20],'模擬器量到的抬高量（mm）','推算的抬高量（mm）');
+ el.innerHTML=a.g+`<line x1="${a.X(0)}" y1="${a.Y(0)}" x2="${a.X(20)}" y2="${a.Y(20)}" stroke="var(--ink2)" stroke-dasharray="5 4"/>`+PT.map((p,i)=>`<circle data-i="${i}" cx="${a.X(p.sim)}" cy="${a.Y(p.cam)}" r="5.5" fill="${p.cam?'var(--slate)':'var(--ink2)'}" fill-opacity=".7" stroke="var(--bg)"/>`).join('')};
+watch($('lsc'),scat);hover($('lsc'),i=>`種子 ${PT[i].seed}\n模擬器 ${PT[i].sim.toFixed(1)} mm\n推算 ${PT[i].cam.toFixed(1)} mm`);
+const st=q=>{const A=q.flatMap(r=>r.again),l=A.filter(x=>x.cam>0),v=l.filter(x=>x.slide!==undefined);return[`${q.filter(r=>r.ok).length} / ${q.length}`,`${A.length} 次`,`${l.length} 次`,v.length?`${Math.max(...v.map(x=>x.slide))} mm`:'—',v.length?`${Math.max(...v.map(x=>x.turn))}°`:'—']};
+const O=LN.old,N=LN.new,nok=N.filter(r=>r.ok).length;
+$('lrh').textContent=`加上高度推算後，${N.length} 個干擾測試成功 ${nok} 個`;
+$('lrt').innerHTML='<thead><tr><th>SATA 袋的干擾測試</th><th>成功</th><th>重抓</th><th>袋子靠在壁上</th><th>靠壁時最大滑動</th><th>靠壁時最大轉動</th></tr></thead><tbody>'+[['照平放的高度',O],['照推算的高度',N]].map(([t,q])=>`<tr><td>${t}</td>${st(q).map(v=>`<td style="white-space:nowrap">${v}</td>`).join('')}</tr>`).join('')+'</tbody>';
+$('lim8').textContent=Math.max(...[...O,...N].flatMap(r=>r.again).filter(x=>x.sim>3&&!x.cam&&x.slide!==undefined).map(x=>x.slide));
+$('lrn').textContent='干擾：第一次抓取偏 6 cm，或搬運途中張開手。束線帶袋的 4 個測試種子不受影響，全部成功。照推算的高度時唯一的失敗是 8146：袋子掉在束線帶袋上面，相機把兩袋看成一個，找不到袋子，和抓取高度無關。種子 8144 兩種高度都遇到靠壁，滑動由 18.6 降為 3.4 mm。';}
 $('flt').innerHTML='<thead><tr><th>包裝袋</th><th>沒有干擾</th><th>第一次抓取偏 6 cm</th><th>搬運途中掉落</th></tr></thead><tbody>'+BAG.map(([n],t)=>{const q=D.faults.filter(r=>r.task===t),w=r=>`${r.ok?'成功':'失敗'}，抓取 ${r.picks.length} 次<br><span class="note">${r.path.filter(x=>x[0]!=='repick').map(x=>x[1]==='held'?'夾住':x[1]==='missed'?'沒夾到':x[1]==='carried'?'':x[1]==='dropped'?'掉落':x[1]==='outside'?'在托盤外':'在托盤裡').filter(Boolean).join(' → ')}</span>`;return `<tr><td>${n}</td><td style="white-space:nowrap">${q.slice(0,2).filter(r=>r.ok).length} / 2 成功</td><td>${w(q[2])}</td><td>${w(q[3])}</td></tr>`}).join('')+'</tbody>';
 const o31=pr.filter(r=>r.v===0&&r.lab==='3.1'&&r.k>1),n31=pr.filter(r=>r.v===3&&r.k>1);
 $('k2').textContent=`${o31.filter(bad).length}/${o31.length} → ${n31.filter(bad).length}/${n31.length}`;$('k2t').textContent='3.1 上托盤旁的重抓，掉落、沒夾到或嚴重滑動的次數';

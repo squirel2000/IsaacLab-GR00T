@@ -16,8 +16,8 @@ hold and carry check: the head camera still places the bag and the tray, the wri
 hand, and the head decides when the wrist is unsure. The wrist cannot tell which bag it sees: when the head clearly sees
 the target still lying where it was planned, the hand holds another bag.
 
-The depth image of the closed empty hand and the grip point, one per grasp, are made by verify/wrist_template.py from
-recorded views (assets/wrist_hand_<pouch>.png, assets/wrist_grip.json). A real robot needs its own: close the empty hand
+The depth image of the closed empty hand and the grip point, one per grasp closure t, are made by verify/wrist_template.py
+from recorded views (assets/wrist_hand_<pouch>_t<1000 t>.png, assets/wrist_grip.json). A real robot needs its own: close the empty hand
 and move it. Limits fitted on var/runs/packing/m3_skills/in_hand (D405 noise model, not a real D405).
 """
 
@@ -42,6 +42,7 @@ BAG_PX = 2000
 SAM3_PROMPT = "plastic bag"
 BAG_MIN_SCORE = 0.2
 FINGER_MOVED_RAD = 0.07
+SAME_CLOSURE_T = 0.002  # a hand template serves this close to the closure t it was made at
 # The target seen on the table outweighs a bag in the hand (new layout 8012: a pick 6 cm off pinched the SATA bag beside
 # the Q-Latch; the wrist read in_hand, the head saw the Q-Latch lying with score 0.70 -> the SATA bag went to the tray)
 # when the head sees it with this score, this close to where it was planned: the hand never moved it. The score alone is
@@ -65,27 +66,46 @@ def hand_depth(images: list[np.ndarray]) -> np.ndarray:
     return np.where(hand, med, 0.0)
 
 
-def save_template(pouch: str, depth: np.ndarray, grip_m, folder: Path = ASSETS) -> None:
+def _hand_image(folder: Path, pouch: str, pinch_t: str) -> Path:
+    return folder / f"wrist_hand_{pouch}_t{round(1000 * float(pinch_t))}.png"
+
+
+def save_template(pouch: str, depth: np.ndarray, grip_m, pinch_t: float, folder: Path = ASSETS) -> None:
     from PIL import Image
 
     folder.mkdir(exist_ok=True)
-    Image.fromarray(np.round(depth * 10000).astype(np.uint16)).save(folder / f"wrist_hand_{pouch}.png")
+    Image.fromarray(np.round(depth * 10000).astype(np.uint16)).save(_hand_image(folder, pouch, pinch_t))
     path = folder / "wrist_grip.json"
     grips = json.loads(path.read_text()) if path.is_file() else {}
-    grips[pouch] = {"grip_m": [round(float(v), 4) for v in grip_m]}
+    of_pouch = grips.setdefault(pouch, {})
+    of_pouch.pop(f"{pinch_t:g}", None)
+    of_pouch[f"{pinch_t:g}"] = {"grip_m": [round(float(v), 4) for v in grip_m]}
     path.write_text(json.dumps(dict(sorted(grips.items())), indent=1) + "\n")
+
+
+def template_closure(pouch: str, pinch_t: float | None, folder: Path = ASSETS) -> str:
+    """The key of the pouch's hand template made at closure ``pinch_t``; None = the one made last."""
+    made = list(json.loads((folder / "wrist_grip.json").read_text()).get(pouch, {}))
+    if pinch_t is None and made:
+        return made[-1]
+    key = next((k for k in made if abs(float(k) - pinch_t) <= SAME_CLOSURE_T), None)
+    if key is None:
+        raise ValueError(f"{folder.name}/wrist_grip.json: {pouch} has hand templates for closure t {', '.join(made) or 'none'}, "
+                         f"not for {pinch_t:g} (make one with verify/wrist_template.py)")
+    return key
 
 
 class InHandCheck:
     """sam3 None: depth only."""
 
-    def __init__(self, sam3=None, pouch: str = "m2_qlatch", folder: Path = ASSETS):
+    def __init__(self, sam3=None, pouch: str = "m2_qlatch", folder: Path = ASSETS, pinch_t: float | None = None):
         import cv2
         from PIL import Image
 
         self.sam3, self.fingers = sam3, None
-        self.grip_point = np.array(json.loads((folder / "wrist_grip.json").read_text())[pouch]["grip_m"])
-        hand = np.asarray(Image.open(folder / f"wrist_hand_{pouch}.png"), float) / 10000.0
+        key = template_closure(pouch, pinch_t, folder)
+        self.grip_point = np.array(json.loads((folder / "wrist_grip.json").read_text())[pouch][key]["grip_m"])
+        hand = np.asarray(Image.open(_hand_image(folder, pouch, key)), float) / 10000.0
         hand = np.where(hand > 0, hand, 9.0).astype(np.float32)
         self.hand = cv2.erode(hand, np.ones((2 * HAND_EDGE_PX + 1,) * 2, np.uint8))  # nearest hand depth around a pixel
         self.outside = self.hand > 1.0
@@ -130,9 +150,9 @@ class HeadWristPerception(PouchPerception):
     plus wrist_rgb, wrist_depth, wrist_K and hand_joints."""
 
     def __init__(self, sam3, pouch: str = "m2_qlatch", min_score: float = 0.05, depth_noisy: bool = False,
-                 in_hand: InHandCheck | None = None):
+                 in_hand: InHandCheck | None = None, pinch_t: float | None = None):
         super().__init__(sam3, pouch, min_score, depth_noisy)
-        self.in_hand = in_hand or InHandCheck(sam3, pouch)
+        self.in_hand = in_hand or InHandCheck(sam3, pouch, pinch_t=pinch_t)
 
     def hold(self, cap: dict) -> tuple[str, dict]:
         self.in_hand.remember_grip(cap.get("hand_joints"))

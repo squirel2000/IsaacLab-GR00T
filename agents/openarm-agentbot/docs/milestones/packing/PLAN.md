@@ -473,10 +473,32 @@ head-camera calibration, policy and skill fallback on the OpenArm + O6 (Gallop s
    after. Same round: the band around the tray in which a raised bag still counts is now half its length + 20 mm
    (`perception/pouch.py`; 8114 leaned on the outside of the wall and was not found).
 
+   Bags that slide out of the closed hand (graph v4). 9 of 150 slid more than 25 mm before the hand opened, 8 of them while it was
+   lowered over the tray; all landed in it and no check saw it. Cause: where the film is pinched, not the motion. SATA: closed too far, the
+   film between the pads becomes an arch that creeps up the tilted thumb pad; closure 0.565 -> 0.53 (`pick.pouch.sata_cable.v3`). Tie bag:
+   the pads held both long edges by 4-8 mm of film each; hand 2 mm higher and rolled 8 deg, it now pinches one sheet about 24 mm inside
+   the edge (`pick.pouch.tie_bag.v2`). Found and tuned on a replay of the 100 recorded picks without robot and cameras, then the 16
+   worst seeds in simulation: 16/16, max slide 64.7 -> 5.9 mm (SATA), 44.0 -> 19.8 mm (tie bag). Fresh seeds 6450-6549: 50/50 each, all with the
+   first pick, every decision right, 0 of 100 over 25 mm (9 of 100 with graph v3), max 4.1 / 20.7 mm
+   (`var/runs/packing/m3_skills/pouch_admission_v4/SUMMARY.md`).
+
+   Bag leaning on the tray wall. The 16 fault seeds with that code: 15 passed. 8121 failed: the dropped SATA bag lay with one end on the
+   tray wall, 15 mm higher than flat, was pinched by its lower edge, turned 86 deg over the tray and fell outside. The height was a
+   constant. Now `leaning` (`perception/pouch.py`) gives the height and slope from the perceived bag and tray when the wall is under
+   the cable coil (SATA only: the film of the other bags bends over the wall), and a grasp moved along the bag follows the slope. Offline
+   it reproduces 8121 and holds all 4 recorded cases; the plans of the 50 admission picks do not change. In simulation 32 fault
+   seeds, 20 of them dropped so that the bag can land on the wall: 31 passed, 4 leaning bags re-picked, max slide 4.3 mm (4 leaning bags at
+   the flat height: 4.5-44 mm, one lost). 8146 failed for another reason: the bag fell onto the tie bag, SAM3 sees one instance.
+
+   The wrist check's hand template now belongs to a closure (`perception/assets/wrist_grip.json`). Q-Latch keeps graph v3.
+   Graph v4, both picks and the 4 other changed cards reviewed and admitted 2026-12-26. Runs and numbers: `var/runs/packing/lab31_early/README.md`.
+
    Open:
-   - 7 of 150 bags (SATA 3, tie bag 4) let go in the closed hand while it was lowered over the tray. All landed in it, no check sees
-     it. 3.0 round 3: 2 of 149 (no significant difference). Next: slower start of the descent or a deeper pinch.
    - The lift is not checked: with a moved grasp the index tip can brush the top of the tray wall (8113, held in 3 of 3).
    - Some spots leave only a grasp turned >= 20 deg and moved (8116 once in two re-plans, 6366 in the admission, held).
    - The perceived tray is off by 5 mm median, 11 mm at 95 %; 3 of 306 admission picks still plan onto the wall.
    - Far right at +28 deg (9933): right joint1 at its limit, not changed.
+   - A SATA bag with only its film end or its long side against the tray wall (middle 3-10 mm up) is planned as flat; the v3 grasp held it every time
+     (8 picks, max slide 16 mm). Raising the hand for it is no option: 5 mm too high loses 2 of 20 flat bags.
+   - A bag that lies on another bag is one SAM3 instance and is not found (8146 SATA on the tie bag, 3751 tie bag on the Q-Latch).
+   - Nothing watches the bag while it is lowered; a bag lost over the tray is only seen by the tray gate.

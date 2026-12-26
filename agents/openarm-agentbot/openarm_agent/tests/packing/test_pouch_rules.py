@@ -4,6 +4,7 @@ Geometry from round-2 seed 3480 (tray-gate view): the dropped Q-Latch lies half 
 where the tie bag lay at the first look; the tie bag is segmented on its own (78 x 121 mm, score 0.78).
 """
 import numpy as np
+import pytest
 
 from openarm_agent.perception import pouch as PP
 
@@ -81,3 +82,46 @@ def test_off_table_instances_never_lie():  # round 2: bag-sized low-score instan
     p = perception()
     assert p.classify(o)["lying"] == []
     assert p.classify(o, loose_ok=False, strict_others=True)["lying"] == []
+
+
+# 8121, graph v4 fault run on Isaac Lab 3.1 (2026-12-25): the dropped SATA bag lay with one end on the tray wall, its
+# centre 14.7 mm above its flat height. Planned at the flat height the pinch held it by its lower edge: it turned in the
+# hand and fell. (camera estimate of the bag, of the tray, the rise in the simulator)
+LEANING = {"8121": ((222.5, -64.7), -36.06, (297.1, -20.0), 14.7), "8112": ((299.1, -91.5), 3.07, (298.1, -18.0), 14.8),
+           "8118": ((283.0, -83.0), -12.37, (312.9, 4.9), 13.5)}
+
+
+def leaning_poses(xy, yaw_deg, tray_xy, pouch="sata_cable"):
+    fp = {"sata_cable": (40.7, 119.0), "tie_bag": (73.2, 109.0)}[pouch]
+    p = PP.PouchPerception(sam3=None, pouch=pouch)
+    bag = {**cand(*xy, fp, 0.85, False, 15.0), "yaw": np.radians(yaw_deg)}
+    view = obs(bag)
+    view["tray"] = {**view["tray"], "pos": np.r_[np.array(tray_xy) / 1000.0, PP.TABLE_TOP_Z + 0.001]}
+    p.observe = lambda cap: view
+    p.look = lambda cap, **kw: {**view, "lying": [{**bag, "in_tray": False}], "tray_mem": False}
+    return p.plan_poses({})[0]
+
+
+@pytest.mark.parametrize("seed", LEANING)
+def test_a_bag_leaning_on_the_tray_wall_is_planned_at_its_height(seed):
+    xy, yaw, tray, rise = LEANING[seed]
+    poses = leaning_poses(xy, yaw, tray)
+    flat = PP.TABLE_TOP_Z + PP.LYING_CENTROID_DZ["sata_cable"]
+    assert (poses["pouch"][2] - flat) * 1000 == pytest.approx(rise, abs=2.5)
+    assert poses["lean"] == pytest.approx((poses["pouch"][2] - flat) / 0.0595)  # the end on the table is at height 0
+
+
+def test_a_flat_bag_keeps_its_height():
+    flat = PP.TABLE_TOP_Z + PP.LYING_CENTROID_DZ["sata_cable"]
+    for xy, yaw, tray in (((257.4, -174.9), 3.5, (294.2, -15.2)),   # 8119: away from the tray
+                          ((200.0, -20.0), 0.0, (304.0, 17.0)),     # 8113: beside the wall, long side along it
+                          ((297.0, -20.0), 0.0, (297.0, -20.0))):   # in the tray
+        poses = leaning_poses(xy, yaw, tray)
+        assert poses["pouch"][2] == pytest.approx(flat) and "lean" not in poses
+    poses = leaning_poses(*LEANING["8112"][:3], pouch="tie_bag")    # soft film: it bends over the wall
+    assert poses["pouch"][2] == pytest.approx(PP.TABLE_TOP_Z + PP.LYING_CENTROID_DZ["tie_bag"]) and "lean" not in poses
+
+
+def test_the_lean_sign_follows_the_end_on_the_wall():
+    up, down = leaning_poses((300.0, -100.0), 0.0, (300.0, -20.0)), leaning_poses((300.0, 60.0), 0.0, (300.0, -20.0))
+    assert up["lean"] > 0 > down["lean"] and up["pouch"][2] == pytest.approx(down["pouch"][2])

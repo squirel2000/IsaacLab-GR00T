@@ -282,6 +282,22 @@ def test_along_shift_moves_the_grasp_and_lands_the_pouch_in_the_same_place():
         np.testing.assert_allclose(landed[0], landed[1], atol=1e-9)
 
 
+def test_along_shift_follows_the_slope_of_a_leaning_pouch():
+    from openarm_agent.runtime.motion_variants import MotionChoice, plan_motion
+
+    obs = packing_obs(pouch_yaw_deg=20.0)
+    flow = PACKING_SCENE_0.tasks()[0]["flow"]
+    pouch = quat.to_rotation(obs["scene_obs"]["target_pouch_pose"].array[0][3:7])
+    hand = []
+    for along, lean in ((0.0, 0.25), (-0.028, 0.0), (-0.028, 0.25)):
+        w, l, _ = plan_motion(obs, flow, collector_initial_poses(obs), ENV_ID, None,
+                              MotionChoice(pinch_dwell=True, along_m=along, lean=lean), "target_pouch_pose")
+        hand.append({lab["step"]: np.asarray(wp["right_eef"], float) for wp, lab in zip(w, l) if lab["index"] == 2})
+    pick = [h[flow[0]][:3] for h in hand]
+    np.testing.assert_allclose(pick[2] - pick[0], pouch.apply([0.0, -0.028, 0.0]) + [0.0, 0.0, -0.007], atol=1e-9)
+    np.testing.assert_allclose(hand[2][flow[1]], hand[1][flow[1]], atol=1e-9)  # the place stays as for a flat pouch
+
+
 def test_select_motion_moves_the_grasp_off_the_tray_wall():
     from openarm_agent.runtime.motion_variants import MotionChoice
     from openarm_agent.verify import packing_reach as PR

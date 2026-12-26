@@ -88,10 +88,10 @@ def main():
     ap.add_argument("--packing", action="store_true", help="write and check only the Packing graph")
     a = ap.parse_args()
     if a.packing:
-        from openarm_agent.runtime.packing_graph import POUCH_SKILLS, graph_for
+        from openarm_agent.runtime.packing_graph import POUCH_SKILLS, graph_for, graph_versions
 
         reg = Registry(OUT / "registry.json")
-        for g in (graph_for(p, v) for p in POUCH_SKILLS for v in (1, 2, 3)):
+        for g in (graph_for(p, v) for p in POUCH_SKILLS for v in graph_versions(p)):
             name(g).write_text(json.dumps(g, indent=1))
             print(name(g).name, len(g["nodes"]), "nodes", len(g["edges"]), "edges;", check_graph(g) or "ok",
                   "| registry BOM:", check_graph(g, reg) or "ok")

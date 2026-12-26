@@ -39,6 +39,7 @@ import json
 import os
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from openarm_agent.runtime.sim_layout import open_layout, prepare_paths
@@ -109,9 +110,10 @@ AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()
 args_cli.enable_cameras = True  # after parsing (Isaac Lab 3.0), as the collector
 args_cli.device = args_cli.device or "cuda:0"  # Isaac Lab 3.1 parses None; the backends need the name
+if getattr(args_cli, "headless", False) or (getattr(args_cli, "visualizer_explicit", False) and not args_cli.visualizer):
+    raise SystemExit("GUI only: rerun without --headless / --viz none.")
 if (
     not getattr(args_cli, "visualizer_explicit", False)
-    and not getattr(args_cli, "headless", False)
     and getattr(args_cli, "livestream", -1) < 0
     and not getattr(args_cli, "xr", False)
 ):
@@ -235,12 +237,13 @@ def start_joints(obs, ik) -> np.ndarray:
     return q
 
 
-def choose_motion(obs, flow, pose_offsets, ik) -> tuple[MotionChoice, list | None]:
+def choose_motion(obs, flow, pose_offsets, ik, lean: float = 0.0) -> tuple[MotionChoice, list | None]:
+    base = replace(BASE_MOTION, lean=lean)
     if not args_cli.motion_select:
-        return BASE_MOTION, None
+        return base, None
     from openarm_agent.verify.packing_reach import select_motion
 
-    return select_motion(ik, start_joints(obs, ik), obs, flow, pose_offsets, BASE_MOTION,
+    return select_motion(ik, start_joints(obs, ik), obs, flow, pose_offsets, base,
                          object_key=SPEC.objects["pouch"], side=SPEC.hand, pouch=OBJECT_OF_SKILL.get(flow[0]),
                          plate_key=SPEC.objects["plate"])
 
@@ -328,7 +331,7 @@ def run_graph(api, backend, flow, pose_offsets, ik, seed, task_index=0) -> tuple
         delta = PickDelta(**faults["pick_delta"]) if faults.get("pick_delta") else None
         with pick_applied(delta, obj=obj, t0=pick_t0(obj)):
             if plan_flow[0] == flow[0]:
-                choice, previews = choose_motion(obs, plan_flow, offsets, ik)
+                choice, previews = choose_motion(obs, plan_flow, offsets, ik, (poses or {}).get("lean", 0.0))
             else:  # home only (the pouch was dropped into the tray)
                 choice, previews = MotionChoice(paced=BASE_MOTION.paced), None
             waypoints, labels, plan_obs = plan_motion(obs, plan_flow, collector_initial_poses(obs), SPEC.env_id, offsets,
@@ -380,7 +383,8 @@ def run_graph(api, backend, flow, pose_offsets, ik, seed, task_index=0) -> tuple
         wrist = uses_wrist(GRAPH)
         head_noise, wrist_noise = DEPTH_NOISE
         perception = (HeadWristPerception if wrist else PouchPerception)(
-            Sam3Http(args_cli.sam3_url, timeout_s=60), pouch=obj, depth_noisy=head_noise is not None)
+            Sam3Http(args_cli.sam3_url, timeout_s=60), pouch=obj, depth_noisy=head_noise is not None,
+            **({"pinch_t": pick_t0(obj) or PINCH[obj][1]} if wrist else {}))
         noise_rng = np.random.default_rng([seed, task_index])
 
         def capture():

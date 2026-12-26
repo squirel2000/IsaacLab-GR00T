@@ -203,8 +203,8 @@ def adm_row(p):
             if (e["outcome"] == "dropped") != truth: wrong.append("搬運檢查")
     slip = early = None; hold = [e for e in ev if e["node"] == "hold_check"][-1]; car = [e for e in ev if e["node"] == "carry"]
     if hold["outcome"] == "held" and car and car[-1]["step"] > hold["step"]:
-        h, c = hold["step"], car[-1]["step"]; mv = [in_hand(z, h, t)[0] for t in range(h, released(z, h) + 1, 2)]
-        slip, early = round(max(mv), 1), max(mv[(c - h) // 2:] or [0]) > 25
+        h, c = hold["step"], car[-1]["step"]; mv = [in_hand(z, h, t)[0] for t in range(h, released(z, h) + 1)]
+        slip, early = round(max(mv), 1), max(mv[c - h:] or [0]) > 25
     gate = [e for e in ev if e["node"] == "tray_gate"]
     return {"task": d["task_index"], "seed": d["seed"], "ok": bool(d["success"]), "wrong": wrong, "end": d["graph_run"]["reason"] or "", "steps": d["trace_steps"], "slip": slip, "early": early,
             "centre": (gate[-1].get("_diag") or {}).get("tray_cheb_mm") if gate else None,
@@ -227,7 +227,70 @@ def faults(pool):
     return pool.map(adm_row, [RUN / f"{r}/{t}/episodes/{t}_{8010 + 100 * t + i}.json" for r, t in (("adm_faults", 0), ("fin_a", 1), ("adm_faults", 2)) for i in range(4)])
 
 
-PARTS = {"admission": admission, "admission30": admission30, "faults": faults, "explorer": explorer, "picks": picks, "sweep": sweep, "replan": replan, "clips": clips, "rim": rim, "smoke": smoke}
+EARLY = AG / "var/runs/packing/lab31_early"
+EARLY_CLIPS = [("sata", 1, 6387, "sata_old"), ("tie", 2, 6447, "tie_old")]
+
+
+def early_row(p):
+    r = adm_row(p); return {k: r[k] for k in ("task", "seed", "ok", "wrong", "end", "steps", "slip", "early", "centre", "picks", "path")}
+
+
+def early_side(run, t, seed, sec):
+    """Bag slide in the hand per step, from 60 steps before the hold check; sec = the replayed cross-section between the pads."""
+    d, z = load(run / f"adm/{t}/episodes/{t}_{seed}.json" if (run / "adm").exists() and run == RUN else run / f"{t}/episodes/{t}_{seed}.json"); ev = d["graph_run"]["events"]
+    hold = [e for e in ev if e["node"] == "hold_check"][-1]["step"]; car = [e for e in ev if e["node"] == "carry"][-1]["step"]; rel = released(z, hold)
+    half = lambda q: [int(round(v / 5)) for v in q]
+    return {"first": hold - 60, "carry": car - hold + 60, "release": rel - hold + 60, "slide": [round(in_hand(z, hold, t)[0], 1) for t in range(hold, rel + 1, 2)],
+            "film": [half(q[:-1]) for q in sec["film"]], "table": [int(round(q[-1] / 5)) for q in sec["film"]], "thumb": [half(q) for q in sec["pads"]["thumb"]], "index": [half(q) for q in sec["pads"]["index"]], "at": 60 - 2 * sec["hold"]}
+
+
+def early(pool):
+    """Bags that slid out while the hand was lowered: two picks before / after, and the fresh seeds of graph v4 (Q-Latch did not change)."""
+    sec = json.loads((EARLY / "section.json").read_text())
+    clips = {n: {"seed": s, "before": early_side(RUN, t, s, sec[f"{t}_{s}"]["old"]), "after": early_side(EARLY / after, t, s, sec[f"{t}_{s}"]["new"])} for n, t, s, after in EARLY_CLIPS}
+    return {"clips": clips, "again": pool.map(early_row, sorted(p for r, t in (("sata_old", 1), ("tie_old", 2)) for p in (EARLY / f"{r}/{t}/episodes").glob(f"{t}_????.json"))),
+            "fresh": pool.map(early_row, sorted(p for t in "12" for p in (EARLY / f"adm/{t}/episodes").glob(f"{t}_????.json")))}
+
+
+LEAN_OLD, LEAN_NEW = ("adm_faults", "adm_drops", "lean50_old"), ("lean_faults", "lean_drops", "lean_new", "lean50_new")
+
+
+def lean_row(p):
+    """A SATA fault run and its second picks: height of the bag above its flat height at the plan (simulator, and the rule on the camera
+    estimate), height the grasp was planned at, slide and turn in the hand."""
+    from openarm_agent.perception.pouch import LYING_CENTROID_DZ, TABLE_TOP_Z, leaning
+    d, z = load(p); ev = d["graph_run"]["events"]; Q = picks_of(d); flat = TABLE_TOP_Z + LYING_CENTROID_DZ["sata_cable"]; out = []; r0 = adm_row(p)
+    for k, q in enumerate(Q[1:], 2):
+        s = q["start_step"]; b, t = z["pouch_pose"][s + 40], z["plate_pose"][s]; yaw = lambda v: 2 * np.arctan2(v[5], v[6]); v, c, m = q["perceived"]["pouch"], q["perceived"]["plate"], q["motion"]
+        true, cam = leaning("sata_cable", b[:2], yaw(b), t[:2])[0], leaning("sata_cable", v[:2], yaw(v), c[:2])[0]; al = m.get("along_m") or 0.0
+        row = {"k": k, "sim": round(float(b[2] - flat) * 1000, 1), "true": round(true * 1000, 1), "cam": round(cam * 1000, 1), "up": round((v[2] - flat + m.get("lean", 0.0) * al) * 1000, 1), "along": round(al * 1000)}
+        h = next((e for e in ev if e["node"] == "hold_check" and e["step"] > s), None)
+        if h and h["outcome"] == "held":
+            mv = [in_hand(z, h["step"], i) for i in range(h["step"], released(z, h["step"]) + 1)]; row |= {"slide": round(max(x[0] for x in mv), 1), "turn": round(max(x[1] for x in mv))}
+        out.append(row)
+    return {"seed": d["seed"], "run": p.parents[2].name, "ok": bool(d["success"]), "wrong": r0["wrong"], "path": r0["path"], "again": out}
+
+
+def lean(pool):
+    """Dropped SATA bags with one end on the tray wall: fault runs before and after the height rule."""
+    get = lambda runs: pool.map(lean_row, [p for r in runs for p in sorted((EARLY / r / "1/episodes").glob("1_????.json"))])
+    old, new = get(LEAN_OLD), get(LEAN_NEW); had = [q for q in pool.map(lean_picks, sorted(p for r in RUN.parent.glob("lab31_*") for p in r.glob("**/1/episodes/1_????.json"))) if q]
+    picks = [x for q in had for x in q]
+    return {"old": old, "new": new, "n": len(picks), "picks": [x for x in picks if x[1] > 3 or x[2] > 0]}
+
+
+def lean_picks(p):
+    """[seed, height above flat in the simulator, height by the rule from the camera estimate] of every SATA pick planned from the cameras."""
+    from openarm_agent.perception.pouch import LYING_CENTROID_DZ, TABLE_TOP_Z, leaning
+    d, z = load(p); out = []
+    for q in picks_of(d) if "graph_run" in d else []:
+        if not q.get("perceived"): continue
+        v, c, b = q["perceived"]["pouch"], q["perceived"]["plate"], z["pouch_pose"][min(q["start_step"] + 40, len(z["pouch_pose"]) - 1)]
+        out.append([d["seed"], round(float(b[2] - TABLE_TOP_Z - LYING_CENTROID_DZ["sata_cable"]) * 1000, 1), round(leaning("sata_cable", v[:2], 2 * np.arctan2(v[5], v[6]), c[:2])[0] * 1000, 1)])
+    return out
+
+
+PARTS = {"admission": admission, "admission30": admission30, "faults": faults, "explorer": explorer, "picks": picks, "sweep": sweep, "replan": replan, "clips": clips, "rim": rim, "smoke": smoke, "early": early, "lean": lean}
 
 if __name__ == "__main__":
     import openarm_agent.tests.packing.conftest  # noqa: F401  (stub of the simulator's carb module)

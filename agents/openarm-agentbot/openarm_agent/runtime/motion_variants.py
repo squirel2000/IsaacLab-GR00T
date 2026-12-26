@@ -19,6 +19,8 @@ Variants (``MotionChoice``):
   (rotation about the pouch's vertical axis through its centroid; the pinch point stays on the pouch).
 - ``along_m`` s: the grasp moves s along the pouch's long side (its y axis), so that no fingertip comes down on the tray
   wall; the place moves with it, the pouch lands where it would have.
+- ``lean`` g: slope of a pouch leaning on the tray wall along its y axis (perception.pouch.leaning): a grasp moved by
+  ``along_m`` is g * along_m higher. Not a choice, it comes with the perceived pose.
 - ``pinch_dwell``: reach the pick target with the hand still open, then close it while the arm holds the target
   (a stationary grasp segment), as a person stops before pinching.
 
@@ -74,6 +76,7 @@ class MotionChoice:
     place_carry: bool = False
     pick_hover: bool = False
     along_m: float = 0.0
+    lean: float = 0.0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -121,14 +124,15 @@ class _PoseRow:
         return self.row.copy()
 
 
-def planning_obs(obs, object_key: str, yaw_coupling: float, yaw_offset_deg: float = 0.0, along_m: float = 0.0):
-    """Shallow obs copy whose scene_obs[object_key] is moved ``along_m`` along the object's own y axis and has the yaw
-    k * yaw + offset (the env is untouched)."""
+def planning_obs(obs, object_key: str, yaw_coupling: float, yaw_offset_deg: float = 0.0, along_m: float = 0.0,
+                 lean: float = 0.0):
+    """Shallow obs copy whose scene_obs[object_key] is moved ``along_m`` along the object's own y axis (which rises by
+    ``lean`` per metre) and has the yaw k * yaw + offset (the env is untouched)."""
     if yaw_coupling == 1.0 and yaw_offset_deg == 0.0 and along_m == 0.0:
         return obs
     row = getattr(obs["scene_obs"][object_key], "torch", obs["scene_obs"][object_key])
     pose = np.asarray(row[0].cpu().numpy(), float).copy()
-    pose[:3] += quat.to_rotation(pose[3:7]).apply([0.0, along_m, 0.0])
+    pose[:3] += quat.to_rotation(pose[3:7]).apply([0.0, along_m, 0.0]) + [0.0, 0.0, lean * along_m]
     pose[3:7] = virtual_yaw_quat(pose[3:7], yaw_coupling, yaw_offset_deg)
     return {**obs, "scene_obs": {**obs["scene_obs"], object_key: _PoseRow(pose)}}
 
@@ -220,7 +224,7 @@ def plan_motion(obs, flow, initial_poses, env_id, pose_offsets, choice: MotionCh
     from openarm_agent.runtime.trace import flow_waypoints
 
     plan_obs = obs if object_key is None else planning_obs(obs, object_key, choice.yaw_coupling, choice.yaw_offset_deg,
-                                                           choice.along_m)
+                                                           choice.along_m, choice.lean)
     waypoints, labels = flow_waypoints(plan_obs, flow, initial_poses, env_id, effective_offsets(pose_offsets, choice))
     waypoints, labels = apply_approach_path(waypoints, labels, flow[0], choice.approach_path, side=side)
     if choice.pick_hover:

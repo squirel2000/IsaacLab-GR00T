@@ -70,6 +70,34 @@ def test_every_grasp_has_a_template():
         assert (~c.outside).mean() > 0.2 and 0.07 < c.grip_point[2] < 0.13
 
 
+def test_the_template_is_the_one_of_the_grasp_closure():
+    """A hand closed elsewhere shows its fingers elsewhere: every closure has its own template, a missing one is an error."""
+    from openarm_agent.runtime.pick_perturb import PINCH
+
+    old = IH.InHandCheck(None, "sata_cable", pinch_t=PINCH["sata_cable"][1])
+    np.testing.assert_allclose(old.grip_point, [-0.0058, -0.0041, 0.1036])
+    with pytest.raises(ValueError, match=r"wrist_grip.json: sata_cable .* 0.565.*not for 0.48"):
+        IH.InHandCheck(None, "sata_cable", pinch_t=0.48)
+
+
+def test_a_new_template_is_added_beside_the_others(tmp_path):
+    for t, z in ((0.565, 0.10), (0.53, 0.11)):
+        IH.save_template("sata_cable", np.full((4, 4), 0.12), [0, 0, z], pinch_t=t, folder=tmp_path)
+    for t, z in ((0.565, 0.10), (0.53, 0.11), (None, 0.11)):  # None: the one made last
+        assert IH.InHandCheck(None, "sata_cable", folder=tmp_path, pinch_t=t).grip_point[2] == z
+
+
+def test_the_closure_is_read_from_the_index_joint():
+    from openarm_agent.runtime.pick_perturb import PINCH, PINCH_FN
+    from openarm_agent.verify import wrist_template as WT
+    from utils.constants import openarm_linkerhand_o6 as O6
+
+    for pouch, (_, t) in PINCH.items():
+        joints = np.zeros(26)
+        joints[WT.RIGHT_INDEX] = getattr(O6, PINCH_FN[pouch])(t)["index_mcp_pitch"]
+        assert WT.closure_t(pouch, joints) == t
+
+
 def test_template_from_views_of_a_moving_empty_hand():
     views = [np.where(U > 300, 0.12, 0.20 + 0.02 * i) for i in range(8)]
     depth = IH.hand_depth(views)
