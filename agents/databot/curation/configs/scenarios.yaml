@@ -1,0 +1,11 @@
+# What training takes from a recording. Only this decides what is not looked at, and it is then also left out of training.
+# Order: "use" in manifest.json, then --scenario or "scenario" in manifest.json, then default_by_source, then everything.
+# Names may be patterns. A list that is missing means all of them.
+scenarios:
+  real_bimanual:   {source: real_teleop}
+  real_right_arm:  {source: real_teleop, use: {cameras: [head, wrist_R], limbs: ["right_*"]}}
+  human_right_arm: {source: human_retargeted, use: {cameras: [head], limbs: ["right_*"]}}
+  human_bimanual:  {source: human_retargeted, use: {cameras: [head]}}
+  sim:             {source: sim}
+default_by_source:
+  human_retargeted: {cameras: [head]}      # a person wears the gloves; the wrist cameras stay on the parked robot

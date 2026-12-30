@@ -1,0 +1,44 @@
+# What each finding means for the episode. Change a verdict under checks; the checks themselves stay as they are.
+version: "2026-12-28"
+
+# From mild to severe. decision: what the platform does with the episode. status: the word qa.json uses.
+verdicts:
+  PASS:             {decision: keep,       status: SIGNAL_PASS}       # use it
+  WARN:             {decision: keep,       status: SIGNAL_WARN}       # use it, a person looks when there is time
+  REJECT_CANDIDATE: {decision: quarantine, status: SIGNAL_REJECT}     # not used unless a person releases it
+  REJECT_HARD:      {decision: exclude,    status: QUARANTINE}        # never used, nobody can release it
+
+# fix: drop_limb leaves that limb's state and action out of the verified data; the episode itself stays.
+checks:
+  data.nonfinite:      {verdict: REJECT_HARD, zh: 數值有 NaN 或 Inf}
+  data.time_order:     {verdict: REJECT_HARD, zh: 時間沒有遞增}
+  data.dropped_frames: {verdict: WARN, zh: 掉幀}
+  camera.missing:      {verdict: REJECT_HARD, zh: 缺少宣告的相機影片}
+  camera.frame_count:  {verdict: REJECT_HARD, zh: 影片幀數與關節資料不符}
+  camera.black:        {verdict: REJECT_HARD, zh: 鏡頭全黑}
+  camera.stuck:        {verdict: REJECT_HARD, zh: 鏡頭整段停格}
+  camera.freeze:       {verdict: REJECT_CANDIDATE, zh: 鏡頭中途停格}
+  camera.wrong_view:   {verdict: REJECT_CANDIDATE, zh: 手臂在動但腕部畫面沒有跟著變}
+  camera.swapped:      {verdict: REJECT_CANDIDATE, zh: 兩支鏡頭互換}
+  camera.covered:      {verdict: REJECT_CANDIDATE, zh: 鏡頭被遮住或亮度突變}
+  camera.moved:        {verdict: WARN, zh: 固定鏡頭的視角移動}
+  camera.glitch:       {verdict: WARN, zh: 夾到單幀錯誤畫面}
+  camera.repeats:      {verdict: WARN, zh: 重複畫面過多}
+  camera.blur:         {verdict: WARN, zh: 畫面比同組模糊}
+  camera.undeclared:   {verdict: WARN, zh: 影片未在資料集中宣告}
+  sync.delay:          {verdict: REJECT_CANDIDATE, zh: 影像與關節時間錯位}
+  task.wrong_object:   {verdict: REJECT_CANDIDATE, zh: 物件與任務描述不符}
+  motion.none:         {verdict: REJECT_HARD, zh: 機器人完全沒有動}
+  motion.stuck:        {verdict: REJECT_CANDIDATE, zh: 關節回報停住}
+  motion.jump:         {verdict: REJECT_CANDIDATE, zh: 關節單幀跳動}
+  motion.idle:         {verdict: WARN, zh: 大半時間靜止}
+  command.offset:      {verdict: REJECT_CANDIDATE, zh: 指令與實際位置長期不符}
+  command.held:        {verdict: REJECT_CANDIDATE, zh: 指令更新太慢}
+  command.tracking:    {verdict: WARN, zh: 追蹤誤差高於同組}
+  channel.leak:        {verdict: WARN, fix: drop_limb, zh: 狀態欄就是另一隻手臂的指令}
+  channel.unused:      {verdict: WARN, fix: drop_limb, zh: 整集沒用到的手臂，狀態與指令是兩個不同的固定值}
+  label.regrasp:       {verdict: WARN, zh: 標記成功但手重抓過}
+  episode.length:      {verdict: REJECT_CANDIDATE, zh: 長度與同組差很多}
+  use.absent:          {verdict: REJECT_CANDIDATE, zh: 宣告要用的鏡頭或手臂不在資料裡}
+  use.moves:           {verdict: WARN, zh: 宣告沒用到的手臂有動}
+  card.missing:        {verdict: WARN, zh: 來源或成敗沒有標記}

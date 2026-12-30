@@ -1,0 +1,8 @@
+# On top of the platform's own backend/pyproject.toml, for run.py, simulate_platform.py and the tests. No GPU package is needed.
+mcap>=1.1
+opencv-contrib-python-headless>=4.9
+pandas
+pyarrow>=15
+scipy>=1.11
+pytest>=8.2
+pytest-xdist>=3.6

@@ -1,0 +1,27 @@
+# Which checks run, by level. An entry is a check name or a whole category; an unknown name stops the program.
+# Take a line out to switch that check off. In the cloud the quality flow of the platform decides this instead.
+episode_integrity:
+  - data_values
+  - dropped_frames
+  - camera_files
+  - declaration
+  - use_scope
+  - episode_length
+video_quality:
+  - camera_stuck
+  - camera_repeats
+  - camera_glitch
+  - camera_covered
+  - camera_view
+  - camera_blur
+  - sync_delay
+  - task_object
+motion_quality:
+  - motion_activity
+  - joint_jump
+  - joint_stuck
+  - command_offset
+  - command_held
+  - command_tracking
+  - regrasp
+  - channel_leak

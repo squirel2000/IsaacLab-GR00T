@@ -1,0 +1,5 @@
+name: OpenArm_O6_CanSorting_Real_verified
+scan: var/scan_20261228
+cameras: [camera]
+episodes: ["OpenArm_O6_CanSorting_Real_Dataset_0408:*", "OpenArm_O6_CanSorting_Multitask_Real_dataset_0410:*"]
+validation: 0.1

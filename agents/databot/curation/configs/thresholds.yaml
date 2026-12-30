@@ -1,0 +1,57 @@
+# Every number the checks compare with. Behind each one: what was measured on 1,944 episodes (4,891 videos).
+# Same flat layout as the first version, so the platform's "create a flow from files" reads this file and check_process.yaml
+# as they are. In the cloud the numbers then belong to that flow version; a version that lacks one uses the value here.
+version: "2026-12-28"
+
+# ---- shared
+move_min: 0.05              # rad; a joint that travels less did not move
+same_picture: 0.05          # grey levels (0-255); neighbouring frames that differ less are the same picture. stuck feeds <= 0.009, live ones >= 0.095
+hold_seconds: 0.5           # s; shortest stop that counts, for a picture, a joint and a pause
+
+# ---- episode_integrity
+dropped_share: 0.01         # share of frames missing on the camera's own time stamps
+video_frame_diff: 1         # frames the video may differ from the joint data
+unused_travel: 0.3          # rad; a tracker lying on the table wandered up to 0.25
+
+# ---- video_quality
+refresh_step: 1.0           # grey levels; the codec renews a stopped picture every few frames, by at most 0.84. A slow live camera changes by more
+still_share: 0.55           # share of equal pictures within 1 s; stopped feeds have at least 0.70, live ones at most 0.43
+stuck_share: 0.5            # a feed that has stopped for more of the episode is stuck; 0813 episode 143 stops at frame 109 of 373
+black_share: 0.95           # share of pixels darker than 10
+repeat_share: 0.5           # share of repeated pictures in the worst 2 s while the view changes
+glitch_step: 8              # grey levels; change into and out of a wrong frame
+glitch_return: 0.25         # the view after it differs from the view before by less than this share of the change
+covered_share: 0.8          # share of pixels darker than 10 in one frame; 5,300 recordings of the first scan reach 0.46 at most
+covered_frames: 8           # frames in a row, one action chunk of GR00T N1.7
+light_jump: 40              # grey levels within 2 frames; the covered lens gave 87, everything else at most 19
+wrong_view_travel: 0.8      # rad the arm moves
+wrong_view_seen: 0.3        # share of the wrist picture that changes meanwhile
+wrong_view_sharp: 20        # below this the picture is too blurred to tell
+view_shift: 1.9             # px of a 320 px wide picture
+view_shift_agree: 0.6       # share of picture blocks that vote for the same shift
+view_shift_blocks: 4        # textured blocks needed
+swap_margin: 0.1            # correlation by which the other camera's reference must fit better
+delay_frames: 4             # frames away from this setup's normal delay
+delay_fit: 0.7              # correlation needed; weaker agreement gave false delays on real data
+delay_scatter: 2            # frames; a setup whose delays scatter more cannot judge one episode
+object_agree: 0.8           # share of the pictures of one view that must name the same object
+object_sure: 0.9            # their mean probability
+object_min: 10              # accepted episodes per task; with 5, up to 22 of 877 good episodes were called wrong, with 10 up to 3
+
+# ---- motion_quality
+still_speed: 0.05           # rad/s; slower than this is standing still
+idle_share: 0.5             # share of the episode
+jump: 0.3                   # rad in one frame beyond what both neighbours do (9 rad/s)
+command_offset: 0.15        # rad, exceeded in 90% of the frames; a limb nobody uses >= 0.73, a finger holding an object reaches its command at times
+held_frames: 8              # frames a command stays the same while the limb moves
+tracking_floor: 0.0175      # rad, 1 degree; a smaller mean error is not worth a person's time
+hand_travel: 0.2            # rad; a hand that moves less does not grasp
+hand_closed: 0.65           # share of its travel; with hand_open a hysteresis, so wobble while holding is no new grasp
+hand_open: 0.35
+leak: 0.001                 # rad, median difference between one limb's state and another limb's command
+
+# ---- comparison with the group (configs/baseline.json)
+group_sd: 5                 # robust standard deviations, 1.4826 x MAD
+group_min: 30               # accepted episodes of the same source, robot and task
+setup_min: 5                # accepted episodes of the same camera setup
+scatter_min: 15             # with fewer, one faulty episode makes the scatter and would excuse itself

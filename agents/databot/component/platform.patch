@@ -1,0 +1,405 @@
+diff --git a/backend/components/quality_check_vla/checks.py b/backend/components/quality_check_vla/checks.py
+index 521ebcf..b2c87cc 100644
+--- a/backend/components/quality_check_vla/checks.py
++++ b/backend/components/quality_check_vla/checks.py
+@@ -23,6 +23,8 @@ import numpy as np
+ 
+ from data_platform.core.verdicts import CheckResult, CheckStatus
+ 
++from . import curation_checks
++
+ # 判定代碼從 contracts/verdicts.json 載入（fix-checkmarx-sast-1126 D5），值與參考相同
+ PASS = CheckResult.PASS
+ WARN = CheckResult.WARN
+@@ -547,6 +549,8 @@ CHECKS: tuple[CheckSpec, ...] = (
+                       ParamSpec("power_spectral_stats_k", "重算用倍數", "global", "=", "倍",
+                                 note="只在重算門檻時用"))),
+ )
++# 資料清洗的檢查（`curation/`）排在最前面；原本的 10 項保留給現有的流程版本
++CHECKS = (*curation_checks.specs(CheckSpec, ParamSpec), *CHECKS)
+ CHECK_NAMES: tuple[str, ...] = tuple(c.name for c in CHECKS)
+ CATEGORIES: tuple[str, ...] = ("episode_integrity", "video_quality", "motion_quality")
+ 
+@@ -556,7 +560,7 @@ def resolve_checks(entries: list[str]) -> list[str]:
+     out: list[str] = []
+     for entry in entries:
+         if entry in CATEGORIES:
+-            names = [c.name for c in CHECKS if c.category == entry]
++            names = [c.name for c in CHECKS if c.category == entry and c.name not in curation_checks.NAMES]
+         elif entry in CHECK_NAMES:
+             names = [entry]
+         else:
+diff --git a/backend/components/quality_check_vla/component.py b/backend/components/quality_check_vla/component.py
+index 1555601..9c244d7 100644
+--- a/backend/components/quality_check_vla/component.py
++++ b/backend/components/quality_check_vla/component.py
+@@ -31,17 +31,18 @@ from data_platform.core.verdicts import CheckResult, Verdict
+ from data_platform.sdk import ComponentError, Context, Job
+ 
+ from . import checks as C
+-from . import model_runtime
++from . import curation_checks, model_runtime
+ from . import steps as S
+ from .defaults import DEFAULT_CHECKS, DEFAULT_THRESHOLD_SET_VERSION, DEFAULT_THRESHOLDS
+ from .episode import STATE_NAMES, build_episode
+ 
+ STAGE_BUILD = "mcap_utils.py"
+ #: 處理紀錄的段（上傳追蹤依序列出）：先組 episode，再依 check_process.yaml 的順序跑 10 項檢查
+-STAGES: list[str] = [STAGE_BUILD, *(c.reference_file for c in C.CHECKS)]
++STAGES: list[str] = [STAGE_BUILD, *(c.reference_file for c in C.CHECKS if c.name not in curation_checks.NAMES)]
+ 
+ DECISION_KEEP = "keep"
+ DECISION_QUARANTINE = "quarantine"
++DECISION_EXCLUDE = "exclude"
+ REJECTS = (C.REJECT_CANDIDATE, C.REJECT_HARD)
+ NOT_RUN_TEXT = "未執行（批次沒有勾選這項檢查）"
+ 
+@@ -72,6 +73,8 @@ def _fmt(value: Any) -> str:
+ 
+ 
+ def _describe(entry: dict[str, Any]) -> str:
++    if entry.get("text"):  # 資料清洗的檢查自己寫好說明（哪支鏡頭、哪隻手臂、第幾幀）
++        return entry["text"]
+     parts = [f"{k}={_fmt(v)}" for k, v in (entry.get("metrics") or {}).items()]
+     if entry.get("error"):
+         parts.append(f"錯誤：{entry['error']}")
+@@ -140,6 +143,9 @@ def decide(results: list[dict[str, Any]], required: list[dict[str, Any]] | None
+     req_warns = [r for r in required if r["on_fail"] == ON_FAIL_WARN]
+     texts = [_describe(r) for r in rejects] + [f"{r['label']} 不通過（{r['error']}）" for r in req_rejects]
+     warn_texts = [_describe(r) for r in warns] + [f"{r['label']} 不通過（{r['error']}）" for r in req_warns]
++    never = [r for r in rejects if r.get("final") and r["result"] == C.REJECT_HARD and r.get("hold") != HOLD_MISSING]
++    if never:  # 例如鏡頭整段停格：人看過也不能用，不等放行（configs/policy.yaml 的 REJECT_HARD）
++        return DECISION_EXCLUDE, "品質檢查排除：" + "；".join(_describe(r) for r in never)
+     if texts:
+         holds_missing = all(r.get("hold") == HOLD_MISSING for r in rejects) and all(
+             r["on_fail"] == ON_FAIL_MISSING for r in req_rejects)
+@@ -189,6 +195,14 @@ def _execute_builtin(entry: dict[str, Any], spec: C.CheckSpec, episode: dict[str
+             if ctx is not None:
+                 ctx.logger.warning("品質檢查 %s 執行失敗：%s", spec.name, entry["error"])
+     entry.update(result=result, status=status, metrics=dict(metrics))
++    if "curation" in episode and spec.name in curation_checks.NAMES and not entry.get("required"):
++        entry.update(episode["curation"].notes(spec.name))
++
++
++def _listed(names: list[str]) -> list[C.CheckSpec]:
++    """結果要列出的內建檢查。完全沒用到資料清洗檢查的流程不列它們，結果與這些檢查加入前相同。"""
++    mine = curation_checks.NAMES
++    return [c for c in C.CHECKS if c.name not in mine or not {*names}.isdisjoint(mine)]
+ 
+ 
+ def run_checks(episode: dict[str, Any], selected: list[str], config: dict[str, Any], *,
+@@ -196,8 +210,9 @@ def run_checks(episode: dict[str, Any], selected: list[str], config: dict[str, A
+                ctx: Context | None = None) -> list[dict[str, Any]]:
+     """依參考 `run.run_checks_on_episode`：每項獨立執行，丟例外時判 REJECT_HARD（不影響其他項）；沒勾選的記為未執行。"""
+     out: list[dict[str, Any]] = []
+-    total = len(C.CHECKS)
+-    for i, spec in enumerate(C.CHECKS, start=1):
++    listed = _listed(selected)
++    total = len(listed)
++    for i, spec in enumerate(listed, start=1):
+         entry: dict[str, Any] = {"name": spec.name, "category": spec.category, "executed": spec.name in selected}
+         if not entry["executed"]:
+             entry.update(result=C.NOT_RUN, status=None, metrics={}, thresholds={}, note=NOT_RUN_TEXT)
+@@ -210,7 +225,8 @@ def run_checks(episode: dict[str, Any], selected: list[str], config: dict[str, A
+             ctx.record_stage(
+                 spec.reference_file,
+                 inputs={"thresholds": entry["thresholds"]} if entry["executed"] else {"executed": False},
+-                outputs={k: entry[k] for k in ("result", "status", "metrics", "error", "note") if k in entry},
++                outputs={k: entry[k] for k in ("result", "status", "metrics", "error", "note", "text", "findings")
++                         if k in entry},
+             )
+     return out
+ 
+@@ -386,8 +402,8 @@ def run_flow(groups: list[dict[str, Any]], nodes: list[dict[str, Any]], episode:
+                 stage,
+                 inputs=({"thresholds": entry["thresholds"], "group": g["id"], "group_name": g.get("name")}
+                         if entry["executed"] else {"executed": False, "group": g["id"], "group_name": g.get("name")}),
+-                outputs={k: entry[k] for k in ("result", "status", "metrics", "error", "note", "lines", "elapsed_ms",
+-                                                 "group", "group_name", "kind") if k in entry},
++                outputs={k: entry[k] for k in ("result", "status", "metrics", "error", "note", "text", "findings",
++                                                 "lines", "elapsed_ms", "group", "group_name", "kind") if k in entry},
+             )
+         ran = [e for e in mine if e["executed"]]
+         failed = [e for e in ran if e["result"] in REJECTS and not e.get("covered_by_required")]
+@@ -398,7 +414,7 @@ def run_flow(groups: list[dict[str, Any]], nodes: list[dict[str, Any]], episode:
+         if halt is None and g.get("stop_on_fail") and failed:
+             halt = STOPPED_TEXT
+     in_flow = {n["key"] for n in nodes if n["kind"] == "builtin"}
+-    for spec in C.CHECKS:
++    for spec in _listed([n["key"] for n in nodes]):
+         if spec.name in in_flow:
+             continue
+         out.append({"name": spec.name, "category": spec.category, "executed": False, "result": C.NOT_RUN,
+@@ -479,12 +495,14 @@ def run(job: Job, ctx: Context) -> dict:
+         raise ComponentError("job.inputs.raw_mcap_path 不可為空（這個 episode 沒有 RAW MCAP）", retryable=False)
+ 
+     grouped = isinstance(params.get("nodes"), list)  # 有 groups／nodes 才走分組路徑；舊格式照舊（design D5）
++    any_robot = False  # 流程只用資料清洗的檢查：關節名稱從 MCAP 讀，不限 OpenArm 的 26 個關節與末端位置 topic
+     flow_groups: list[dict[str, Any]] = []
+     flow_nodes: list[dict[str, Any]] = []
+     if grouped:
+         flow_groups, flow_nodes = parse_flow(params)
+         on = [n for n in flow_nodes if n.get("enabled", True)]
+         selected = [n["key"] for n in on if n["kind"] == "builtin"]
++        any_robot = bool(on) and all(n["kind"] == "builtin" and n["key"] in curation_checks.NAMES for n in on)
+         if MODEL_RUNNER is None and any(n["kind"] == "model" for n in on):
+             # 環境錯誤不是資料不合格：以錯誤結束，不記成不通過（design 檢查第 8 條）
+             raise ComponentError("這個流程有模型檢查，但這個版本的品質檢查元件還不能執行模型", retryable=False)
+@@ -516,7 +534,7 @@ def run(job: Job, ctx: Context) -> dict:
+     build_inputs = {"raw_mcap_path": mcap_path, "start_ns": start_ns, "end_ns": end_ns, "episode_uid": episode_uid,
+                     "resample_fps": fps}
+ 
+-    ctx.report_progress(0, sum(1 for n in flow_nodes if n.get("enabled", True)) if grouped else len(C.CHECKS),
++    ctx.report_progress(0, sum(1 for n in flow_nodes if n.get("enabled", True)) if grouped else len(_listed(selected)),
+                         "讀取 RAW MCAP", stage=STAGE_BUILD)
+     data = _read(ctx, mcap_path, " RAW MCAP")
+     build_error: str | None = None
+@@ -524,10 +542,17 @@ def run(job: Job, ctx: Context) -> dict:
+         episode = build_episode(data, start_ns=start_ns, end_ns=end_ns, episode_uid=episode_uid,
+                                 episode_id=job.get("episode_id"), state_names=state_names, fps=fps)
+     except Exception:  # noqa: BLE001 - 組不出 episode：選的檢查全判 REJECT_HARD（隔離），不讓流程失敗
+-        build_error = "MCAP 解析失敗"
+-        ctx.logger.warning("無法從 MCAP 組出 episode（詳細原因）", exc_info=True)
+         episode = {"episode_uid": episode_uid, "episode_id": job.get("episode_id"), "videos": {}}
+-        ctx.logger.warning("無法從 MCAP 組出 episode：%s", build_error)
++        if not any_robot:
++            build_error = "MCAP 解析失敗"
++            ctx.logger.warning("無法從 MCAP 組出 episode（詳細原因）", exc_info=True)
++            ctx.logger.warning("無法從 MCAP 組出 episode：%s", build_error)
++    if build_error is None and any(n in curation_checks.NAMES for n in selected):
++        episode["curation"] = curation_checks.Curation(data, inputs, job.get("episode_id") or "", ctx.read_file,
++                                                       selected)
++        if any_robot:
++            episode |= {k: v for k, v in episode["curation"].header().items() if not episode.get(k)}
++            episode["missing_topics"] = [t for t in episode.get("missing_topics") or [] if t in curation_checks.TOPICS]
+     # 自訂檢查可能要讀其他 topic：有啟用的自訂檢查時留著 MCAP，執行完再放掉
+     keep_mcap = grouped and build_error is None and any(
+         n["kind"] == "custom" and n.get("enabled", True) for n in flow_nodes)
+@@ -613,6 +638,7 @@ def run(job: Job, ctx: Context) -> dict:
+             "checks": results,
+             "episode": summary,
+             "signals": signals,
++            **({"curation": episode["curation"].summary()} if "curation" in episode else {}),
+             **({"groups": group_info} if group_info is not None else {}),
+         },
+     }
+diff --git a/backend/components/quality_check_vla/component.yaml b/backend/components/quality_check_vla/component.yaml
+index 31b958d..e41893d 100644
+--- a/backend/components/quality_check_vla/component.yaml
++++ b/backend/components/quality_check_vla/component.yaml
+@@ -1,5 +1,5 @@
+ name: quality_check_vla
+-version: 0.6.0
++version: 0.7.0
+ step_type: auto
+ entry: components.quality_check_vla.component:run
+ requires_gpu: false
+@@ -21,6 +21,28 @@ params_schema:
+       items:
+         type: string
+         enum:
++          - data_values
++          - dropped_frames
++          - camera_files
++          - declaration
++          - use_scope
++          - episode_length
++          - camera_stuck
++          - camera_repeats
++          - camera_glitch
++          - camera_covered
++          - camera_view
++          - camera_blur
++          - sync_delay
++          - task_object
++          - motion_activity
++          - joint_jump
++          - joint_stuck
++          - command_offset
++          - command_held
++          - command_tracking
++          - regrasp
++          - channel_leak
+           - numerical_validity
+           - episode_duration
+           - schema_consistency
+@@ -146,6 +168,9 @@ input_schema:
+     session:
+       type: object
+       description: session capture 的位置：start_ns、end_ns、episode_uid、frames 等；其他來源類型省略（讀整個 MCAP）。
++    raw_manifest_path:
++      type: string
++      description: 採集端 manifest.json 的位置；資料清洗的檢查從這裡讀 source、use、scenario、camera_setup。沒有時全部檢查。
+ output_schema:
+   type: object
+   additionalProperties: false
+@@ -158,7 +183,7 @@ output_schema:
+       additionalProperties: false
+       required: [decision, reason, threshold_set_version, selected_checks, counts, checks, episode]
+       properties:
+-        decision: { type: string, enum: [keep, quarantine] }
++        decision: { type: string, enum: [keep, quarantine, exclude] }
+         reason: { type: string }
+         threshold_set_version: { type: [string, "null"] }
+         threshold_set_id: { type: [string, "null"] }
+@@ -201,6 +226,9 @@ output_schema:
+               error: { type: string }
+               note: { type: string }
+         episode: { type: object }
++        curation:
++          type: object
++          description: 資料清洗的結論：drop_limbs、drop_cameras（不能進訓練資料的手臂與鏡頭）、moving_frames、skipped、card、versions。
+         groups:
+           type: array
+           items: { type: object }
+diff --git a/backend/components/quality_check_vla/defaults.py b/backend/components/quality_check_vla/defaults.py
+index 17972a1..911bc0c 100644
+--- a/backend/components/quality_check_vla/defaults.py
++++ b/backend/components/quality_check_vla/defaults.py
+@@ -18,6 +18,9 @@ from __future__ import annotations
+ 
+ from typing import Any
+ 
++from .curation_checks import THRESHOLDS as CURATION_THRESHOLDS
++
++#: 新組織的預設流程。資料清洗的檢查不在這裡：上傳 `curation/configs/` 的兩個 YAML 建立流程後才啟用
+ DEFAULT_CHECKS: list[str] = [
+     # episode_integrity
+     "numerical_validity",
+@@ -55,6 +58,7 @@ DEFAULT_THRESHOLDS: dict[str, Any] = {
+         "frame_count_tolerance": 1,
+         "warn_drop_rate": 0.01,
+         "reject_drop_rate": 0.03,
++        **CURATION_THRESHOLDS,  # curation/configs/thresholds.yaml
+     },
+     "by_task_text": {},
+     "by_task_index": {
+diff --git a/backend/pyproject.toml b/backend/pyproject.toml
+index f9e24c9..6270068 100644
+--- a/backend/pyproject.toml
++++ b/backend/pyproject.toml
+@@ -123,7 +123,7 @@ markers = [
+ [tool.ruff]
+ line-length = 120
+ target-version = "py312"
+-extend-exclude = ["migrations/versions", "tests/fixtures/reference", "src/data_platform/training_export/tp_checks/dataset_checks.py", "src/data_platform/training_export/tp_checks/format_spec.py"]  # 參考程式與訓練中台的 contract 原樣複製，不套用本專案規則
++extend-exclude = ["migrations/versions", "tests/fixtures/reference", "src/data_platform/training_export/tp_checks/dataset_checks.py", "src/data_platform/training_export/tp_checks/format_spec.py", "components/quality_check_vla/curation"]  # 參考程式、訓練中台的 contract 與資料清洗的檢查原樣複製，不套用本專案規則
+ 
+ [tool.ruff.lint]
+ select = ["E", "F", "I", "UP", "B", "W"]
+diff --git a/backend/src/data_platform/pipeline/engine.py b/backend/src/data_platform/pipeline/engine.py
+index ec44997..ea0a1c6 100644
+--- a/backend/src/data_platform/pipeline/engine.py
++++ b/backend/src/data_platform/pipeline/engine.py
+@@ -609,6 +609,10 @@ def raw_inputs(db: Session, episode_id: str) -> dict[str, Any]:
+         out["raw_videos"] = videos
+     if info.session:
+         out["session"] = dict(info.session)
++    manifest = next((f.key for f in info.files_with_role("meta")
++                     if f.key and f.path.rsplit("/", 1)[-1] == "manifest.json"), None)
++    if manifest:
++        out["raw_manifest_path"] = manifest  # 採集端宣告的 source、use（只檢查用得到的鏡頭與手臂）
+     return out
+ 
+ 
+diff --git a/backend/src/data_platform/quality_check/rules.py b/backend/src/data_platform/quality_check/rules.py
+index 07ac016..440d02c 100644
+--- a/backend/src/data_platform/quality_check/rules.py
++++ b/backend/src/data_platform/quality_check/rules.py
+@@ -23,6 +23,7 @@ from sqlalchemy import delete, exists, func, select, update
+ from sqlalchemy.exc import IntegrityError
+ from sqlalchemy.orm import Session, sessionmaker
+ 
++from components.quality_check_vla import checks as qc_checks
+ from components.quality_check_vla import steps as qsteps
+ from components.quality_check_vla.defaults import DEFAULT_CHECKS
+ from data_platform.core.db import utcnow
+@@ -98,7 +99,7 @@ _REQUIRED_LABELS = {r["key"]: r["label"] for r in REQUIRED_CHECKS}
+ def default_content() -> dict[str, Any]:
+     """預設內容：必要檢查與元件的可調檢查都「隔離，待人判斷」、可調檢查全啟用、門檻用元件內建的參考預設；
+     平台層的檢查（跨 Episode 重複影片）預設啟用、不通過時只標警告。"""
+-    checks = {n: {"enabled": n in DEFAULT_CHECKS, "on_fail": ON_FAIL_QUARANTINE} for n in S.CHECK_NAMES}
++    checks = {n: {"enabled": True, "on_fail": ON_FAIL_QUARANTINE} for n in S.CHECK_NAMES if n in DEFAULT_CHECKS}
+     checks.update({n: {"enabled": True, "on_fail": S.PLATFORM_DEFAULT_ON_FAIL} for n in S.PLATFORM_CHECK_NAMES})
+     return {"required": {k: {"on_fail": ON_FAIL_QUARANTINE} for k in REQUIRED_KEYS}, "checks": checks,
+             "thresholds": S.reference_thresholds()}
+@@ -257,6 +258,8 @@ def normalize_content(content: dict[str, Any]) -> dict[str, Any]:
+     req = legacy.get("required") or {}
+     nodes = []
+     for n in BUILTIN_ORDER:
++        if n not in checks and n in qc_checks.curation_checks.NAMES:  # 後來才加的檢查，舊版本裡沒有這塊
++            continue
+         c = checks.get(n) or {}
+         nodes.append(_node(n, "builtin", _builtin_group(n), on_fail=c.get("on_fail", ON_FAIL_QUARANTINE),
+                            enabled=bool(c.get("enabled", n in DEFAULT_CHECKS))))
+@@ -283,7 +286,8 @@ def legacy_view(content: dict[str, Any]) -> dict[str, Any]:
+     for name in S.ALL_CHECK_NAMES:
+         n = nodes.get(name)
+         checks[name] = ({"enabled": bool(n["enabled"]), "on_fail": n["on_fail"]} if n
+-                        else {"enabled": False, "on_fail": base["checks"][name]["on_fail"]})
++                        else {"enabled": False,
++                              "on_fail": (base["checks"].get(name) or {}).get("on_fail", ON_FAIL_QUARANTINE)})
+     return {"required": n2["required"], "checks": checks, "thresholds": n2["thresholds"]}
+ 
+ 
+diff --git a/backend/src/data_platform/quality_check/service.py b/backend/src/data_platform/quality_check/service.py
+index c3339aa..8457ee9 100644
+--- a/backend/src/data_platform/quality_check/service.py
++++ b/backend/src/data_platform/quality_check/service.py
+@@ -55,7 +55,8 @@ FORMER_FIXED_RANGES: dict[str, tuple[float, float, str, bool]] = {
+     "frame_count_tolerance": (0.0, 10_000.0, "「格式一致」幀數容差", True),
+     "warn_drop_rate": (0.0, 1.0, "「掉幀」警告比例", False),
+     "reject_drop_rate": (0.0, 1.0, "「掉幀」不通過比例", False)}
+-FORMER_FIXED_DEFAULTS: dict[str, Any] = {k: DEFAULT_THRESHOLDS["global"][k] for k in FORMER_FIXED_RANGES}
++FORMER_FIXED_DEFAULTS: dict[str, Any] = {k: DEFAULT_THRESHOLDS["global"][k]
++                                         for k in (*FORMER_FIXED_RANGES, *qc_checks.curation_checks.THRESHOLDS)}
+ TASK_KEYS: tuple[str, ...] = tuple(next(iter(DEFAULT_THRESHOLDS["by_task_index"].values())))
+ MODE_VALUES = ("empirical", "proxy")
+ 
+diff --git a/backend/tests/pipeline/test_quality_check_vla.py b/backend/tests/pipeline/test_quality_check_vla.py
+index f540038..392d729 100644
+--- a/backend/tests/pipeline/test_quality_check_vla.py
++++ b/backend/tests/pipeline/test_quality_check_vla.py
+@@ -20,6 +20,7 @@ import pytest
+ 
+ from components.quality_check_vla import checks as C
+ from components.quality_check_vla import component as qc
++from components.quality_check_vla.defaults import DEFAULT_CHECKS
+ from components.quality_check_vla.episode import build_episode
+ from tests.conftest import REFERENCE_DIR
+ from tests.pipeline.conftest import BACKEND_DIR
+@@ -529,7 +530,7 @@ def test_scenario_only_selected_checks_run(session_mcap, monkeypatch, tmp_path):
+     specs, data = session_mcap
+     video = write_video(tmp_path / "head.mp4", natural_texture_frame())
+     ctx = FakeContext(files={"raw/raw_0.mcap": data})  # 刻意不提供 mp4：沒勾 brisque 就不該讀
+-    selected = [n for n in C.CHECK_NAMES if n != "brisque"]
++    selected = [n for n in DEFAULT_CHECKS if n != "brisque"]
+     out = qc.run(_job({"checks": selected}, session=_session(specs[0]), videos={"head": "raw/head.mp4"}), ctx)
+     by = {c["name"]: c for c in out["data"]["checks"]}
+     assert by["brisque"]["result"] == "NOT_RUN" and by["brisque"]["executed"] is False
+diff --git a/backend/tests/pipeline/test_quality_flow_backend.py b/backend/tests/pipeline/test_quality_flow_backend.py
+index 0759d07..e0d4fbe 100644
+--- a/backend/tests/pipeline/test_quality_flow_backend.py
++++ b/backend/tests/pipeline/test_quality_flow_backend.py
+@@ -62,7 +62,7 @@ def test_normalize_v1_to_three_groups():
+     assert c["format"] == 2 and [g["name"] for g in c["groups"]] == ["Episode 完整性", "影像與訊號", "動作品質"]
+     assert not any(g["stop_on_fail"] for g in c["groups"])
+     by = {n["key"]: n for n in c["nodes"]}
+-    assert set(by) == set(rules.BUILTIN_ORDER) and set(by) == set(rules.S.ALL_CHECK_NAMES)
++    assert set(by) == {*rules.DEFAULT_CHECKS, *rules.S.PLATFORM_CHECK_NAMES}  # 舊版本不會多出後來才加的檢查
+     assert by["brisque"]["enabled"] is False and by["frame_drop"]["on_fail"] == "warn"
+     assert by["numerical_validity"]["group"] == "g1" and by["tracking_error"]["group"] == "g3"
+     assert by["duplicate_video"]["group"] == "g2"
+diff --git a/backend/tests/pipeline/test_quality_rule_sets.py b/backend/tests/pipeline/test_quality_rule_sets.py
+index d71f3ec..09ef543 100644
+--- a/backend/tests/pipeline/test_quality_rule_sets.py
++++ b/backend/tests/pipeline/test_quality_rule_sets.py
+@@ -64,7 +64,7 @@ def test_default_rule_set_listed(pipe, client, owner_h):
+     assert (r["required"], r["adjustable"], r["enabled"]) == (3, 11, 11) and r["used_request_count"] == 0
+     d = _default(pipe, client, owner_h)
+     assert list(d["content"]["required"]) == ["required_files", "readable", "dimension"]
+-    assert len(d["required_checks"]) == 3 and len(d["checks"]) == 11  # 元件 10 項＋平台層 duplicate_video（7.4）
++    assert len(d["required_checks"]) == 3 and len(d["checks"]) == 33  # 元件 10 項＋資料清洗 22 項＋重複影片（7.4）
+     assert [c["value"] for c in d["on_fail_options"]] == ["quarantine", "warn", "missing"]
+     assert d["content"]["thresholds"]["global"]["brisque_th"] == DEFAULT_THRESHOLDS["global"]["brisque_th"]
+     # 沒有門檻組的重算、匯入、比較、設為預設

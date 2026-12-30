@@ -1,0 +1,21 @@
+# Facts the datasets do not carry themselves. Rules apply top to bottom; a later rule overrides a field.
+# Read from dataset names and contents, so the data owner still has to confirm them.
+- {match: '(OpenArm|Gallop)_.*', camera_mounts: {head: fixed, camera: fixed, wrist_L: left_arm, wrist_R: right_arm}}
+- {match: 'OpenArm_O6_Packing_Real_dataset_.*', source: real_teleop, outcome: success}
+- {match: 'OpenArm_O6_Packing_Real_[Dd]ataset_\d+.*', source: real_teleop, outcome: success}
+- {match: 'OpenArm_O6_Real_Dataset_\d+.*', source: real_teleop, outcome: success}
+- {match: 'OpenArm_O6_Packing_Real_dataset_SL\d+_HR.*', source: human_retargeted, use: {cameras: [head], limbs: ['right_*']}}
+- {match: 'OpenArm_Packing_HumanRetargeted_dataset_.*', source: human_retargeted, outcome: success, use: {cameras: [head], limbs: ['right_*']}}   # confirmed 2026-12-27: one hand, head camera only
+- {match: 'OpenArm_O6_Packing_Real_dataset_.*_failed', outcome: failure}
+- {match: 'OpenArm_O6_Packing_Real_dataset_SL18', outcome: failure}   # kept in 'Failed Data/wrong task'
+- {match: 'OpenArm_O6_Packing_DAgger_RaC_.*', source: real_dagger, outcome: recovery}
+- {match: 'OpenArm_O6_Packing_DAgger_RaC_rollout_success', source: real_policy, outcome: success}
+- {match: '.*_Sim_[Dd]ataset_.*', source: sim, outcome: success}
+- {match: 'OpenArm_CanSorting_MultiTask_Synonym_dataset_O6_\d+', source: sim, outcome: success}
+- {match: 'OpenArm_O6_CanSorting_dataset_\d+', source: sim, outcome: success}
+- {match: 'OpenArm_O6_CanSorting_(Multitask_)?Real_[Dd]ataset_\d+', source: real_teleop, outcome: success}
+- {match: 'OpenArm_O6_PourWater_Real_Dataset_\d+', source: real_teleop, outcome: success}
+- {match: 'Gallop_O6_Packing_Real_dataset_.*', source: real_teleop, outcome: success}
+- {match: 'OpenArm_O6_Packing_Synthetic_Dataset_\d+', source: synthetic}
+# Where the object is put down: the largest patch of this colour (OpenCV HSV) in the picture of that camera. Not for the synthetic set, whose tray is never empty.
+- {match: '(OpenArm|Gallop)_(O6_)?(Packing_(Real|DAgger|HumanRetargeted)|Real_Dataset).*', place: {camera: head, color: {hue: [3, 20], saturation: 140, value: 90}}}

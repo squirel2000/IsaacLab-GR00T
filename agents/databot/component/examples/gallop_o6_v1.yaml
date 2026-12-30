@@ -1,0 +1,105 @@
+# Gallop 加 LinkerHand O6 的轉檔設定。關節名稱取自 2026-10-29 實機資料的 /joint_actions。
+name: gallop_o6_v1
+version: v1
+robot_platform: gallop_linkerhand_o6   # 與 manifest.json 的 robot_type 相同
+description: Gallop 雙臂、雙手 O6、頭 3 軸、腰 3 軸，共 32 維；三支外部 mp4 相機。
+
+source_format: ros2_session
+
+frame_timeline:
+  topic: /dataset/frame_metadata
+  alignment: zero_order_hold
+  event_topic: /dataset/event
+
+time_sync:
+  timestamp_source: header.stamp
+  tolerance_ms: 100
+
+cameras:
+  - camera: head
+    source: external_mp4
+    encoding: mp4
+  - camera: wrist_L
+    source: external_mp4
+    encoding: mp4
+  - camera: wrist_R
+    source: external_mp4
+    encoding: mp4
+
+state:
+  mcap_topic: /joint_states
+  value_field: position
+  timestamp_field: header.stamp
+  dim: 32
+  fields:
+    - gallop_left_joint1
+    - gallop_left_joint2
+    - gallop_left_joint3
+    - gallop_left_joint4
+    - gallop_left_joint5
+    - gallop_left_joint6
+    - gallop_left_joint7
+    - gallop_right_joint1
+    - gallop_right_joint2
+    - gallop_right_joint3
+    - gallop_right_joint4
+    - gallop_right_joint5
+    - gallop_right_joint6
+    - gallop_right_joint7
+    - lh_index_mcp_pitch
+    - lh_middle_mcp_pitch
+    - lh_pinky_mcp_pitch
+    - lh_ring_mcp_pitch
+    - lh_thumb_cmc_pitch
+    - lh_thumb_cmc_yaw
+    - rh_index_mcp_pitch
+    - rh_middle_mcp_pitch
+    - rh_pinky_mcp_pitch
+    - rh_ring_mcp_pitch
+    - rh_thumb_cmc_pitch
+    - rh_thumb_cmc_yaw
+    - head_yaw_joint
+    - head_pitch_joint
+    - head_roll_joint
+    - waist_yaw_joint
+    - waist_roll_joint
+    - waist_pitch_joint
+
+action:
+  mcap_topic: /joint_actions
+  value_field: position
+  timestamp_field: header.stamp
+  dim: 32
+  fields:
+    - gallop_left_joint1
+    - gallop_left_joint2
+    - gallop_left_joint3
+    - gallop_left_joint4
+    - gallop_left_joint5
+    - gallop_left_joint6
+    - gallop_left_joint7
+    - gallop_right_joint1
+    - gallop_right_joint2
+    - gallop_right_joint3
+    - gallop_right_joint4
+    - gallop_right_joint5
+    - gallop_right_joint6
+    - gallop_right_joint7
+    - lh_index_mcp_pitch
+    - lh_middle_mcp_pitch
+    - lh_pinky_mcp_pitch
+    - lh_ring_mcp_pitch
+    - lh_thumb_cmc_pitch
+    - lh_thumb_cmc_yaw
+    - rh_index_mcp_pitch
+    - rh_middle_mcp_pitch
+    - rh_pinky_mcp_pitch
+    - rh_ring_mcp_pitch
+    - rh_thumb_cmc_pitch
+    - rh_thumb_cmc_yaw
+    - head_yaw_joint
+    - head_pitch_joint
+    - head_roll_joint
+    - waist_yaw_joint
+    - waist_roll_joint
+    - waist_pitch_joint
